@@ -11,12 +11,6 @@ import { Button, buttonClasses } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AUTH_CARD, AUTH_LINK, AuthPanel, FormError } from './auth-panel';
 
-/**
- * Email-based password reset is switched off while no mail sender is set up
- * (the backend also has EMAIL_ENABLED=false). Set this to `true` once email
- * delivery works again to bring back the "send reset link" form.
- */
-const PASSWORD_RESET_AVAILABLE = false;
 
 const TONES = {
   amber: 'border-amber-200 bg-amber-50 text-amber-600',
@@ -54,6 +48,7 @@ const Help: React.FC<{ title: string }> = ({ title }) => (
 export const ForgotPasswordPage: React.FC = () => {
   const [serverError, setServerError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
 
   const {
     register, handleSubmit,
@@ -71,7 +66,9 @@ export const ForgotPasswordPage: React.FC = () => {
       // this page must too.
       setSentTo(data.email);
     } catch (err) {
-      setServerError(parseApiError(err).message);
+      const { code, message } = parseApiError(err);
+      if (code === 'service_unavailable') setUnavailable(true);
+      else setServerError(message);
     }
   };
 
@@ -85,7 +82,7 @@ export const ForgotPasswordPage: React.FC = () => {
         className="hidden md:col-span-5 md:flex"
       />
       <div className="flex flex-col justify-center space-y-4 p-6 sm:p-8 md:col-span-7">
-        {!PASSWORD_RESET_AVAILABLE ? (
+        {unavailable ? (
           <>
             <Heading icon={Clock} tone="amber" title="Password reset unavailable">
               CivicWatch cannot send emails right now, so a reset link would never arrive.

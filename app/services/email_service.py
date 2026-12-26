@@ -1,18 +1,18 @@
-"""Outbound email over SMTP.
+"""Outbound email: the password-reset message, and nothing else.
 
-A thin, dependency-free wrapper around the standard library's :mod:`smtplib`.
+It goes through Gmail by way of the website when ``PASSWORD_RESET_EMAIL_SECRET``
+is set (see ``api/password-reset-email.ts``), otherwise over SMTP.
+
+The SMTP side is a thin, dependency-free wrapper around :mod:`smtplib`.
 It owns two concerns: *how* to reach the SMTP relay (TLS mode, auth, timeout),
-and *what* the transactional messages look like (password reset, email
-verification). The auth service decides *when* to send; it never speaks SMTP
-directly.
+and *what* the message looks like. The auth service decides *when* to send; it
+never speaks SMTP directly.
 
 Design notes
 ------------
 * **Graceful when unconfigured.** With no ``SMTP_HOST`` set (the default), every
-  send is a logged no-op that returns ``False`` rather than raising. The auth
-  flows stay functional in local/demo setups that have no mail relay - the
-  forgot-password endpoint still returns its generic 200, it simply dispatches
-  nothing.
+  send is a logged no-op that returns ``False`` rather than raising. The
+  forgot-password endpoint checks first and says that email is unavailable.
 * **Best-effort, never fatal to the request.** ``send_email`` catches and logs
   transport failures and returns a bool. Callers run it from a FastAPI
   ``BackgroundTask`` so a slow or down relay never blocks (or fails) the HTTP
@@ -122,11 +122,16 @@ def send_password_reset_email(
     *,
     to_email: str,
     full_name: str,
-    reset_url: str,
+    token: str,
     settings: Settings | None = None,
 ) -> bool:
     """Send the "reset your password" message with a one-time link."""
     settings = settings or get_settings()
+    if settings.gmail_configured:
+        return _send_reset_through_gmail(to_email, token, settings)
+
+    # JWTs use only URL-safe characters, so the token needs no percent-encoding.
+    reset_url = f"{settings.FRONTEND_BASE_URL}/reset-password?token={token}"
     # The user-facing product name (SMTP_FROM_NAME, falling back to APP_NAME),
     # so emails don't say "... API" when APP_NAME names the backend.
     app_name = settings.smtp_from_name
@@ -164,6 +169,43 @@ def send_password_reset_email(
         text_body=text_body,
         settings=settings,
     )
+
+
+def _send_reset_through_gmail(to_email: str, token: str, settings: Settings) -> bool:
+    """Ask the website's function to send it. Like ``send_email``, never raises."""
+    import httpx  # local import, as in the AI services
+
+    try:
+        response = httpx.post(
+            f"{settings.FRONTEND_BASE_URL}/api/password-reset-email",
+            headers={
+                "Authorization": f"Bearer {settings.PASSWORD_RESET_EMAIL_SECRET.strip()}"
+            },
+            json={
+                "to": to_email,
+                "token": token,
+                "minutes": settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES,
+            },
+            timeout=30,
+        )
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        # 401: the two secrets differ. 502: Gmail refused. 503: the website
+        # has no Gmail settings yet.
+        logger.error(
+            "Password reset email to %s failed: the website answered %s",
+            to_email,
+            exc.response.status_code,
+        )
+        return False
+    except httpx.HTTPError as exc:
+        logger.error(
+            "Password reset email to %s failed: %s", to_email, exc.__class__.__name__
+        )
+        return False
+
+    logger.info("Sent password reset email to %s", to_email)
+    return True
 
 
 # ---------------------------------------------------------------------------

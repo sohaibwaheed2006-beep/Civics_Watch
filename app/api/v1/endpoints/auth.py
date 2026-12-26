@@ -28,6 +28,7 @@ from __future__ import annotations
 from fastapi import APIRouter, BackgroundTasks, status
 
 from app.api.deps import CurrentUser, DbSession, SettingsDep
+from app.core.exceptions import AppError, ErrorCode
 from app.schemas.auth import (
     AuthResponse,
     ChangePasswordRequest,
@@ -42,13 +43,6 @@ from app.services import auth_service, email_service
 
 router = APIRouter()
 
-
-def _link(base_url: str, path: str, token: str) -> str:
-    """Build a frontend link of the form ``{base_url}{path}?token=...``.
-
-    JWTs use only URL-safe characters, so the token needs no percent-encoding.
-    """
-    return f"{base_url}{path}?token={token}"
 
 
 @router.post(
@@ -206,13 +200,20 @@ def change_password(
     response_model=MessageResponse,
     status_code=status.HTTP_200_OK,
     summary="Request a password-reset link by email",
+    responses={
+        status.HTTP_503_SERVICE_UNAVAILABLE: {
+            "model": ErrorResponse,
+            "description": "This server cannot send email.",
+        }
+    },
     description=(
         "Sends a password-reset link to the address if - and only if - it "
         "belongs to an active account. The response is the **same** whether or "
         "not the email is registered, so this endpoint cannot be used to "
         "discover which addresses have accounts.\n\n"
-        "The email is dispatched in the background. If SMTP is not configured "
-        "the endpoint still returns 200; it simply sends nothing."
+        "The email is dispatched in the background, at most three an hour per "
+        "account. When the server has no way to send email the answer is 503 "
+        "for every address, so nobody waits for a message that never comes."
     ),
 )
 def forgot_password(
@@ -221,6 +222,13 @@ def forgot_password(
     background: BackgroundTasks,
     settings: SettingsDep,
 ) -> MessageResponse:
+    if not settings.emails_enabled:
+        raise AppError(
+            "CivicWatch cannot send emails right now, so a reset link would "
+            "not arrive.",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            code=ErrorCode.SERVICE_UNAVAILABLE,
+        )
     result = auth_service.request_password_reset(db, payload.email)
     if result is not None:
         user, token = result
@@ -228,7 +236,8 @@ def forgot_password(
             email_service.send_password_reset_email,
             to_email=user.email,
             full_name=user.full_name,
-            reset_url=_link(settings.FRONTEND_BASE_URL, "/reset-password", token),
+            token=token,
+            settings=settings,
         )
     return MessageResponse(
         message=(

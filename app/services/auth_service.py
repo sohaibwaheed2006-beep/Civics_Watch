@@ -11,6 +11,8 @@ leaves the session for ``get_db`` to roll back.
 
 from __future__ import annotations
 
+import time
+
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -52,6 +54,12 @@ __all__ = [
 
 #: Shown for an invalid, expired or already-used reset or verification link.
 _INVALID_LINK = "This link is invalid or has expired. Please request a new one."
+
+#: Reset emails one account can get in an hour, so nobody can flood somebody's
+#: inbox or use up the mail account's daily limit.
+_RESET_EMAILS_PER_HOUR = 3
+#: When each account was last sent one. In memory: the API is one process.
+_reset_emails_sent: dict[int, list[float]] = {}
 
 #: Returned for both an unknown email and a wrong password, so the endpoint
 #: cannot be used to discover which addresses are registered.
@@ -236,7 +244,8 @@ def request_password_reset(db: Session, email: str) -> tuple[User, str] | None:
     """Begin a password reset for ``email``.
 
     Returns ``(user, token)`` when a reset link should be sent, or ``None``
-    when it should not (no such account, or a deactivated one). The caller
+    when it should not (no such account, a deactivated one, or one that was
+    just sent several). The caller
     always returns the same acknowledgement regardless, so the *endpoint* never
     reveals which addresses are registered; this function tells the caller only
     whether there is in fact an email to dispatch.
@@ -248,6 +257,13 @@ def request_password_reset(db: Session, email: str) -> tuple[User, str] | None:
     if not user.is_active:
         logger.info("Password reset requested for inactive user id=%s", user.id)
         return None
+
+    now = time.monotonic()
+    recent = [sent for sent in _reset_emails_sent.get(user.id, []) if now - sent < 3600]
+    if len(recent) >= _RESET_EMAILS_PER_HOUR:
+        logger.warning("Too many password resets requested for user id=%s", user.id)
+        return None
+    _reset_emails_sent[user.id] = [*recent, now]
 
     token = create_password_reset_token(user.id, user.password_hash)
     logger.info("Issued a password-reset token for user id=%s", user.id)

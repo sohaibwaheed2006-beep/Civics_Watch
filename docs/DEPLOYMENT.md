@@ -150,6 +150,35 @@ like `https://<project>.supabase.co/storage/v1/object/public/report-photos/…`)
 
 ---
 
+## Step 6 — Forgot-password emails through Gmail (optional)
+
+The only email CivicWatch sends is the link for a forgotten password. The API
+asks the website to send it (`api/password-reset-email.ts`), because Render's
+free plan blocks Gmail's ports. Without these settings the page says that email
+is unavailable.
+
+1. Make a Gmail account just for the app. Turn on **2-Step Verification**, then
+   create an app password at https://myaccount.google.com/apppasswords.
+2. Think of a long random value: the secret that lets the API, and nobody else,
+   use the website's email function.
+3. **Vercel** -> project -> **Settings** -> **Environment Variables**, for
+   Production:
+
+   | Variable | Value |
+   |---|---|
+   | `GMAIL_USER` | the Gmail address |
+   | `GMAIL_APP_PASSWORD` | the 16-letter app password, not the normal one |
+   | `PASSWORD_RESET_EMAIL_SECRET` | the secret |
+
+4. **Render** -> `nir-backend` -> **Environment**: `PASSWORD_RESET_EMAIL_SECRET`
+   with the same secret. `FRONTEND_BASE_URL` must be the website's address.
+5. Deploy both again. New settings only count from the next deploy.
+
+A personal Gmail account can send about 500 emails a day. One account gets at
+most three reset emails an hour.
+
+---
+
 ## Everyday workflow after setup
 
 - **Push to the deployed branch** → Vercel and Render both auto-rebuild.
@@ -168,6 +197,7 @@ like `https://<project>.supabase.co/storage/v1/object/public/report-photos/…`)
 | 404s on refresh of a deep link (e.g. `/admin/reports`) | `vercel.json` rewrite missing — it's included here; make sure it was committed. |
 | Backend deploy fails on `alembic upgrade head` | `DATABASE_URL` wrong. It must start with `postgresql+psycopg2://` and use the **pooler** host on port 6543. |
 | Uploaded photos don't appear | Bucket not **public**, or its name ≠ `SUPABASE_STORAGE_BUCKET` (`report-photos`), or `SUPABASE_SECRET_KEY`/`SUPABASE_URL` not set on Render. |
+| Reset emails do not arrive | Look in spam first. Then Render -> Logs, "Password reset email ... failed": 401 means the two secrets differ, 502 means Gmail refused the login (see Vercel -> Logs), 503 means a setting is missing on Vercel. |
 | First request after idle is slow | Render free-tier cold start — expected. Upgrade the plan to keep it warm. |
 | Can't log in as admin | No admin is seeded; register, then run the promote-to-admin SQL above. |
 

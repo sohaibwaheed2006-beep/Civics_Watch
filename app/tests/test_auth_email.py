@@ -1,27 +1,57 @@
 """Password-reset email flow.
 
-Covers the two routes that back SMTP password recovery:
+Covers the two routes that back password recovery:
 ``POST /auth/forgot-password`` and ``POST /auth/reset-password``.
 
-Email delivery itself is not exercised here - SMTP is unconfigured in the test
-environment, so the background send is a no-op. These tests pin the *token*
-behaviour, which is where the security-relevant logic lives: reset requests
-must not leak which emails exist, a link must be single-use, and a link must
-never be swappable for a token of another type.
+No email leaves the tests: the call to the website's Gmail function is caught
+by the ``outbox`` fixture. The rules that matter: only a forgotten password
+sends an email, requests must not leak which emails exist, a link must be
+single-use, and a link must never be swappable for a token of another type.
 """
 
 from __future__ import annotations
 
 from datetime import timedelta
+from typing import Any
 
+import httpx
+import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.core.security import (
     create_access_token,
     create_password_reset_token,
 )
 from app.models.user import User
+from app.services import auth_service
+
+
+@pytest.fixture
+def outbox(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> list[dict[str, Any]]:
+    """Gmail switched on, with every email caught instead of sent."""
+    sent: list[dict[str, Any]] = []
+
+    def post(url: str, **kwargs: Any) -> httpx.Response:
+        sent.append({"url": url, **kwargs})
+        return httpx.Response(200, request=httpx.Request("POST", url))
+
+    with_gmail = settings.model_copy(
+        update={
+            "EMAIL_ENABLED": True,
+            "PASSWORD_RESET_EMAIL_SECRET": "shared-secret",
+            "FRONTEND_BASE_URL": "https://site.example",
+        }
+    )
+    monkeypatch.setitem(
+        client.app.dependency_overrides, get_settings, lambda: with_gmail
+    )
+    monkeypatch.setattr(httpx, "post", post)
+    monkeypatch.setattr(auth_service, "_reset_emails_sent", {})
+    return sent
 
 
 def _user(db: Session, user_id: int) -> User:
@@ -33,11 +63,12 @@ def _user(db: Session, user_id: int) -> User:
 # ---------------------------------------------------------------------------
 # POST /forgot-password
 # ---------------------------------------------------------------------------
-def test_forgot_password_returns_200_for_a_known_email(
+def test_forgot_password_emails_a_link_that_works(
     client: TestClient,
     api_prefix: str,
     citizen_payload: dict[str, str],
     registered_citizen: dict[str, object],
+    outbox: list[dict[str, Any]],
 ) -> None:
     response = client.post(
         f"{api_prefix}/auth/forgot-password",
@@ -45,7 +76,101 @@ def test_forgot_password_returns_200_for_a_known_email(
     )
 
     assert response.status_code == 200, response.text
-    assert "message" in response.json()
+    [email] = outbox
+    assert email["url"] == "https://site.example/api/password-reset-email"
+    assert email["headers"] == {"Authorization": "Bearer shared-secret"}
+    assert email["json"]["to"] == citizen_payload["email"]
+    assert email["json"]["minutes"] == 30
+
+    reset = client.post(
+        f"{api_prefix}/auth/reset-password",
+        json={"token": email["json"]["token"], "new_password": "from-the-email-1"},
+    )
+    assert reset.status_code == 200, reset.text
+
+
+def test_only_a_forgotten_password_sends_an_email(
+    client: TestClient,
+    api_prefix: str,
+    citizen_payload: dict[str, str],
+    outbox: list[dict[str, Any]],
+) -> None:
+    """Registering, signing in, changing a password and signing out send none."""
+    email, password = citizen_payload["email"], citizen_payload["password"]
+    assert client.post(f"{api_prefix}/auth/register", json=citizen_payload).status_code == 201
+    login = client.post(
+        f"{api_prefix}/auth/login", json={"email": email, "password": password}
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    changed = client.post(
+        f"{api_prefix}/auth/change-password",
+        json={"current_password": password, "new_password": "another-password-1"},
+        headers=headers,
+    )
+    assert changed.status_code == 200, changed.text
+    assert client.post(f"{api_prefix}/auth/logout", headers=headers).status_code == 200
+
+    assert outbox == []
+
+
+def test_one_account_gets_three_reset_emails_an_hour_at_most(
+    client: TestClient,
+    api_prefix: str,
+    citizen_payload: dict[str, str],
+    registered_citizen: dict[str, object],
+    outbox: list[dict[str, Any]],
+) -> None:
+    answers = [
+        client.post(
+            f"{api_prefix}/auth/forgot-password",
+            json={"email": citizen_payload["email"]},
+        )
+        for _ in range(5)
+    ]
+
+    assert len(outbox) == 3
+    # The answer never changes, or it would show that the account exists.
+    assert {(answer.status_code, answer.text) for answer in answers} == {
+        (200, answers[0].text)
+    }
+
+
+def test_forgot_password_survives_a_mail_failure(
+    client: TestClient,
+    api_prefix: str,
+    citizen_payload: dict[str, str],
+    registered_citizen: dict[str, object],
+    outbox: list[dict[str, Any]],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def refuse(url: str, **_: Any) -> httpx.Response:
+        return httpx.Response(502, request=httpx.Request("POST", url))
+
+    def time_out(url: str, **_: Any) -> httpx.Response:
+        raise httpx.ConnectTimeout("too slow")
+
+    for failure in (refuse, time_out):
+        monkeypatch.setattr(httpx, "post", failure)
+        response = client.post(
+            f"{api_prefix}/auth/forgot-password",
+            json={"email": citizen_payload["email"]},
+        )
+        assert response.status_code == 200, response.text
+
+
+def test_forgot_password_says_so_when_email_is_off(
+    client: TestClient,
+    api_prefix: str,
+    citizen_payload: dict[str, str],
+    registered_citizen: dict[str, object],
+) -> None:
+    """The same 503 for every address: nobody waits, and nothing leaks."""
+    for email in (citizen_payload["email"], "nobody@example.com"):
+        response = client.post(
+            f"{api_prefix}/auth/forgot-password", json={"email": email}
+        )
+        assert response.status_code == 503
+        assert response.json()["error"]["code"] == "service_unavailable"
 
 
 def test_forgot_password_response_is_the_same_for_an_unknown_email(
@@ -53,6 +178,7 @@ def test_forgot_password_response_is_the_same_for_an_unknown_email(
     api_prefix: str,
     citizen_payload: dict[str, str],
     registered_citizen: dict[str, object],
+    outbox: list[dict[str, Any]],
 ) -> None:
     """The endpoint must not reveal whether an address has an account."""
     known = client.post(
@@ -66,6 +192,7 @@ def test_forgot_password_response_is_the_same_for_an_unknown_email(
 
     assert known.status_code == unknown.status_code == 200
     assert known.json() == unknown.json()
+    assert [email["json"]["to"] for email in outbox] == [citizen_payload["email"]]
 
 
 def test_forgot_password_rejects_an_invalid_email(

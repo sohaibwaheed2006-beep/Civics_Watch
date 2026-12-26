@@ -199,6 +199,12 @@ class Settings(BaseSettings):
     #: Human-readable From name; falls back to APP_NAME when blank.
     SMTP_FROM_NAME: str = ""
 
+    #: Set this to send the password-reset email through Gmail instead of SMTP.
+    #: It is the password for the website's own /api/password-reset-email
+    #: function, which does the sending because Render's free plan blocks
+    #: Gmail's ports. The website needs the same value.
+    PASSWORD_RESET_EMAIL_SECRET: str = ""
+
     #: Base URL of the frontend, used to build links inside emails
     #: (``{FRONTEND_BASE_URL}/reset-password?token=...``). No trailing slash.
     FRONTEND_BASE_URL: str = "http://localhost:5173"
@@ -444,9 +450,14 @@ class Settings(BaseSettings):
         return bool(self.SMTP_HOST.strip() and self.smtp_from_email)
 
     @property
+    def gmail_configured(self) -> bool:
+        """True when the website sends the password-reset email through Gmail."""
+        return bool(self.PASSWORD_RESET_EMAIL_SECRET.strip() and self.FRONTEND_BASE_URL)
+
+    @property
     def emails_enabled(self) -> bool:
         """True when outbound email is both switched on and configured."""
-        return self.EMAIL_ENABLED and self.smtp_configured
+        return self.EMAIL_ENABLED and (self.gmail_configured or self.smtp_configured)
 
     @property
     def smtp_from_email(self) -> str:

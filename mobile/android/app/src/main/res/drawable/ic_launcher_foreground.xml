@@ -1,18 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Material "location_city" building used by the in-app BrandMark, scaled
-     2.5x and centred inside the adaptive icon's safe zone. -->
+<!-- A map pin with a city building cut out of it, inside the adaptive icon's
+     safe zone. One shape, so it also works as Android's single-colour icon.
+     BrandIcon in lib/ui/widgets/brand.dart draws the same outline. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:scaleX="2.5"
-        android:scaleY="2.5"
-        android:translateX="24"
-        android:translateY="25.25">
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M15,11V5l-3,-3 -3,3v2H3v14h18V11h-6zM7,19H5v-2h2v2zM7,15H5v-2h2v2zM7,11H5V9h2v2zM13,19h-2v-2h2v2zM13,15h-2v-2h2v2zM13,11h-2V9h2v2zM13,7h-2V5h2v2zM19,19h-2v-2h2v2zM19,15h-2v-2h2v2z" />
-    </group>
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,26A21.5,21.5 0 0 0 32.5,47.5C32.5,63 48.9,78.2 52.5,81.45A2.2,2.2 0 0 0 55.5,81.45C59.1,78.2 75.5,63 75.5,47.5A21.5,21.5 0 0 0 54,26z M40,59.4V48.8H48V38.2L54,33.2L60,38.2V44.6H68V59.4z M52,40.8H56V44.8H52z M52,47.4H56V51.4H52z M52,54H56V59.4H52z M42.2,52.2H45.8V55.8H42.2z M62.2,47.6H65.8V51.2H62.2z M62.2,53.4H65.8V57H62.2z" />
 </vector>

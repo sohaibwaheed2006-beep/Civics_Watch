@@ -71,12 +71,16 @@ services:
       - key: GOOGLE_MAPS_API_KEY
         sync: false
 
-      # ---- Email (password-reset mails) via Resend SMTP. Optional: leave
-      # SMTP_HOST blank to disable email; the rest of the app still works.
-      # Port 2587 because Render's free tier blocks outbound 25/465/587.
-      # Currently OFF until a sending domain is verified in Resend. ----
+      # ---- Email: the forgot-password message, nothing else ----
+      # Sent through Gmail by the website (api/password-reset-email.ts), because
+      # Render's free plan blocks Gmail's ports. Set this secret here and the
+      # same value on Vercel; docs/DEPLOYMENT.md has the steps.
       - key: EMAIL_ENABLED
-        value: "false"
+        value: "true"
+      - key: PASSWORD_RESET_EMAIL_SECRET
+        sync: false
+      # Used only when the secret above is empty: Resend over SMTP, which needs
+      # a domain of your own. Port 2587, as Render blocks 25/465/587.
       - key: SMTP_HOST
         value: smtp.resend.com
       - key: SMTP_PORT
