@@ -70,6 +70,7 @@ export type ForgotPasswordFormData = z.infer<typeof forgotPasswordSchema>;
 
 export const resetPasswordSchema = z
   .object({
+    code: z.string().trim().min(12, 'Type the whole code from the email'),
     // Matches the backend minimum (MIN_PASSWORD_LENGTH = 8).
     newPassword: z
       .string()

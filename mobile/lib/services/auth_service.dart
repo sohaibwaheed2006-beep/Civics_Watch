@@ -53,7 +53,7 @@ class AuthService {
   /// The backend answers the same way whether or not the email exists.
   Future<String> forgotPassword(String email) async {
     final data = asJson(await _api.post('/auth/forgot-password', body: {'email': email.trim()}));
-    return str(data['message']) ?? 'If an account exists for that email, a reset link has been sent.';
+    return str(data['message']) ?? 'If an account exists for that email, a reset code is on its way.';
   }
 
   Future<String> resetPassword(String token, String newPassword) async {

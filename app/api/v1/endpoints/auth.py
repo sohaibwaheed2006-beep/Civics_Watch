@@ -199,7 +199,7 @@ def change_password(
     "/forgot-password",
     response_model=MessageResponse,
     status_code=status.HTTP_200_OK,
-    summary="Request a password-reset link by email",
+    summary="Request a password-reset code by email",
     responses={
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ErrorResponse,
@@ -207,7 +207,7 @@ def change_password(
         }
     },
     description=(
-        "Sends a password-reset link to the address if - and only if - it "
+        "Sends a password-reset code to the address if - and only if - it "
         "belongs to an active account. The response is the **same** whether or "
         "not the email is registered, so this endpoint cannot be used to "
         "discover which addresses have accounts.\n\n"
@@ -224,25 +224,25 @@ def forgot_password(
 ) -> MessageResponse:
     if not settings.emails_enabled:
         raise AppError(
-            "CivicWatch cannot send emails right now, so a reset link would "
+            "CivicWatch cannot send emails right now, so a reset code would "
             "not arrive.",
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             code=ErrorCode.SERVICE_UNAVAILABLE,
         )
     result = auth_service.request_password_reset(db, payload.email)
     if result is not None:
-        user, token = result
+        user, code = result
         background.add_task(
             email_service.send_password_reset_email,
             to_email=user.email,
             full_name=user.full_name,
-            token=token,
+            code=code,
             settings=settings,
         )
     return MessageResponse(
         message=(
-            "If an account exists for that email, a password-reset link has "
-            "been sent."
+            "If an account exists for that email, a reset code is on its way. "
+            "Look in your spam folder too."
         )
     )
 
@@ -251,18 +251,18 @@ def forgot_password(
     "/reset-password",
     response_model=MessageResponse,
     status_code=status.HTTP_200_OK,
-    summary="Set a new password from a reset link",
+    summary="Set a new password with a reset code",
     responses={
         status.HTTP_400_BAD_REQUEST: {
             "model": ErrorResponse,
-            "description": "The reset link is invalid, expired or already used.",
+            "description": "The code is wrong, expired or already used.",
         }
     },
     description=(
-        "Completes a password reset using the token from the emailed link.\n\n"
-        "A link is single-use: it is tied to the password it was issued "
-        "against, so once the password changes the link stops working. Expired "
-        "or tampered links return 400."
+        "Completes a password reset using the code from the email.\n\n"
+        "A code is single-use: it is tied to the password it was issued "
+        "against, so once the password changes the code stops working. Expired "
+        "or wrong codes return 400."
     ),
 )
 def reset_password(

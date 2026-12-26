@@ -5,7 +5,7 @@ import { POST } from '../../api/password-reset-email';
 const sendMail = vi.fn();
 vi.mock('nodemailer', () => ({ default: { createTransport: vi.fn(() => ({ sendMail })) } }));
 
-const body = { to: 'citizen@example.com', token: 'aaa.bbb.ccc', minutes: 30 };
+const body = { to: 'citizen@example.com', code: '7K3Q-9XPD-M2TW', minutes: 30 };
 const ask = (content: unknown = body, secret = 'shared-secret') =>
   POST(
     new Request('https://site.example/api/password-reset-email', {
@@ -28,14 +28,15 @@ describe('forgot-password email function', () => {
     vi.restoreAllMocks();
   });
 
-  it('sends the reset link, pointing at the website itself', async () => {
+  it('sends the code, and no link for Gmail to distrust', async () => {
     expect((await ask()).status).toBe(200);
     const [email] = sendMail.mock.calls[0];
     expect(email.to).toBe('citizen@example.com');
     expect(email.from.address).toBe('sender@gmail.com');
-    expect(email.subject).toBe('Reset your CivicWatch password');
+    expect(email.subject).toBe('Your CivicWatch code');
     for (const part of [email.text, email.html]) {
-      expect(part).toContain('https://site.example/reset-password?token=aaa.bbb.ccc');
+      expect(part).toContain('7K3Q-9XPD-M2TW');
+      expect(part).not.toMatch(/https?:|href|www\./);
       expect(part).toContain('30 minutes');
     }
     // Google shows the app password with spaces that do not belong to it.
@@ -54,7 +55,8 @@ describe('forgot-password email function', () => {
     ['not json'],
     [{ ...body, to: 'a@example.com, b@example.com' }],
     [{ ...body, to: 'a@example.com\nBcc: b@example.com' }],
-    [{ ...body, token: '"><script>alert(1)</script>' }],
+    [{ ...body, code: '"><script>alert(1)</script>' }],
+    [{ ...body, code: 'BUY-THIS-NOW https://bad.example' }],
     [{ ...body, minutes: 'soon' }],
   ])('refuses a bad request: %j', async (content) => {
     expect((await ask(content)).status).toBe(400);

@@ -121,5 +121,5 @@ Worth knowing:
 - Flutter 3.47 moved Material into the `material_ui` package.
   `MaterialUiCompatibilityBridge` in `app.dart` hands the theme to `flutter_map`
   and `fl_chart`, which still use the old one.
-- Password reset emails open the website. In the app, paste the link or code
+- A forgotten password is reset with a code from an email. In the app it goes
   under **Forgot password?**, then **I already have a reset code**.

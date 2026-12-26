@@ -122,16 +122,17 @@ def send_password_reset_email(
     *,
     to_email: str,
     full_name: str,
-    token: str,
+    code: str,
     settings: Settings | None = None,
 ) -> bool:
-    """Send the "reset your password" message with a one-time link."""
+    """Send the "reset your password" message with a one-time code."""
     settings = settings or get_settings()
     if settings.gmail_configured:
-        return _send_reset_through_gmail(to_email, token, settings)
+        return _send_reset_through_gmail(to_email, code, settings)
 
-    # JWTs use only URL-safe characters, so the token needs no percent-encoding.
-    reset_url = f"{settings.FRONTEND_BASE_URL}/reset-password?token={token}"
+    # The link only fills in the code. Sent from a domain of its own, unlike
+    # Gmail, an email with a link is fine.
+    reset_url = f"{settings.FRONTEND_BASE_URL}/reset-password?token={code}"
     # The user-facing product name (SMTP_FROM_NAME, falling back to APP_NAME),
     # so emails don't say "... API" when APP_NAME names the backend.
     app_name = settings.smtp_from_name
@@ -145,6 +146,7 @@ def send_password_reset_email(
         f"Reset your password using the link below (valid for {minutes} "
         "minutes):\n"
         f"{reset_url}\n\n"
+        f"Or type this code on the page: {code}\n\n"
         "If you did not request this, you can safely ignore this email - your "
         "password will not change.\n"
     )
@@ -158,7 +160,7 @@ def send_password_reset_email(
         button_label="Reset password",
         button_url=reset_url,
         note=(
-            f"This link is valid for {minutes} minutes. If you did not request "
+            f"Your code is {code}. It is valid for {minutes} minutes. If you did not request "
             "a reset, you can safely ignore this email."
         ),
     )
@@ -171,7 +173,7 @@ def send_password_reset_email(
     )
 
 
-def _send_reset_through_gmail(to_email: str, token: str, settings: Settings) -> bool:
+def _send_reset_through_gmail(to_email: str, code: str, settings: Settings) -> bool:
     """Ask the website's function to send it. Like ``send_email``, never raises."""
     import httpx  # local import, as in the AI services
 
@@ -183,7 +185,7 @@ def _send_reset_through_gmail(to_email: str, token: str, settings: Settings) -> 
             },
             json={
                 "to": to_email,
-                "token": token,
+                "code": code,
                 "minutes": settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES,
             },
             timeout=30,

@@ -27,11 +27,11 @@ from app.core.logging import get_logger
 from app.core.security import (
     access_token_expires_in_seconds,
     create_access_token,
-    create_password_reset_token,
-    decode_password_reset_token,
+    create_password_reset_code,
     hash_password,
     needs_rehash,
-    password_hash_fingerprint,
+    password_reset_code_is_valid,
+    read_password_reset_code,
     verify_password,
 )
 from app.models.user import User
@@ -52,8 +52,8 @@ __all__ = [
     "reset_password",
 ]
 
-#: Shown for an invalid, expired or already-used reset or verification link.
-_INVALID_LINK = "This link is invalid or has expired. Please request a new one."
+#: Shown for a wrong, expired or already-used reset code.
+_INVALID_CODE = "This code is wrong or has expired. Please ask for a new one."
 
 #: Reset emails one account can get in an hour, so nobody can flood somebody's
 #: inbox or use up the mail account's daily limit.
@@ -243,7 +243,7 @@ def change_password(
 def request_password_reset(db: Session, email: str) -> tuple[User, str] | None:
     """Begin a password reset for ``email``.
 
-    Returns ``(user, token)`` when a reset link should be sent, or ``None``
+    Returns ``(user, code)`` when a reset email should be sent, or ``None``
     when it should not (no such account, a deactivated one, or one that was
     just sent several). The caller
     always returns the same acknowledgement regardless, so the *endpoint* never
@@ -265,39 +265,32 @@ def request_password_reset(db: Session, email: str) -> tuple[User, str] | None:
         return None
     _reset_emails_sent[user.id] = [*recent, now]
 
-    token = create_password_reset_token(user.id, user.password_hash)
-    logger.info("Issued a password-reset token for user id=%s", user.id)
-    return user, token
+    code = create_password_reset_code(user.id, user.password_hash)
+    logger.info("Issued a password-reset code for user id=%s", user.id)
+    return user, code
 
 
-def reset_password(db: Session, token: str, new_password: str) -> None:
-    """Set a new password from a valid reset token.
+def reset_password(db: Session, code: str, new_password: str) -> None:
+    """Set a new password with a code from the forgot-password email.
 
-    The token embeds a fingerprint of the password it was minted against, so a
-    link that has already been used (or was issued before an intervening
-    password change) no longer matches and is refused.
+    The code covers the password it was made for, so one that has been used (or
+    that is older than a password change) is refused.
 
     Raises
     ------
     BadRequestError
-        The token is invalid, expired, already used, or names a user who no
+        The code is wrong, expired or already used, or names a user who no
         longer exists or is inactive (400).
     """
-    decoded = decode_password_reset_token(token)
-    if decoded is None:
-        raise BadRequestError(_INVALID_LINK)
-    user_id, fingerprint = decoded
-
-    user = user_repository.get_by_id(db, user_id)
-    if user is None or not user.is_active:
-        logger.info("Password reset refused: user %s missing or inactive", user_id)
-        raise BadRequestError(_INVALID_LINK)
-
-    if fingerprint != password_hash_fingerprint(user.password_hash):
-        # The password has changed since the link was issued: the link is spent.
-        logger.info("Password reset refused for user id=%s: stale link", user.id)
-        raise BadRequestError(_INVALID_LINK)
-
+    user_id = read_password_reset_code(code)
+    user = None if user_id is None else user_repository.get_by_id(db, user_id)
+    if (
+        user is None
+        or not user.is_active
+        or not password_reset_code_is_valid(code, user.id, user.password_hash)
+    ):
+        logger.info("Password reset refused: wrong, expired or used code")
+        raise BadRequestError(_INVALID_CODE)
     user.password_hash = hash_password(new_password)
     db.commit()
     logger.info("Password reset completed for user id=%s", user.id)

@@ -133,11 +133,11 @@ class ForgotPasswordRequest(APIModel):
 
 
 class ResetPasswordRequest(APIModel):
-    """Set a new password using a token from a reset link."""
+    """Set a new password using the code from the forgot-password email."""
 
     token: str = Field(
         min_length=1,
         max_length=2048,
-        description="The opaque token from the emailed reset link.",
+        description="The code from the email. Capitals and dashes do not matter.",
     )
     new_password: Password = Field(description="The replacement password.")

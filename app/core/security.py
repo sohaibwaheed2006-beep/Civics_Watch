@@ -14,7 +14,8 @@ fact.
 
 from __future__ import annotations
 
-import hashlib
+import hmac
+import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Final
 
@@ -31,12 +32,11 @@ logger = get_logger(__name__)
 __all__ = [
     "ALGORITHM",
     "TOKEN_TYPE_ACCESS",
-    "TOKEN_TYPE_PASSWORD_RESET",
     "create_access_token",
     "decode_access_token",
-    "create_password_reset_token",
-    "decode_password_reset_token",
-    "password_hash_fingerprint",
+    "create_password_reset_code",
+    "read_password_reset_code",
+    "password_reset_code_is_valid",
     "hash_password",
     "verify_password",
     "needs_rehash",
@@ -48,10 +48,8 @@ __all__ = [
 ALGORITHM: Final[str] = "HS256"
 
 #: Values of the ``type`` claim. Validated on decode so that a token minted for
-#: one purpose can never be replayed for another (an access token used as a
-#: reset token, say).
+#: one purpose can never be replayed for another.
 TOKEN_TYPE_ACCESS: Final[str] = "access"
-TOKEN_TYPE_PASSWORD_RESET: Final[str] = "password_reset"
 
 
 # ---------------------------------------------------------------------------
@@ -192,101 +190,95 @@ def decode_access_token(token: str, *, settings: Settings | None = None) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Single-purpose links (password reset, email verification)
+# Password-reset codes
 # ---------------------------------------------------------------------------
-# These tokens travel in a URL and are consumed by anonymous endpoints, so they
-# differ from access tokens in two ways:
-#   * ``decode_*`` returns ``None`` on any problem instead of raising. The
-#     calling service decides the HTTP status (a dead reset link is a 400, not
-#     the 401 an access-token failure warrants).
-#   * The ``type`` claim is checked strictly, so the three token families can
-#     never be swapped for one another.
-def password_hash_fingerprint(password_hash: str) -> str:
-    """A short, non-reversible marker tying a reset token to one password.
+# Short enough to type from an email: "7K3Q-9XPD-M2TW". There is no link in the
+# email because Gmail takes one, in a message about passwords, for phishing.
+#
+# A code is the user id plus 40 bits of an HMAC over the id, the current
+# password hash and the time. So nothing has to be stored, it stops working once
+# the password changes, and guessing one takes about 10^11 requests.
 
-    Embedding it lets a reset token self-invalidate the moment the password
-    changes: once the hash differs, the stored fingerprint no longer matches,
-    so a used (or stale) link cannot reset the password a second time. It is a
-    digest of an already-irreversible Argon2 hash, so it exposes nothing.
-    """
-    return hashlib.sha256(password_hash.encode("utf-8")).hexdigest()[:16]
+#: Crockford's base 32: no I, L, O or U, so nothing looks like something else.
+_CODE_ALPHABET: Final[str] = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+_CODE_LOOKALIKES = str.maketrans("ILO", "110", "- ")
+#: The clock inside a code moves in steps of this many seconds.
+_CODE_STEP_SECONDS: Final[int] = 600
 
 
-def create_password_reset_token(
+def create_password_reset_code(
     user_id: int,
     password_hash: str,
     *,
     settings: Settings | None = None,
-    expires_delta: timedelta | None = None,
+    age: timedelta = timedelta(0),
 ) -> str:
-    """Mint a signed, single-use password-reset token for ``user_id``.
+    """Make the code that lets ``user_id`` choose a new password.
 
-    The token carries a fingerprint of the current password hash so that it is
-    invalidated automatically once the password is changed.
+    It works for ``PASSWORD_RESET_TOKEN_EXPIRE_MINUTES``, and up to ten minutes
+    longer. ``age`` makes one as if that long ago.
     """
     settings = settings or get_settings()
-    now = datetime.now(timezone.utc)
-    lifetime = expires_delta or timedelta(
-        minutes=settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES
+    step = int(time.time() - age.total_seconds()) // _CODE_STEP_SECONDS
+    signature = _code_hmac(settings, f"{user_id}:{password_hash}:{step}", bits=40)
+    # The mask only keeps the id from showing as a row of zeros.
+    number = (user_id ^ _code_hmac(settings, str(signature), bits=20)) << 40 | signature
+    code = ""
+    while number or len(code) < 12:
+        number, digit = divmod(number, 32)
+        code = _CODE_ALPHABET[digit] + code
+    return "-".join(code[i : i + 4] for i in range(0, len(code), 4))
+
+
+def read_password_reset_code(
+    code: str, *, settings: Settings | None = None
+) -> int | None:
+    """The user id inside a code, or ``None`` when it is not shaped like one.
+
+    This proves nothing yet: check it with :func:`password_reset_code_is_valid`.
+    """
+    settings = settings or get_settings()
+    text = _clean_code(code)
+    # 14 characters hold an id of 30 bits, which still fits the id column.
+    if not 12 <= len(text) <= 14 or any(char not in _CODE_ALPHABET for char in text):
+        return None
+    number = 0
+    for char in text:
+        number = number * 32 + _CODE_ALPHABET.index(char)
+    signature = number & ((1 << 40) - 1)
+    return (number >> 40) ^ _code_hmac(settings, str(signature), bits=20)
+
+
+def password_reset_code_is_valid(
+    code: str, user_id: int, password_hash: str, *, settings: Settings | None = None
+) -> bool:
+    """True when the code is genuine, recent, and the password is still the same."""
+    settings = settings or get_settings()
+    minutes = settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES
+    steps = -(-minutes * 60 // _CODE_STEP_SECONDS) + 1
+    given = _clean_code(code).encode()
+    return any(
+        hmac.compare_digest(
+            given,
+            _clean_code(
+                create_password_reset_code(
+                    user_id,
+                    password_hash,
+                    settings=settings,
+                    age=timedelta(seconds=step * _CODE_STEP_SECONDS),
+                )
+            ).encode(),
+        )
+        for step in range(steps)
     )
-    payload: dict[str, Any] = {
-        "sub": str(user_id),
-        "iat": now,
-        "exp": now + lifetime,
-        "type": TOKEN_TYPE_PASSWORD_RESET,
-        "pwf": password_hash_fingerprint(password_hash),
-    }
-    return jwt.encode(payload, settings.SECRET_KEY, algorithm=ALGORITHM)
 
 
-def decode_password_reset_token(
-    token: str, *, settings: Settings | None = None
-) -> tuple[int, str] | None:
-    """Validate a reset token and return ``(user_id, password_fingerprint)``.
-
-    Returns ``None`` for any failure - bad signature, expiry, wrong ``type`` or
-    a malformed subject - so the caller can answer with a single, enumeration-
-    safe "this link is invalid or has expired" message. The caller must still
-    compare the returned fingerprint against the user's *current* password hash
-    to reject a link that has already been used.
-    """
-    payload = _decode_link_token(token, TOKEN_TYPE_PASSWORD_RESET, settings=settings)
-    if payload is None:
-        return None
-    fingerprint = payload.get("pwf")
-    subject = payload.get("sub")
-    if not isinstance(fingerprint, str):
-        return None
-    try:
-        return int(subject), fingerprint
-    except (TypeError, ValueError):
-        return None
+def _clean_code(code: str) -> str:
+    return code.upper().translate(_CODE_LOOKALIKES)
 
 
-def _decode_link_token(
-    token: str, expected_type: str, *, settings: Settings | None = None
-) -> dict[str, Any] | None:
-    """Decode and type-check a single-purpose link token.
-
-    Backs the password-reset decoder. Returns the claims on success, ``None``
-    on any JWT error or a ``type`` mismatch.
-    """
-    settings = settings or get_settings()
-    try:
-        payload = jwt.decode(
-            token,
-            settings.SECRET_KEY,
-            algorithms=[ALGORITHM],
-            options={"require": ["exp", "sub"]},
-        )
-    except jwt.InvalidTokenError:
-        logger.info("Rejected an invalid %s token", expected_type)
-        return None
-    if payload.get("type") != expected_type:
-        logger.info(
-            "Rejected a %r token where %r was expected",
-            payload.get("type"),
-            expected_type,
-        )
-        return None
-    return payload
+def _code_hmac(settings: Settings, message: str, *, bits: int) -> int:
+    digest = hmac.digest(
+        settings.SECRET_KEY.encode(), f"password-reset:{message}".encode(), "sha256"
+    )
+    return int.from_bytes(digest, "big") >> (256 - bits)

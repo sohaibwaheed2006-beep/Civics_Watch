@@ -1,27 +1,19 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link } from 'react-router-dom';
-import { ArrowLeft, Clock, KeyRound, LucideIcon, Mail, MailCheck } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, Clock, KeyRound, LucideIcon, Mail } from 'lucide-react';
 import { forgotPasswordSchema, ForgotPasswordFormData } from '@/schemas/auth-schema';
 import { authService } from '@/services/auth-service';
 import { parseApiError } from '@/lib/api-errors';
-import { cn } from '@/lib/utils';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AUTH_CARD, AUTH_LINK, AuthPanel, FormError } from './auth-panel';
 
 
-const TONES = {
-  amber: 'border-amber-200 bg-amber-50 text-amber-600',
-  emerald: 'border-emerald-200 bg-emerald-50 text-emerald-600',
-};
-
-const Heading: React.FC<{ icon: LucideIcon; tone: keyof typeof TONES; title: string; children: React.ReactNode }> = ({
-  icon: Icon, tone, title, children,
-}) => (
+const Heading: React.FC<{ icon: LucideIcon; title: string; children: React.ReactNode }> = ({ icon: Icon, title, children }) => (
   <div>
-    <div className={cn('mb-3 flex h-11 w-11 items-center justify-center rounded-xl border', TONES[tone])}>
+    <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-amber-200 bg-amber-50 text-amber-600">
       <Icon className="h-5 w-5" aria-hidden="true" />
     </div>
     <h1 className="text-xl font-bold text-slate-900">{title}</h1>
@@ -46,8 +38,8 @@ const Help: React.FC<{ title: string }> = ({ title }) => (
 );
 
 export const ForgotPasswordPage: React.FC = () => {
+  const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
-  const [sentTo, setSentTo] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
 
   const {
@@ -63,8 +55,8 @@ export const ForgotPasswordPage: React.FC = () => {
     try {
       await authService.forgotPassword(data.email);
       // The backend answers the same way whether or not the email exists, so
-      // this page must too.
-      setSentTo(data.email);
+      // the next page must too.
+      navigate('/reset-password', { state: { sentTo: data.email } });
     } catch (err) {
       const { code, message } = parseApiError(err);
       if (code === 'service_unavailable') setUnavailable(true);
@@ -84,25 +76,15 @@ export const ForgotPasswordPage: React.FC = () => {
       <div className="flex flex-col justify-center space-y-4 p-6 sm:p-8 md:col-span-7">
         {unavailable ? (
           <>
-            <Heading icon={Clock} tone="amber" title="Password reset unavailable">
-              CivicWatch cannot send emails right now, so a reset link would never arrive.
+            <Heading icon={Clock} title="Password reset unavailable">
+              CivicWatch cannot send emails right now, so a code would never arrive.
             </Heading>
             <Help title="Need access now?" />
           </>
-        ) : sentTo ? (
-          <>
-            <Heading icon={MailCheck} tone="emerald" title="Check your inbox">
-              If <strong className="text-slate-700">{sentTo}</strong> has an account, a reset link is on its way. It works for 30
-              minutes. Look in your spam folder too.
-            </Heading>
-            <Button variant="outline" className="w-full" onClick={() => setSentTo(null)}>
-              Use a different email
-            </Button>
-          </>
         ) : (
           <>
-            <Heading icon={KeyRound} tone="amber" title="Reset your password">
-              Enter the email address of your account and we will send you a link to set a new password.
+            <Heading icon={KeyRound} title="Reset your password">
+              Enter the email address of your account and we will send you a code to set a new password.
             </Heading>
             {serverError && <FormError>{serverError}</FormError>}
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
@@ -116,7 +98,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 {...register('email')}
               />
               <Button type="submit" className="w-full" isLoading={isSubmitting}>
-                Send reset link
+                Send the code
               </Button>
             </form>
             <Help title="No access to your email?" />

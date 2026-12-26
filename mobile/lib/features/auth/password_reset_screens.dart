@@ -48,7 +48,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     final sent = _sentMessage != null;
     return AuthScaffold(
       title: 'Forgot your password?',
-      subtitle: "We will email you a link to choose a new one.",
+      subtitle: 'We will email you a code to choose a new one.',
       showBack: true,
       child: Form(
         key: _form,
@@ -59,7 +59,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               InfoBanner(
                 kind: BannerKind.success,
                 title: 'Check your email',
-                message: '$_sentMessage\n\nThe link opens the reset page. You can also paste the code from it here.',
+                message: _sentMessage!,
               ),
               const SizedBox(height: 16),
               FilledButton(onPressed: () => context.push('/reset-password'), child: const Text('I have a reset code')),
@@ -76,7 +76,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                 validator: Validators.email,
               ),
               const SizedBox(height: 20),
-              SubmitButton(label: 'Send the link', busy: _submitting, onPressed: _submit),
+              SubmitButton(label: 'Send the code', busy: _submitting, onPressed: _submit),
               const SizedBox(height: 4),
               TextButton(
                 onPressed: () => context.push('/reset-password'),
@@ -143,7 +143,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   Widget build(BuildContext context) {
     return AuthScaffold(
       title: 'Choose a new password',
-      subtitle: 'Paste the reset link or code from your email, then set a new password.',
+      subtitle: 'Type the code from your email, then set a new password.',
       showBack: true,
       child: Form(
         key: _form,
@@ -156,7 +156,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               autocorrect: false,
               maxLines: 2,
               minLines: 1,
-              decoration: const InputDecoration(labelText: 'Reset link or code', prefixIcon: Icon(Icons.key_outlined)),
+              decoration: const InputDecoration(labelText: 'Reset code', prefixIcon: Icon(Icons.key_outlined)),
               validator: (v) => Validators.requiredText(v, 'the reset code'),
             ),
             const SizedBox(height: 14),

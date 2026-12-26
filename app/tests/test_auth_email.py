@@ -5,12 +5,13 @@ Covers the two routes that back password recovery:
 
 No email leaves the tests: the call to the website's Gmail function is caught
 by the ``outbox`` fixture. The rules that matter: only a forgotten password
-sends an email, requests must not leak which emails exist, a link must be
-single-use, and a link must never be swappable for a token of another type.
+sends an email, requests must not leak which emails exist, a code must be
+single-use and expire, and a sign-in token must never pass for a code.
 """
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -22,7 +23,9 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings, get_settings
 from app.core.security import (
     create_access_token,
-    create_password_reset_token,
+    create_password_reset_code,
+    password_reset_code_is_valid,
+    read_password_reset_code,
 )
 from app.models.user import User
 from app.services import auth_service
@@ -63,7 +66,7 @@ def _user(db: Session, user_id: int) -> User:
 # ---------------------------------------------------------------------------
 # POST /forgot-password
 # ---------------------------------------------------------------------------
-def test_forgot_password_emails_a_link_that_works(
+def test_forgot_password_emails_a_code_that_works(
     client: TestClient,
     api_prefix: str,
     citizen_payload: dict[str, str],
@@ -84,7 +87,7 @@ def test_forgot_password_emails_a_link_that_works(
 
     reset = client.post(
         f"{api_prefix}/auth/reset-password",
-        json={"token": email["json"]["token"], "new_password": "from-the-email-1"},
+        json={"token": email["json"]["code"], "new_password": "from-the-email-1"},
     )
     assert reset.status_code == 200, reset.text
 
@@ -216,11 +219,11 @@ def test_reset_password_sets_a_new_working_password(
     db: Session,
 ) -> None:
     user = _user(db, int(registered_citizen["id"]))
-    token = create_password_reset_token(user.id, user.password_hash)
+    code = create_password_reset_code(user.id, user.password_hash)
 
     response = client.post(
         f"{api_prefix}/auth/reset-password",
-        json={"token": token, "new_password": "a-brand-new-password"},
+        json={"token": code, "new_password": "a-brand-new-password"},
     )
     assert response.status_code == 200, response.text
 
@@ -240,43 +243,43 @@ def test_reset_password_sets_a_new_working_password(
     assert with_old.status_code == 401
 
 
-def test_a_reset_link_is_single_use(
+def test_a_reset_code_is_single_use(
     client: TestClient,
     api_prefix: str,
     registered_citizen: dict[str, object],
     db: Session,
 ) -> None:
-    """Once used, the same link must not reset the password again.
+    """Once used, the same code must not reset the password again.
 
-    The token is tied to the password hash it was minted against; completing a
-    reset changes the hash, so the link no longer matches.
+    The code covers the password hash it was made for; completing a reset
+    changes the hash, so the code no longer matches.
     """
     user = _user(db, int(registered_citizen["id"]))
-    token = create_password_reset_token(user.id, user.password_hash)
+    code = create_password_reset_code(user.id, user.password_hash)
 
     first = client.post(
         f"{api_prefix}/auth/reset-password",
-        json={"token": token, "new_password": "a-brand-new-password"},
+        json={"token": code, "new_password": "a-brand-new-password"},
     )
     assert first.status_code == 200, first.text
 
     second = client.post(
         f"{api_prefix}/auth/reset-password",
-        json={"token": token, "new_password": "yet-another-password"},
+        json={"token": code, "new_password": "yet-another-password"},
     )
     assert second.status_code == 400
     assert second.json()["error"]["code"] == "bad_request"
 
 
-def test_reset_password_rejects_an_expired_token(
+def test_reset_password_rejects_an_expired_code(
     client: TestClient,
     api_prefix: str,
     registered_citizen: dict[str, object],
     db: Session,
 ) -> None:
     user = _user(db, int(registered_citizen["id"]))
-    expired = create_password_reset_token(
-        user.id, user.password_hash, expires_delta=timedelta(minutes=-5)
+    expired = create_password_reset_code(
+        user.id, user.password_hash, age=timedelta(minutes=45)
     )
 
     response = client.post(
@@ -287,12 +290,54 @@ def test_reset_password_rejects_an_expired_token(
     assert response.status_code == 400
 
 
-def test_reset_password_rejects_a_token_of_the_wrong_type(
+@pytest.mark.parametrize("minutes, works", [(0, True), (29, True), (41, False)])
+def test_a_code_works_for_half_an_hour(minutes: int, works: bool) -> None:
+    code = create_password_reset_code(7, "hash", age=timedelta(minutes=minutes))
+
+    assert read_password_reset_code(code) == 7
+    assert password_reset_code_is_valid(code, 7, "hash") is works
+
+
+@pytest.mark.parametrize("user_id", [1, 29, 999_999, 5_000_000])
+def test_a_code_can_be_typed_the_way_people_type(user_id: int) -> None:
+    code = create_password_reset_code(user_id, "hash")
+
+    assert re.fullmatch(r"[0-9A-Z]{4}(-[0-9A-Z]{1,4}){2,3}", code)
+    for typed in (code.lower(), code.replace("-", " "), code.replace("0", "O").replace("1", "l")):
+        assert read_password_reset_code(typed) == user_id
+        assert password_reset_code_is_valid(typed, user_id, "hash")
+
+
+def test_a_code_belongs_to_one_account_and_one_password() -> None:
+    code = create_password_reset_code(7, "hash")
+
+    assert not password_reset_code_is_valid(code, 8, "hash")
+    assert not password_reset_code_is_valid(code, 7, "another hash")
+
+
+@pytest.mark.parametrize(
+    "wrong", ["x", "0000-0000-0000", "ZZZZ-ZZZZ-ZZZZ-ZZ", "ZZZZ-ZZZZ-ZZZZ-ZZZZ", "????-????-????", "é" * 12]
+)
+def test_reset_password_rejects_a_made_up_code(
+    client: TestClient,
+    api_prefix: str,
+    registered_citizen: dict[str, object],
+    wrong: str,
+) -> None:
+    response = client.post(
+        f"{api_prefix}/auth/reset-password",
+        json={"token": wrong, "new_password": "a-brand-new-password"},
+    )
+
+    assert response.status_code == 400
+
+
+def test_reset_password_rejects_a_sign_in_token(
     client: TestClient,
     api_prefix: str,
     registered_citizen: dict[str, object],
 ) -> None:
-    """An access token must not be usable as a reset token."""
+    """An access token must not be usable as a reset code."""
     access = create_access_token(int(registered_citizen["id"]))
 
     response = client.post(
@@ -310,11 +355,11 @@ def test_reset_password_rejects_a_too_short_new_password(
     db: Session,
 ) -> None:
     user = _user(db, int(registered_citizen["id"]))
-    token = create_password_reset_token(user.id, user.password_hash)
+    code = create_password_reset_code(user.id, user.password_hash)
 
     response = client.post(
         f"{api_prefix}/auth/reset-password",
-        json={"token": token, "new_password": "short"},
+        json={"token": code, "new_password": "short"},
     )
 
     assert response.status_code == 422
@@ -327,14 +372,14 @@ def test_reset_password_fails_for_an_inactive_user(
     db: Session,
 ) -> None:
     user = _user(db, int(registered_citizen["id"]))
-    token = create_password_reset_token(user.id, user.password_hash)
+    code = create_password_reset_code(user.id, user.password_hash)
 
     db.query(User).filter(User.id == user.id).update({"is_active": False})
     db.commit()
 
     response = client.post(
         f"{api_prefix}/auth/reset-password",
-        json={"token": token, "new_password": "a-brand-new-password"},
+        json={"token": code, "new_password": "a-brand-new-password"},
     )
 
     assert response.status_code == 400

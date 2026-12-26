@@ -152,7 +152,8 @@ like `https://<project>.supabase.co/storage/v1/object/public/report-photos/…`)
 
 ## Step 6 — Forgot-password emails through Gmail (optional)
 
-The only email CivicWatch sends is the link for a forgotten password. The API
+The only email CivicWatch sends is the code for a forgotten password. It has no
+link on purpose: Gmail filed the version with a link under spam. The API
 asks the website to send it (`api/password-reset-email.ts`), because Render's
 free plan blocks Gmail's ports. Without these settings the page says that email
 is unavailable.
