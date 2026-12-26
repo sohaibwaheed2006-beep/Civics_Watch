@@ -76,7 +76,7 @@ api_router.include_router(
 # AI automation (vision auto-fill, resolution check, auto-routing, bonuses)
 # ---------------------------------------------------------------------------
 # ai.router owns /ai/vision/* and /ai/reports/{id}/{cluster,auto-route}.
-api_router.include_router(ai.router, prefix="/ai", tags=["AI Automation"])
+api_router.include_router(ai.router, prefix="/ai", tags=["Photo and routing help"])
 # reviews.router hangs off /reports/{id}/review so citizens rate the worker
 # that closed their report.
 api_router.include_router(reviews.router, prefix="/reports", tags=["Reviews"])

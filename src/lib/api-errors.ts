@@ -12,6 +12,12 @@ export interface ParsedApiError {
   isAuthError: boolean;
 }
 
+/** "body.full_name" becomes "fullName", the name the form field uses. */
+function formFieldName(path: string): string {
+  const last = path.split('.').pop() ?? '';
+  return last.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
+}
+
 export function parseApiError(error: unknown): ParsedApiError {
   if (axios.isAxiosError(error)) {
     const axiosErr = error as AxiosError<ApiErrorResponse>;
@@ -20,7 +26,7 @@ export function parseApiError(error: unknown): ParsedApiError {
 
     if (!axiosErr.response) {
       return {
-        message: 'Cannot reach the server. Please check your internet connection or backend status.',
+        message: 'The server could not be reached. Check your internet connection and try again.',
         status: undefined,
         isNetworkError: true,
         isAuthError: false,
@@ -38,10 +44,8 @@ export function parseApiError(error: unknown): ParsedApiError {
       const envelope = data.error;
       (envelope.details ?? []).forEach((item) => {
         // `field` looks like "body.email" / "query.page" / "__request__".
-        // Use the last dotted segment as the form field name.
-        const rawField = item.field ?? '';
-        const fieldName = rawField.split('.').pop() ?? '';
-        if (fieldName && fieldName !== 'body' && fieldName !== '__request__' && item.message) {
+        const fieldName = formFieldName(item.field ?? '');
+        if (fieldName && fieldName !== 'body' && item.field !== '__request__' && item.message) {
           fieldErrors[fieldName] = item.message;
         }
       });

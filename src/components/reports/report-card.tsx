@@ -1,110 +1,116 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import { ArrowRight, Calendar, Camera, MapPin, Navigation, ThumbsUp } from 'lucide-react';
 import { Report } from '@/types/report';
-import { Card } from '@/components/ui/card';
+import { formatCategoryShort, formatCoordinates, formatDate, plural } from '@/lib/formatters';
+import { directionsUrl } from '@/lib/navigation';
+import { cn } from '@/lib/utils';
 import { StatusBadge } from '@/components/data-display/status-badge';
 import { PriorityBadge } from '@/components/data-display/priority-badge';
-import { formatCategory, formatDate } from '@/lib/formatters';
-import { MapPin, ThumbsUp, Calendar, ArrowRight, Camera } from 'lucide-react';
-import { getCategoryCoverImage, handleImageFallback } from '@/lib/category-images';
+import { buttonClasses } from '@/components/ui/button';
+import { DeadlineText } from './deadline-text';
+import { ReportImage } from './report-image';
 
 export interface ReportCardProps {
   report: Report;
   detailUrl: string;
+  /** For the worker who has the job: adds the deadline and directions. */
+  job?: boolean;
 }
 
-export const ReportCard: React.FC<ReportCardProps> = ({ report, detailUrl }) => {
-  const hasPhoto = report.photos && report.photos.length > 0;
-  const photoUrl = hasPhoto ? report.photos[0].url : getCategoryCoverImage(report.category);
+export const ReportCard: React.FC<ReportCardProps> = ({ report, detailUrl, job = false }) => (
+  <article
+    className={cn(
+      'group relative flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg motion-reduce:hover:translate-y-0 dark:ring-1 dark:ring-inset dark:ring-edge',
+      job ? 'hover:border-amber-400' : 'hover:border-teal-300'
+    )}
+  >
+    <div className="relative border-b border-slate-100">
+      <ReportImage report={report} className="aspect-[16/9] w-full" />
+      <StatusBadge status={report.status} className="absolute left-3 top-3 shadow-sm" />
+      <PriorityBadge priority={report.priority} className="absolute right-3 top-3 shadow-sm" />
+      {(report.photoCount ?? 0) > 1 && (
+        <span className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-ink-900/75 px-2 py-0.5 text-2xs font-medium text-white">
+          <Camera className="h-3 w-3" aria-hidden="true" />
+          {plural(report.photoCount ?? 0, 'photo')}
+        </span>
+      )}
+    </div>
 
-  return (
-    <Card hoverEffect className="flex flex-col justify-between group overflow-hidden border-slate-200/90 hover:border-teal-300">
-      <div>
-        {/* Header photo with category visual fallback */}
-        <div className="relative aspect-[16/9] -mx-5 -mt-5 mb-4 bg-ink-900/10 overflow-hidden border-b border-slate-100">
-          <img
-            src={photoUrl}
-            alt={report.title}
-            onError={(e) => {
-              const target = e.currentTarget as HTMLImageElement;
-              const catCover = getCategoryCoverImage(report.category);
-              if (target.src !== catCover) {
-                target.src = catCover;
-              } else {
-                handleImageFallback(e, report.category);
-              }
-            }}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-            loading="lazy"
-          />
-
-          {/* Badges Overlay */}
-          <div className="absolute top-3 left-3 flex items-center gap-1.5 shadow-sm">
-            <StatusBadge status={report.status} size="sm" />
-          </div>
-          <div className="absolute top-3 right-3 shadow-sm">
-            <PriorityBadge priority={report.priority} size="sm" />
-          </div>
-
-          {/* Multiple photos or fallback indicator */}
-          {hasPhoto && report.photos.length > 1 && (
-            <div className="absolute bottom-2 right-2 bg-ink-900/75 backdrop-blur-xs text-white text-[10px] font-medium px-2 py-0.5 rounded-full flex items-center gap-1">
-              <Camera className="h-3 w-3" />
-              <span>+{report.photos.length - 1}</span>
-            </div>
+    <div className="flex flex-1 flex-col p-4 sm:p-5">
+      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+        <span className="truncate rounded-md border border-teal-100 bg-teal-50 px-2 py-0.5 font-semibold text-teal-700">
+          {formatCategoryShort(report.category)}
+        </span>
+        <span className="flex shrink-0 items-center gap-1 text-2xs text-slate-500">
+          {job && report.deadline ? (
+            <DeadlineText report={report} />
+          ) : (
+            <>
+              <Calendar className="h-3 w-3" aria-hidden="true" />
+              {formatDate(report.createdAt)}
+            </>
           )}
-
-          {!hasPhoto && (
-            <div className="absolute bottom-2 right-2 bg-ink-900/60 backdrop-blur-xs text-ink-200 text-[10px] font-medium px-2 py-0.5 rounded-full">
-              Category visual
-            </div>
-          )}
-        </div>
-
-        {/* Category tag */}
-        <div className="flex items-center justify-between text-xs text-slate-500 mb-1.5">
-          <span className="font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-100">
-            {formatCategory(report.category)}
-          </span>
-          <span className="text-[11px] text-slate-400 flex items-center gap-1">
-            <Calendar className="h-3 w-3" />
-            {formatDate(report.createdAt)}
-          </span>
-        </div>
-
-        {/* Title & Description */}
-        <h4 className="text-sm font-semibold text-slate-900 group-hover:text-teal-700 transition-colors line-clamp-1">
-          {report.title}
-        </h4>
-        <p className="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">
-          {report.description}
-        </p>
+        </span>
       </div>
 
-      {/* Footer Info */}
-      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-        <div className="flex items-center gap-1 truncate max-w-[170px]">
-          <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-          <span className="truncate">{report.address || `${report.latitude.toFixed(3)}, ${report.longitude.toFixed(3)}`}</span>
-        </div>
+      <h3
+        className={cn(
+          'line-clamp-2 text-sm font-semibold leading-snug text-slate-900 transition-colors',
+          job ? 'group-hover:text-amber-700' : 'group-hover:text-teal-700'
+        )}
+      >
+        {/* The link covers the whole card; its text is just the title. */}
+        <Link
+          to={detailUrl}
+          className="after:absolute after:inset-0 after:rounded-2xl focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-teal-500"
+        >
+          {report.title}
+        </Link>
+      </h3>
+      {report.description && (
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-slate-600">{report.description}</p>
+      )}
 
-        <div className="flex items-center gap-3 shrink-0">
-          {report.upvotesCount > 0 && (
-            <span className="flex items-center gap-1 text-slate-500 text-xs">
-              <ThumbsUp className="h-3 w-3 text-teal-600" />
-              <span>{report.upvotesCount}</span>
+      <div className="mt-auto pt-4">
+        <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">
+          <span className="flex min-w-0 items-center gap-1">
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
+            <span className="truncate">{report.address || formatCoordinates(report.latitude, report.longitude)}</span>
+          </span>
+          {!job && (
+            <span className="flex shrink-0 items-center gap-3">
+              {report.upvotesCount > 0 && (
+                <span className="flex items-center gap-1 tabular-nums" title="People who also reported this">
+                  <ThumbsUp className="h-3 w-3 text-teal-600" aria-hidden="true" />
+                  {report.upvotesCount}
+                </span>
+              )}
+              <span aria-hidden="true" className="flex items-center gap-1 font-medium text-teal-700">
+                Details
+                <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+              </span>
             </span>
           )}
-
-          <Link
-            to={detailUrl}
-            className="flex items-center gap-1 font-medium text-teal-600 hover:text-teal-700 group/link"
-          >
-            <span>Details</span>
-            <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover/link:translate-x-0.5" />
-          </Link>
         </div>
+        {job && (
+          <div className="mt-3 flex items-center justify-between gap-2">
+            <a
+              href={directionsUrl(report.latitude, report.longitude)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonClasses('ghost', 'sm', 'relative z-10 -ml-3')}
+            >
+              <Navigation className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
+              Directions
+            </a>
+            <span aria-hidden="true" className={buttonClasses('primary', 'sm', 'group-hover:bg-teal-700')}>
+              Open Order
+              <ArrowRight className="h-3.5 w-3.5" />
+            </span>
+          </div>
+        )}
       </div>
-    </Card>
-  );
-};
+    </div>
+  </article>
+);

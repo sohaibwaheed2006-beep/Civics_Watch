@@ -36,16 +36,16 @@ export const PriorityBadge: React.FC<PriorityBadgeProps> = ({ priority, size = '
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border font-medium',
+        'inline-flex shrink-0 items-center gap-1 rounded-full border font-medium',
         details.bgClass,
         details.textClass,
         details.borderClass,
-        size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-0.5 text-xs',
+        size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-2.5 py-1 text-xs',
         className
       )}
-      aria-label={`Priority: ${details.label}`}
     >
       {getIcon()}
+      <span className="sr-only">Priority:</span>
       <span>{details.label}</span>
     </span>
   );

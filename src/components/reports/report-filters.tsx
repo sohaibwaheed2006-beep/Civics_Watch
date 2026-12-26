@@ -1,138 +1,110 @@
 import React from 'react';
-import { ReportCategory, ReportPriority, ReportStatus } from '@/types/report';
-import { Search, RotateCcw, LayoutGrid, List } from 'lucide-react';
+import { LayoutGrid, List, RotateCcw, Search, X } from 'lucide-react';
+import {
+  CATEGORY_DETAILS, CATEGORY_ORDER, PRIORITY_DETAILS, PRIORITY_ORDER, STATUS_DETAILS, STATUS_GROUPS,
+  STATUS_ORDER,
+} from '@/lib/constants';
+import { ATTENTION, AttentionKey, ListFiltersState, SortKey, SORTS } from '@/hooks/use-list-filters';
+import { Department } from '@/types/department';
+import { StatusGroup } from '@/types/report';
 import { Button } from '@/components/ui/button';
+import { FIELD_CLASS } from '@/components/ui/field';
+import { SelectMenu } from '@/components/ui/menu';
+import { Tabs } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
 
 export interface ReportFiltersProps {
-  search: string;
-  onSearchChange: (search: string) => void;
-  status: ReportStatus | 'all';
-  onStatusChange: (status: ReportStatus | 'all') => void;
-  category: ReportCategory | 'all';
-  onCategoryChange: (category: ReportCategory | 'all') => void;
-  priority: ReportPriority | 'all';
-  onPriorityChange: (priority: ReportPriority | 'all') => void;
-  viewMode?: 'grid' | 'table';
-  onViewModeChange?: (mode: 'grid' | 'table') => void;
-  onReset: () => void;
+  state: ListFiltersState;
+  /** Stages offered above the single statuses, such as "All Open". */
+  groups: StatusGroup[];
+  /** Attention filters offered to staff. */
+  attention?: AttentionKey[];
+  departments?: Department[];
 }
 
-export const ReportFilters: React.FC<ReportFiltersProps> = ({
-  search,
-  onSearchChange,
-  status,
-  onStatusChange,
-  category,
-  onCategoryChange,
-  priority,
-  onPriorityChange,
-  viewMode = 'grid',
-  onViewModeChange,
-  onReset,
-}) => {
-  const hasActiveFilters =
-    Boolean(search) || status !== 'all' || category !== 'all' || priority !== 'all';
+const options = <T extends string>(any: string, values: readonly T[], label: (value: T) => string) => [
+  { value: 'all', label: any },
+  ...values.map((value) => ({ value: value as string, label: label(value) })),
+];
 
+const CATEGORIES = options('All Categories', CATEGORY_ORDER, (c) => CATEGORY_DETAILS[c].shortLabel);
+const PRIORITIES = options('All Priorities', PRIORITY_ORDER, (p) => PRIORITY_DETAILS[p].label);
+const SORT_OPTIONS = (Object.keys(SORTS) as SortKey[]).map((value) => ({ value, label: SORTS[value].label }));
+
+/** The card above every report list: search, filters, order and layout. */
+export const ReportFilters: React.FC<ReportFiltersProps> = ({ state, groups, attention, departments }) => {
+  const { filters, searchText, setSearchText, update, reset, active } = state;
+  const statuses = [
+    { value: 'all', label: 'All Statuses' },
+    ...groups.map((g) => ({ value: g as string, label: STATUS_GROUPS[g].label })),
+    ...STATUS_ORDER.map((s) => ({ value: s as string, label: STATUS_DETAILS[s].label })),
+  ];
   return (
-    <div className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-sm space-y-3">
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-        {/* Search Input */}
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+    <div className="space-y-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm">
+      <div className="flex items-center gap-3">
+        <div role="search" className="relative flex-1">
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input
             type="text"
-            value={search}
-            onChange={(e) => onSearchChange(e.target.value)}
-            placeholder="Search by title, description, address, or ID..."
-            className="w-full pl-9 pr-4 py-2 text-sm rounded-lg border border-slate-300 bg-white placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 transition-colors"
+            inputMode="search"
+            enterKeyHint="search"
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
+            aria-label="Search this list"
+            placeholder="Search by title, description, address or ID"
+            className={cn(FIELD_CLASS, 'h-11 pl-10 pr-11 sm:h-10')}
           />
+          {searchText && (
+            <button
+              type="button"
+              onClick={() => setSearchText('')}
+              aria-label="Clear search"
+              className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-500 hover:text-slate-800"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
         </div>
-
-        {/* View mode toggle */}
-        {onViewModeChange && (
-          <div className="flex items-center gap-1 border border-slate-200 rounded-lg p-0.5 bg-slate-50 shrink-0 self-end md:self-auto">
-            <button
-              onClick={() => onViewModeChange('grid')}
-              className={`p-1.5 rounded-md text-xs font-medium transition-colors ${
-                viewMode === 'grid'
-                  ? 'bg-white shadow-sm text-slate-900 font-semibold'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="Grid View"
-              aria-label="Grid View"
-            >
-              <LayoutGrid className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => onViewModeChange('table')}
-              className={`p-1.5 rounded-md text-xs font-medium transition-colors ${
-                viewMode === 'table'
-                  ? 'bg-white shadow-sm text-slate-900 font-semibold'
-                  : 'text-slate-500 hover:text-slate-800'
-              }`}
-              title="Table View"
-              aria-label="Table View"
-            >
-              <List className="h-4 w-4" />
-            </button>
-          </div>
-        )}
+        <Tabs
+          label="Layout"
+          size="sm"
+          className="shrink-0"
+          value={filters.view}
+          onChange={(view) => update({ view })}
+          items={[
+            { value: 'grid', label: 'Cards', icon: <LayoutGrid className="h-4 w-4" aria-hidden="true" />, iconOnly: true },
+            { value: 'table', label: 'Table', icon: <List className="h-4 w-4" aria-hidden="true" />, iconOnly: true },
+          ]}
+        />
       </div>
 
-      {/* Select Filters Row */}
-      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
-        <select
-          value={status}
-          onChange={(e) => onStatusChange(e.target.value as any)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-500 font-medium"
-        >
-          <option value="all">All Statuses</option>
-          <option value="submitted">Submitted</option>
-          <option value="under_review">Under Review</option>
-          <option value="assigned">Assigned</option>
-          <option value="in_progress">In Progress</option>
-          <option value="resolved">Resolved</option>
-          <option value="rejected">Rejected</option>
-        </select>
-
-        <select
-          value={category}
-          onChange={(e) => onCategoryChange(e.target.value as any)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-500 font-medium"
-        >
-          <option value="all">All Categories</option>
-          <option value="road_damage">Road Damage</option>
-          <option value="streetlight">Streetlight</option>
-          <option value="garbage_waste">Garbage & Waste</option>
-          <option value="water_leak">Water Leak</option>
-          <option value="drainage">Drainage</option>
-          <option value="public_property">Public Property</option>
-          <option value="other">Other</option>
-        </select>
-
-        <select
-          value={priority}
-          onChange={(e) => onPriorityChange(e.target.value as any)}
-          className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-700 focus:outline-none focus:ring-1 focus:ring-teal-500 font-medium"
-        >
-          <option value="all">All Priorities</option>
-          <option value="urgent">Urgent</option>
-          <option value="high">High</option>
-          <option value="medium">Medium</option>
-          <option value="low">Low</option>
-        </select>
-
-        {hasActiveFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onReset}
-            className="text-xs text-slate-500 hover:text-slate-800 h-8"
-            leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
-          >
+      <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+        <SelectMenu label="Status" value={filters.status as string} options={statuses} showValue neutralValue="all"
+          onChange={(status) => update({ status })} />
+        {attention && (
+          <SelectMenu label="Attention" value={filters.attention as string} showValue neutralValue="all"
+            options={options('Any Attention', attention, (a) => ATTENTION[a])}
+            onChange={(value) => update({ attention: value })} />
+        )}
+        <SelectMenu label="Category" value={filters.category as string} options={CATEGORIES} showValue neutralValue="all"
+          onChange={(category) => update({ category })} />
+        <SelectMenu label="Priority" value={filters.priority as string} options={PRIORITIES} showValue neutralValue="all"
+          onChange={(priority) => update({ priority })} />
+        {departments && (
+          <SelectMenu label="Department" value={filters.department} showValue neutralValue="all"
+            options={[
+              { value: 'all', label: 'All Departments' },
+              ...departments.map((d) => ({ value: String(d.id), label: d.name })),
+            ]}
+            onChange={(department) => update({ department })} />
+        )}
+        {active && (
+          <Button variant="ghost" size="sm" onClick={reset} leftIcon={<RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />}>
             Clear Filters
           </Button>
         )}
+        <SelectMenu label="Sort by" value={filters.sort} options={SORT_OPTIONS} showValue className="sm:ml-auto"
+          onChange={(sort) => update({ sort })} />
       </div>
     </div>
   );

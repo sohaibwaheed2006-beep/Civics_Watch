@@ -15,6 +15,7 @@ introduced in Phase 2 alongside SQLAlchemy.
 from __future__ import annotations
 
 import json
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -37,7 +38,9 @@ class Settings(BaseSettings):
     """Typed, validated application settings."""
 
     model_config = SettingsConfigDict(
-        env_file=BACKEND_DIR / ".env",
+        # NIR_ENV_FILE names a second file whose values win over .env. The
+        # local demo uses it to switch off Supabase (see run-local.bat).
+        env_file=(BACKEND_DIR / ".env", os.environ.get("NIR_ENV_FILE") or BACKEND_DIR / ".env"),
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
@@ -132,6 +135,12 @@ class Settings(BaseSettings):
     #: AI_TIMEOUT_SECONDS (10 s) turned those into "analysis unavailable".
     #: Two attempts must still fit inside the frontend's request timeout.
     GEMINI_VISION_TIMEOUT_SECONDS: int = 25
+
+    # --- Groq (backup AI) -------------------------------------------------
+    #: Asked only when Gemini is down, over its limit or not configured.
+    GROQ_API_KEY: str = ""
+    GROQ_VISION_MODEL: str = "qwen/qwen3.8-27b"
+    GROQ_TEXT_MODEL: str = "openai/gpt-oss-20b"
 
     #: Resolution-note quality check: match scores below this flag the closure
     #: for admin review. The worker's photo must look like the described fix.
@@ -413,6 +422,11 @@ class Settings(BaseSettings):
     def gemini_configured(self) -> bool:
         """True when a Gemini API key is set."""
         return bool(self.GEMINI_API_KEY.strip())
+
+    @property
+    def groq_configured(self) -> bool:
+        """True when the backup AI has a key."""
+        return bool(self.GROQ_API_KEY.strip())
 
     @property
     def google_maps_configured(self) -> bool:

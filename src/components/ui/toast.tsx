@@ -1,70 +1,54 @@
 import React from 'react';
-import { useToast } from '@/hooks/use-toast';
-import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { CheckCircle2, AlertCircle, Info, AlertTriangle, X, LucideIcon } from 'lucide-react';
+import { useToast, ToastType } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+
+const LOOKS: Record<ToastType, { icon: LucideIcon; border: string; strip: string; ink: string }> = {
+  success: { icon: CheckCircle2, border: 'border-emerald-200', strip: 'bg-emerald-500', ink: 'text-emerald-600' },
+  error: { icon: AlertCircle, border: 'border-rose-200', strip: 'bg-rose-500', ink: 'text-rose-600' },
+  warning: { icon: AlertTriangle, border: 'border-amber-200', strip: 'bg-amber-500', ink: 'text-amber-600' },
+  info: { icon: Info, border: 'border-sky-200', strip: 'bg-sky-500', ink: 'text-sky-600' },
+};
 
 export const ToastContainer: React.FC = () => {
   const { toasts, removeToast } = useToast();
 
-  if (toasts.length === 0) return null;
-
-  return (
+  return createPortal(
     <div
       aria-live="polite"
-      className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+      className="pointer-events-none fixed inset-x-4 bottom-4 z-[70] flex flex-col gap-2 sm:left-auto sm:w-96"
     >
       {toasts.map((toast) => {
-        const icons = {
-          success: <CheckCircle2 className="h-5 w-5 text-emerald-500 shrink-0" />,
-          error: <AlertCircle className="h-5 w-5 text-rose-500 shrink-0" />,
-          warning: <AlertTriangle className="h-5 w-5 text-amber-500 shrink-0" />,
-          info: <Info className="h-5 w-5 text-sky-500 shrink-0" />,
-        };
-
-        const borders = {
-          success: 'border-emerald-200 bg-white',
-          error: 'border-rose-200 bg-white',
-          warning: 'border-amber-200 bg-white',
-          info: 'border-sky-200 bg-white',
-        };
-
-        // Coloured strip down the left edge: the type reads at a glance.
-        const accents = {
-          success: 'bg-emerald-500',
-          error: 'bg-rose-500',
-          warning: 'bg-amber-500',
-          info: 'bg-sky-500',
-        };
-
+        const { icon: Icon, border, strip, ink } = LOOKS[toast.type];
         return (
           <div
             key={toast.id}
+            role={toast.type === 'error' ? 'alert' : undefined}
             className={cn(
-              'pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border p-4 pl-5 shadow-xl transition-all animate-in fade-in slide-in-from-bottom-2',
-              borders[toast.type]
+              'animate-in fade-in slide-in-from-bottom-2 pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl border bg-white p-4 pl-5 shadow-xl',
+              border
             )}
           >
-            <span
-              aria-hidden="true"
-              className={cn('absolute inset-y-0 left-0 w-1', accents[toast.type])}
-            />
-            {icons[toast.type]}
-            <div className="flex-1 min-w-0">
-              {toast.title && (
-                <p className="text-sm font-semibold text-slate-900">{toast.title}</p>
-              )}
-              <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">{toast.message}</p>
+            {/* Coloured strip down the left edge: the type reads at a glance. */}
+            <span aria-hidden="true" className={cn('absolute inset-y-0 left-0 w-1', strip)} />
+            <Icon className={cn('h-5 w-5 shrink-0', ink)} aria-hidden="true" />
+            <div className="min-w-0 flex-1">
+              {toast.title && <p className="text-sm font-semibold text-slate-900">{toast.title}</p>}
+              <p className={cn('break-words text-sm text-slate-600', toast.title && 'mt-0.5')}>{toast.message}</p>
             </div>
             <button
+              type="button"
               onClick={() => removeToast(toast.id)}
-              className="text-slate-400 hover:text-slate-600 transition-colors p-1"
-              aria-label="Dismiss toast"
+              className="-m-2 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Dismiss message"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         );
       })}
-    </div>
+    </div>,
+    document.body
   );
 };

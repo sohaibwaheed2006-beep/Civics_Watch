@@ -13,40 +13,35 @@ export interface BreadcrumbsProps {
   className?: string;
 }
 
-export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ items, className }) => {
-  return (
-    <nav aria-label="Breadcrumb" className={cn('flex items-center text-xs text-slate-500', className)}>
-      <ol className="flex items-center space-x-1">
-        <li>
-          <Link
-            to="/dashboard"
-            className="flex items-center text-slate-400 hover:text-slate-700 transition-colors"
-          >
-            <Home className="h-3.5 w-3.5" />
-            <span className="sr-only">Dashboard Home</span>
-          </Link>
-        </li>
-        {items.map((item, index) => {
-          const isLast = index === items.length - 1;
-          return (
-            <li key={index} className="flex items-center space-x-1">
-              <ChevronRight className="h-3 w-3 text-slate-300" />
-              {item.href && !isLast ? (
-                <Link
-                  to={item.href}
-                  className="hover:text-slate-800 transition-colors truncate max-w-[150px] sm:max-w-xs"
-                >
-                  {item.label}
-                </Link>
-              ) : (
-                <span className="font-medium text-slate-800 truncate max-w-[150px] sm:max-w-xs">
-                  {item.label}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </nav>
-  );
-};
+export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({ items, className }) => (
+  <nav aria-label="Breadcrumb" className={cn('text-xs text-slate-500', className)}>
+    <ol className="flex min-w-0 items-center gap-1.5">
+      <li>
+        <Link
+          to="/dashboard"
+          className="-m-1.5 flex items-center rounded-md p-1.5 text-slate-400 transition-colors hover:text-slate-700"
+        >
+          <Home className="h-3.5 w-3.5" aria-hidden="true" />
+          <span className="sr-only">Dashboard</span>
+        </Link>
+      </li>
+      {items.map((item, index) => {
+        const isLast = index === items.length - 1;
+        return (
+          <li key={index} className={cn('flex items-center gap-1.5', isLast ? 'min-w-0' : 'shrink-0')}>
+            <ChevronRight className="h-3 w-3 shrink-0 text-slate-300" aria-hidden="true" />
+            {item.href && !isLast ? (
+              <Link to={item.href} className="py-1 transition-colors hover:text-slate-800">
+                {item.label}
+              </Link>
+            ) : (
+              <span aria-current={isLast ? 'page' : undefined} className="truncate font-medium text-slate-800">
+                {item.label}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  </nav>
+);

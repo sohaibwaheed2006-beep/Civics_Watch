@@ -40,6 +40,10 @@ from app.services import (
 
 router = APIRouter()
 
+# The photo endpoints are plain ``def``: reading a photo takes the AI several
+# seconds, and FastAPI runs these in a thread. As ``async def`` they would stop
+# the server from answering anyone else meanwhile.
+
 
 @router.post(
     "/vision/analyze",
@@ -53,12 +57,12 @@ router = APIRouter()
         status.HTTP_503_SERVICE_UNAVAILABLE: {"model": ErrorResponse},
     },
 )
-async def vision_analyze(
+def vision_analyze(
     current_user: CurrentUser,
     settings: SettingsDep,
     file: Annotated[UploadFile, File(description="Citizen's issue photo.")],
 ) -> VisionAnalyzeResponse:
-    data = await file.read()
+    data = file.file.read()
     if not data:
         raise ConflictError("Uploaded file was empty.")
     image_storage_service.validate_image(
@@ -82,7 +86,7 @@ async def vision_analyze(
         ) from exc
     except vision_service.VisionUnavailableError as exc:
         raise AppError(
-            "Photo analysis is temporarily unavailable. Please try again in "
+            "The photo could not be checked just now. Please try again in "
             "a moment.",
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             code="vision_unavailable",
@@ -115,7 +119,7 @@ async def vision_analyze(
         status.HTTP_404_NOT_FOUND: {"model": ErrorResponse},
     },
 )
-async def vision_verify_resolution(
+def vision_verify_resolution(
     db: DbSession,
     settings: SettingsDep,
     report_id: Annotated[int, Path(ge=1)],
@@ -124,7 +128,7 @@ async def vision_verify_resolution(
     report = db.get(Report, report_id)
     if report is None:
         raise NotFoundError("Report not found.")
-    data = await file.read()
+    data = file.file.read()
     if not data:
         raise ConflictError("Uploaded file was empty.")
     image_storage_service.validate_image(

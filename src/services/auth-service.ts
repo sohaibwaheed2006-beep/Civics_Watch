@@ -89,6 +89,15 @@ export const authService = {
     }
   },
 
+  /** Your own details. `/users/{id}` is for administrators only. */
+  async updateProfile(data: { fullName: string; phone?: string }): Promise<User> {
+    const response = await apiClient.patch<User>('/auth/me', {
+      fullName: data.fullName,
+      phone: data.phone?.trim() || null,
+    });
+    return response.data;
+  },
+
   async changePassword(data: { currentPassword: string; newPassword: string }): Promise<void> {
     await apiClient.post('/auth/change-password', data);
   },

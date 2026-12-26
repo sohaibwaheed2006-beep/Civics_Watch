@@ -63,22 +63,35 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-flash-lite-latest
+      # Backup AI (console.groq.com -> API Keys), asked only when Gemini does
+      # not answer. Optional; leave blank to do without.
+      - key: GROQ_API_KEY
+        sync: false
       # Google Maps / Geocoding key (optional; leave blank to skip).
       - key: GOOGLE_MAPS_API_KEY
         sync: false
 
-      # ---- Email (verification + password-reset mails). Optional: leave
-      # SMTP_HOST blank to disable email; the rest of the app still works. ----
+      # ---- Email (password-reset mails) via Resend SMTP. Optional: leave
+      # SMTP_HOST blank to disable email; the rest of the app still works.
+      # Port 2587 because Render's free tier blocks outbound 25/465/587.
+      # Currently OFF until a sending domain is verified in Resend. ----
       - key: EMAIL_ENABLED
-        value: "true"
+        value: "false"
       - key: SMTP_HOST
-        sync: false
+        value: smtp.resend.com
       - key: SMTP_PORT
-        value: "2525"
+        value: "2587"
+      - key: SMTP_USE_TLS
+        value: "true"
+      - key: SMTP_USE_SSL
+        value: "false"
       - key: SMTP_USERNAME
-        sync: false
+        value: resend
+      # Your Resend API key (re_...). Secret: set it in the Render dashboard.
       - key: SMTP_PASSWORD
         sync: false
+      # A sender on a domain verified in Resend, e.g. no-reply@yourdomain.com
+      # (onboarding@resend.dev only delivers to the Resend account owner).
       - key: SMTP_FROM_EMAIL
         sync: false
       - key: SMTP_FROM_NAME

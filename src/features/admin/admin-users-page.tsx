@@ -1,497 +1,377 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { userService } from '@/services/user-service';
-import { departmentService } from '@/services/department-service';
-import { createWorkerSchema, CreateWorkerFormData } from '@/schemas/user-schema';
-import { UserListItem } from '@/types/user';
-import { useToast } from '@/hooks/use-toast';
-import { parseApiError } from '@/lib/api-errors';
-import { formatRole, formatDate } from '@/lib/formatters';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Modal, ConfirmationDialog } from '@/components/ui/modal';
-import { Breadcrumbs } from '@/components/ui/breadcrumbs';
-import { TableSkeleton } from '@/components/ui/skeleton';
-import { ErrorPanel } from '@/components/ui/error-panel';
-import { EmptyState } from '@/components/ui/empty-state';
-import { Pagination } from '@/components/data-display/pagination';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, Pencil, Search, UserPlus, XCircle } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
 import { useDebounce } from '@/hooks/use-debounce';
+import { useToast } from '@/hooks/use-toast';
+import { departmentService } from '@/services/department-service';
+import { userService } from '@/services/user-service';
+import { parseApiError } from '@/lib/api-errors';
+import { ROLE_DETAILS } from '@/lib/constants';
+import { formatDate } from '@/lib/formatters';
+import { scrollToTop } from '@/lib/scroll-engine';
+import { cn } from '@/lib/utils';
+import { createWorkerSchema, CreateWorkerFormData } from '@/schemas/user-schema';
+import { Role } from '@/types/auth';
+import { UpdateUserPayload, UserListItem } from '@/types/user';
+import { Pagination } from '@/components/data-display/pagination';
+import { TABLE_HEAD, TableCard, TH } from '@/components/reports/report-table';
 import { Avatar } from '@/components/ui/avatar';
-import {
-  UserPlus,
-  ShieldAlert,
-  Search,
-  CheckCircle2,
-  XCircle,
-  Edit2,
-  Mail,
-  Lock,
-  Phone,
-} from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { FIELD_CLASS } from '@/components/ui/field';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorPanel } from '@/components/ui/error-panel';
+import { Input } from '@/components/ui/input';
+import { ConfirmationDialog, Modal } from '@/components/ui/modal';
+import { PageHeader } from '@/components/ui/page-header';
+import { PasswordInput } from '@/components/ui/password-input';
+import { Select } from '@/components/ui/select';
+import { RowsSkeleton, SkeletonHandoff } from '@/components/ui/skeleton';
+import { Switch } from '@/components/ui/switch';
+import { Tabs } from '@/components/ui/tabs';
+
+const PAGE_SIZE = 12;
+
+const useDepartments = () =>
+  useQuery({ queryKey: ['departments'], queryFn: () => departmentService.getDepartments() });
 
 export const AdminUsersPage: React.FC = () => {
+  const { user: me } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-
   const [search, setSearch] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'all' | 'citizen' | 'admin' | 'worker'>('all');
+  const [role, setRole] = useState<Role | 'all'>('all');
   const [page, setPage] = useState(1);
+  const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<UserListItem | null>(null);
+  const [suspending, setSuspending] = useState<UserListItem | null>(null);
+  const query = useDebounce(search.trim(), 300);
 
-  const [isCreateWorkerOpen, setIsCreateWorkerOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<UserListItem | null>(null);
-  const [deactivatingUser, setDeactivatingUser] = useState<UserListItem | null>(null);
-  const [formError, setFormError] = useState<string | null>(null);
+  const { data, isLoading, isError, isPlaceholderData, refetch } = useQuery({
+    queryKey: ['users', query, role, page],
+    queryFn: () => userService.getUsers({ search: query, role, page, limit: PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  });
+  const users = data?.data ?? [];
+  const { data: departments = [] } = useDepartments();
+  const departmentOf = (u: UserListItem) =>
+    u.departmentName ?? departments.find((d) => String(d.id) === String(u.departmentId))?.name;
 
-  // Edit fields
-  const [editRole, setEditRole] = useState<'citizen' | 'admin' | 'worker'>('worker');
-  const [editDeptId, setEditDeptId] = useState('');
-
-  const debouncedSearch = useDebounce(search, 300);
-
-  // Load departments
-  const { data: departments = [] } = useQuery({
-    queryKey: ['departments-list'],
-    queryFn: () => departmentService.getDepartments(),
+  const setActive = useMutation({
+    mutationFn: (u: UserListItem) => userService.updateUser(u.id, { isActive: !u.isActive }),
+    onSuccess: (u) => {
+      toast.success(u.isActive ? `${u.fullName} can sign in again.` : `${u.fullName} can no longer sign in.`);
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+      setSuspending(null);
+    },
+    onError: (err) => toast.error(parseApiError(err).message),
   });
 
-  // Load users
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['admin-users-list', debouncedSearch, roleFilter, page],
-    queryFn: () =>
-      userService.getUsers({
-        search: debouncedSearch,
-        role: roleFilter,
-        page,
-        limit: 10,
-      }),
-  });
-
-  const users = data?.data || [];
-  const totalPages = data?.totalPages || 1;
-  const totalItems = data?.total || 0;
-
-  // Create Worker Form
-  const {
-    register: regWorker,
-    handleSubmit: handleWorkerSubmit,
-    reset: resetWorker,
-    formState: { errors: workerErrors, isSubmitting: isCreatingWorker },
-  } = useForm<CreateWorkerFormData>({
-    resolver: zodResolver(createWorkerSchema),
-  });
-
-  // Create Worker Mutation
-  const createWorkerMutation = useMutation({
-    mutationFn: (formData: CreateWorkerFormData) => userService.createWorker(formData),
-    onSuccess: (newWorker) => {
-      toast.success(`Technician account created for "${newWorker.fullName}".`);
-      queryClient.invalidateQueries({ queryKey: ['admin-users-list'] });
-      // Refresh the department lists too so the new hire is reflected in the
-      // department's "Active Staff" count immediately, without a manual reload.
-      queryClient.invalidateQueries({ queryKey: ['departments-admin-list'] });
-      queryClient.invalidateQueries({ queryKey: ['departments-list'] });
-      setIsCreateWorkerOpen(false);
-      resetWorker();
-    },
-    onError: (err) => {
-      const parsed = parseApiError(err);
-      setFormError(parsed.message);
-    },
-  });
-
-  // Update User Mutation
-  const updateUserMutation = useMutation({
-    mutationFn: (updateData: any) =>
-      editingUser ? userService.updateUser(editingUser.id, updateData) : Promise.reject(),
-    onSuccess: () => {
-      toast.success('User updated successfully.');
-      queryClient.invalidateQueries({ queryKey: ['admin-users-list'] });
-      setEditingUser(null);
-    },
-    onError: (err) => {
-      const parsed = parseApiError(err);
-      toast.error(parsed.message);
-    },
-  });
-
-  // Toggle Active Mutation
-  const toggleActiveMutation = useMutation({
-    mutationFn: (targetUser: UserListItem) =>
-      userService.updateUser(targetUser.id, { isActive: !targetUser.isActive }),
-    onSuccess: (res) => {
-      toast.success(`Account for "${res.fullName}" has been ${res.isActive ? 'activated' : 'deactivated'}.`);
-      queryClient.invalidateQueries({ queryKey: ['admin-users-list'] });
-      setDeactivatingUser(null);
-    },
-    onError: (err) => {
-      const parsed = parseApiError(err);
-      toast.error(parsed.message);
-    },
-  });
-
-  const onStartEdit = (u: UserListItem) => {
-    setEditingUser(u);
-    setEditRole(u.role);
-    setEditDeptId(u.departmentId || '');
+  const controls = (u: UserListItem) => {
+    const self = String(u.id) === String(me?.id);
+    return (
+      <>
+        <Switch
+          label={`${u.fullName} can sign in`}
+          checked={u.isActive}
+          disabled={self || setActive.isPending}
+          onChange={() => (u.isActive ? setSuspending(u) : setActive.mutate(u))}
+        />
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={self}
+          onClick={() => setEditing(u)}
+          leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
+          aria-label={`Edit ${u.fullName}`}
+          title={self ? 'You cannot change your own role' : undefined}
+        >
+          Edit
+        </Button>
+      </>
+    );
   };
+  const nameOf = (u: UserListItem) => (
+    <>
+      {u.fullName}
+      {String(u.id) === String(me?.id) && <span className="font-normal text-slate-500"> (you)</span>}
+    </>
+  );
+  const status = (u: UserListItem) => (
+    <Badge variant={u.isActive ? 'success' : 'danger'} size="sm">
+      {u.isActive ? (
+        <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+      ) : (
+        <XCircle className="h-3 w-3" aria-hidden="true" />
+      )}
+      {u.isActive ? 'Active' : 'Suspended'}
+    </Badge>
+  );
+  const roleBadge = (u: UserListItem) => (
+    <Badge size="sm" className={ROLE_DETAILS[u.role].badgeClass}>{ROLE_DETAILS[u.role].label}</Badge>
+  );
 
   return (
     <div className="space-y-6">
-      <Breadcrumbs
-        items={[
-          { label: 'Admin Portal', href: '/admin/dashboard' },
-          { label: 'User Directory' },
-        ]}
+      <PageHeader
+        breadcrumbs={[{ label: 'Admin Portal', href: '/admin/dashboard' }, { label: 'User Directory' }]}
+        title="User Directory"
+        description="Citizens, field workers and administrators, and who is allowed to sign in."
+        actions={
+          <Button onClick={() => setAdding(true)} leftIcon={<UserPlus className="h-4 w-4" aria-hidden="true" />}>
+            Add Field Worker
+          </Button>
+        }
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            User Directory & Access Control
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Manage citizens, dispatch field technicians, and maintain role-based access.
-          </p>
-        </div>
-
-        <Button
-          onClick={() => {
-            setFormError(null);
-            setIsCreateWorkerOpen(true);
-          }}
-          leftIcon={<UserPlus className="h-4 w-4" />}
-        >
-          Provision Field Worker
-        </Button>
-      </div>
-
-      {/* Filter toolbar */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div className="relative flex-1 w-full">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm lg:flex-row lg:items-center">
+        <div role="search" className="relative flex-1">
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
           <input
-            type="text"
+            type="search"
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
               setPage(1);
             }}
-            placeholder="Search by name or email address..."
-            className="w-full pl-9 pr-4 py-2 text-xs rounded-lg border border-slate-300 bg-white placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-teal-500"
+            aria-label="Search users"
+            placeholder="Search by name or email address"
+            className={cn(FIELD_CLASS, 'h-11 pl-10 sm:h-10')}
           />
         </div>
-
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <select
-            value={roleFilter}
-            onChange={(e) => {
-              setRoleFilter(e.target.value as any);
-              setPage(1);
-            }}
-            className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-700 font-medium focus:ring-1 focus:ring-teal-500 w-full sm:w-auto"
-          >
-            <option value="all">All Roles</option>
-            <option value="citizen">Citizens</option>
-            <option value="worker">Field Workers</option>
-            <option value="admin">Administrators</option>
-          </select>
-        </div>
+        <Tabs
+          label="Role"
+          size="sm"
+          value={role}
+          onChange={(next) => {
+            setRole(next);
+            setPage(1);
+          }}
+          className="overflow-x-auto"
+          items={[
+            { value: 'all', label: 'All Roles' },
+            { value: 'citizen', label: 'Citizens' },
+            { value: 'worker', label: 'Workers' },
+            { value: 'admin', label: 'Admins' },
+          ]}
+        />
       </div>
 
-      {/* Users Table */}
-      {isLoading ? (
-        <TableSkeleton rows={8} />
-      ) : isError ? (
-        <ErrorPanel onRetry={refetch} message="Unable to load user accounts." />
-      ) : users.length === 0 ? (
-        <EmptyState
-          title="No users match query"
-          description="Try modifying your search or role filters."
-        />
+      {isError ? (
+        <ErrorPanel onRetry={refetch} />
       ) : (
-        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden shadow-sm">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider">
-                <tr>
-                  <th className="py-3 px-4">User</th>
-                  <th className="py-3 px-4">Role</th>
-                  <th className="py-3 px-4">Department</th>
-                  <th className="py-3 px-4">Phone</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4">Joined Date</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <div className="flex items-center gap-2.5">
-                        <Avatar
-                          alt={u.fullName}
-                          fallback={u.fullName}
-                          role={u.role}
-                          size="sm"
-                        />
-                        <div>
-                          <p className="font-semibold text-slate-900">{u.fullName}</p>
-                          <p className="text-[11px] text-slate-500">{u.email}</p>
-                        </div>
-                      </div>
-                    </td>
+        <SkeletonHandoff loading={isLoading} label="Loading users" skeleton={<RowsSkeleton rows={8} />}>
+          {users.length === 0 ? (
+            <EmptyState title="Nobody matches" description="Try another name, email or role." />
+          ) : (
+            <div aria-busy={isPlaceholderData} className={cn('transition-opacity', isPlaceholderData && 'opacity-50')}>
+              <TableCard className="hidden md:block">
+                <table className="w-full text-left text-xs">
+                  <caption className="sr-only">Users</caption>
+                  <thead className={TABLE_HEAD}>
+                    <tr>
+                      <TH>User</TH>
+                      <TH>Role</TH>
+                      <TH className="hidden xl:table-cell">Department</TH>
+                      <TH className="hidden xl:table-cell">Phone</TH>
+                      <TH>Status</TH>
+                      <TH className="hidden lg:table-cell">Joined</TH>
+                      <TH className="text-right">Actions</TH>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700">
+                    {users.map((u) => (
+                      <tr key={u.id} className="transition-colors hover:bg-slate-50">
+                        <td className="w-full max-w-0 px-4 py-3">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={u.fullName} src={u.avatarUrl} role={u.role} size="sm" />
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold text-slate-900">{nameOf(u)}</p>
+                              <p className="truncate text-2xs text-slate-500">{u.email}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">{roleBadge(u)}</td>
+                        <td className="hidden whitespace-nowrap px-4 py-3 xl:table-cell">{departmentOf(u) ?? '\u2013'}</td>
+                        <td className="hidden whitespace-nowrap px-4 py-3 xl:table-cell">{u.phone || '\u2013'}</td>
+                        <td className="whitespace-nowrap px-4 py-3">{status(u)}</td>
+                        <td className="hidden whitespace-nowrap px-4 py-3 text-slate-500 lg:table-cell">{formatDate(u.createdAt)}</td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <span className="flex items-center justify-end gap-3">{controls(u)}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </TableCard>
 
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                          u.role === 'admin'
-                            ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
-                            : u.role === 'worker'
-                            ? 'bg-amber-50 text-amber-800 border-amber-200'
-                            : 'bg-teal-50 text-teal-800 border-teal-200'
-                        }`}
-                      >
-                        {formatRole(u.role)}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-4 whitespace-nowrap text-slate-700">
-                      {u.departmentName || '—'}
-                    </td>
-
-                    <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
-                      {u.phone || '—'}
-                    </td>
-
-                    <td className="py-3.5 px-4 whitespace-nowrap">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${
-                          u.isActive
-                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                            : 'bg-rose-50 text-rose-800 border-rose-200'
-                        }`}
-                      >
-                        {u.isActive ? (
-                          <>
-                            <CheckCircle2 className="h-3 w-3 text-emerald-600" />
-                            <span>Active</span>
-                          </>
-                        ) : (
-                          <>
-                            <XCircle className="h-3 w-3 text-rose-600" />
-                            <span>Suspended</span>
-                          </>
-                        )}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 px-4 whitespace-nowrap text-slate-500">
-                      {formatDate(u.createdAt)}
-                    </td>
-
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap space-x-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => onStartEdit(u)}
-                        className="text-xs text-slate-600 hover:text-slate-900"
-                      >
-                        <Edit2 className="h-3.5 w-3.5 mr-1" />
-                        Edit
-                      </Button>
-
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => setDeactivatingUser(u)}
-                        className={`text-xs ${
-                          u.isActive ? 'text-rose-600 hover:bg-rose-50' : 'text-emerald-600 hover:bg-emerald-50'
-                        }`}
-                      >
-                        {u.isActive ? 'Deactivate' : 'Activate'}
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Pagination */}
-      <Pagination
-        currentPage={page}
-        totalPages={totalPages}
-        totalItems={totalItems}
-        pageSize={10}
-        onPageChange={setPage}
-      />
-
-      {/* Modal: Create Worker Account */}
-      <Modal
-        isOpen={isCreateWorkerOpen}
-        onClose={() => setIsCreateWorkerOpen(false)}
-        title="Provision Field Technician Account"
-        description="Create an authorized field worker profile assigned to a municipal department."
-      >
-        {formError && (
-          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 text-rose-600 shrink-0" />
-            <span>{formError}</span>
-          </div>
-        )}
-
-        <form onSubmit={handleWorkerSubmit((d) => createWorkerMutation.mutate(d))} className="space-y-4">
-          <Input
-            label="Full Name"
-            placeholder="Dave Miller"
-            error={workerErrors.fullName?.message}
-            required
-            {...regWorker('fullName')}
-          />
-
-          <Input
-            label="Email Address"
-            type="email"
-            placeholder="worker@example.com"
-            leftIcon={<Mail className="h-4 w-4" />}
-            error={workerErrors.email?.message}
-            required
-            {...regWorker('email')}
-          />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <Input
-              label="Temporary Password"
-              type="password"
-              placeholder="••••••••"
-              leftIcon={<Lock className="h-4 w-4" />}
-              error={workerErrors.password?.message}
-              required
-              {...regWorker('password')}
-            />
-
-            <Input
-              label="Contact Phone"
-              type="tel"
-              placeholder="+1 (555) 000-0000"
-              leftIcon={<Phone className="h-4 w-4" />}
-              error={workerErrors.phone?.message}
-              {...regWorker('phone')}
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Assigned Department <span className="text-rose-500">*</span>
-            </label>
-            <select
-              className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs focus:ring-1 focus:ring-teal-500"
-              {...regWorker('departmentId')}
-            >
-              <option value="">Select a department...</option>
-              {departments.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name}
-                </option>
-              ))}
-            </select>
-            {workerErrors.departmentId && (
-              <p className="text-xs text-rose-600 mt-1">{workerErrors.departmentId.message}</p>
-            )}
-          </div>
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button type="button" variant="outline" onClick={() => setIsCreateWorkerOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={isCreatingWorker}>
-              Provision Worker
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      {/* Modal: Edit User Role & Department */}
-      <Modal
-        isOpen={Boolean(editingUser)}
-        onClose={() => setEditingUser(null)}
-        title={`Edit User: ${editingUser?.fullName}`}
-        description="Update role privileges or department association."
-      >
-        <div className="space-y-4">
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">System Role</label>
-            <select
-              value={editRole}
-              onChange={(e) => setEditRole(e.target.value as any)}
-              className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs focus:ring-1 focus:ring-teal-500"
-            >
-              <option value="citizen">Citizen</option>
-              <option value="worker">Field Worker</option>
-              <option value="admin">Administrator</option>
-            </select>
-          </div>
-
-          {editRole === 'worker' && (
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Assigned Department
-              </label>
-              <select
-                value={editDeptId}
-                onChange={(e) => setEditDeptId(e.target.value)}
-                className="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-xs focus:ring-1 focus:ring-teal-500"
+              <ul
+                aria-label="Users"
+                className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm md:hidden"
               >
-                <option value="">No Department</option>
-                {departments.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
+                {users.map((u) => (
+                  <li key={u.id} className="p-4">
+                    <div className="flex items-center gap-3">
+                      <Avatar name={u.fullName} src={u.avatarUrl} role={u.role} />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-900">{nameOf(u)}</p>
+                        <p className="truncate text-xs text-slate-500">{u.email}</p>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      {roleBadge(u)}
+                      {status(u)}
+                      <span className="ml-auto flex items-center gap-3">{controls(u)}</span>
+                    </div>
+                  </li>
                 ))}
-              </select>
+              </ul>
             </div>
           )}
-
-          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
-            <Button variant="outline" onClick={() => setEditingUser(null)}>
-              Cancel
-            </Button>
-            <Button
-              onClick={() =>
-                updateUserMutation.mutate({
-                  role: editRole,
-                  departmentId: editRole === 'worker' ? editDeptId : undefined,
-                })
-              }
-              isLoading={updateUserMutation.isPending}
-            >
-              Save Permissions
-            </Button>
-          </div>
-        </div>
-      </Modal>
-
-      {/* Confirmation: Safe Deactivation */}
-      {deactivatingUser && (
-        <ConfirmationDialog
-          isOpen={Boolean(deactivatingUser)}
-          onClose={() => setDeactivatingUser(null)}
-          onConfirm={() => toggleActiveMutation.mutate(deactivatingUser)}
-          title={deactivatingUser.isActive ? 'Suspend User Account?' : 'Reactivate User Account?'}
-          description={
-            deactivatingUser.isActive
-              ? `Are you sure you want to suspend "${deactivatingUser.fullName}" (${deactivatingUser.email})? Suspended users will not be able to log in.`
-              : `Reactivate account for "${deactivatingUser.fullName}" to restore platform access.`
-          }
-          confirmText={deactivatingUser.isActive ? 'Suspend Account' : 'Reactivate Account'}
-          variant={deactivatingUser.isActive ? 'danger' : 'primary'}
-          isLoading={toggleActiveMutation.isPending}
-        />
+          <Pagination
+            currentPage={page}
+            totalPages={data?.totalPages ?? 1}
+            totalItems={data?.total}
+            pageSize={PAGE_SIZE}
+            onPageChange={(next) => {
+              setPage(next);
+              scrollToTop();
+            }}
+          />
+        </SkeletonHandoff>
       )}
+
+      <AddWorkerDialog isOpen={adding} onClose={() => setAdding(false)} />
+      <EditUserDialog target={editing} onClose={() => setEditing(null)} />
+      <ConfirmationDialog
+        isOpen={Boolean(suspending)}
+        onClose={() => setSuspending(null)}
+        onConfirm={() => {
+          if (suspending) setActive.mutate(suspending);
+        }}
+        title={`Suspend ${suspending?.fullName ?? 'this person'}?`}
+        description="They will not be able to sign in until you turn the account back on. Nothing they sent in is deleted."
+        confirmText="Hold to suspend"
+        variant="danger"
+        isLoading={setActive.isPending}
+      />
     </div>
+  );
+};
+
+const AddWorkerDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { data: departments = [] } = useDepartments();
+  const {
+    register, handleSubmit, reset, setError,
+    formState: { errors, isSubmitting },
+  } = useForm<CreateWorkerFormData>({ resolver: zodResolver(createWorkerSchema) });
+
+  useEffect(() => {
+    if (isOpen) reset({ fullName: '', email: '', password: '', phone: '', departmentId: '' });
+  }, [isOpen, reset]);
+
+  const onSubmit = async (data: CreateWorkerFormData) => {
+    try {
+      const worker = await userService.createWorker({ ...data, phone: data.phone || undefined });
+      toast.success(`${worker.fullName} can sign in with the password you set.`, 'Worker added');
+      for (const key of ['users', 'workers', 'departments']) queryClient.invalidateQueries({ queryKey: [key] });
+      onClose();
+    } catch (err) {
+      setError('email', { message: parseApiError(err).message });
+    }
+  };
+
+  return (
+    <Modal isOpen={isOpen} onClose={onClose} title="Add Field Worker" description="Give them the email and password so they can sign in.">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+        <Input label="Full Name" required autoComplete="off" error={errors.fullName?.message} {...register('fullName')} />
+        <Input label="Email Address" required type="email" autoComplete="off" error={errors.email?.message} {...register('email')} />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <PasswordInput
+            label="Temporary Password"
+            required
+            autoComplete="new-password"
+            helperText="At least 8 characters"
+            error={errors.password?.message}
+            {...register('password')}
+          />
+          <Input label="Contact Phone" type="tel" optional autoComplete="off" error={errors.phone?.message} {...register('phone')} />
+        </div>
+        <Select label="Department" required error={errors.departmentId?.message} {...register('departmentId')}>
+          <option value="">Choose a department</option>
+          {departments.filter((d) => d.isActive).map((d) => (
+            <option key={d.id} value={String(d.id)}>{d.name}</option>
+          ))}
+        </Select>
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="submit" isLoading={isSubmitting}>Add Worker</Button>
+        </div>
+      </form>
+    </Modal>
+  );
+};
+
+const EditUserDialog: React.FC<{ target: UserListItem | null; onClose: () => void }> = ({ target, onClose }) => {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { data: departments = [] } = useDepartments();
+  const [role, setRole] = useState<Role>('citizen');
+  const [departmentId, setDepartmentId] = useState('');
+
+  useEffect(() => {
+    if (!target) return;
+    setRole(target.role);
+    setDepartmentId(target.departmentId ? String(target.departmentId) : '');
+  }, [target]);
+
+  const save = useMutation({
+    mutationFn: (payload: UpdateUserPayload) => userService.updateUser(target!.id, payload),
+    onSuccess: (u) => {
+      toast.success(`${u.fullName} has been updated.`);
+      for (const key of ['users', 'workers', 'departments']) queryClient.invalidateQueries({ queryKey: [key] });
+      onClose();
+    },
+    onError: (err) => toast.error(parseApiError(err).message),
+  });
+
+  return (
+    <Modal isOpen={Boolean(target)} onClose={onClose} size="sm" title={target?.fullName} description={target?.email}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save.mutate({ role, departmentId: role === 'worker' ? departmentId : undefined });
+        }}
+      >
+        <Select label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
+          {(Object.keys(ROLE_DETAILS) as Role[]).map((r) => (
+            <option key={r} value={r}>{ROLE_DETAILS[r].label}</option>
+          ))}
+        </Select>
+        {role === 'worker' && (
+          <Select label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
+            <option value="">Choose a department</option>
+            {departments.filter((d) => d.isActive || String(d.id) === departmentId).map((d) => (
+              <option key={d.id} value={String(d.id)}>{d.name}</option>
+            ))}
+          </Select>
+        )}
+        {role === 'admin' && target?.role !== 'admin' && (
+          <p className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900">
+            Administrators can change every report, user and department.
+          </p>
+        )}
+        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button type="submit" isLoading={save.isPending} disabled={role === 'worker' && !departmentId}>Save Changes</Button>
+        </div>
+      </form>
+    </Modal>
   );
 };

@@ -18,7 +18,8 @@ app:
 * otherwise -> normal.
 
 Like every AI hook here, the Gemini layer is non-fatal: any failure falls back
-to the deterministic score, which is always available.
+to Groq if it is configured, then to the deterministic score, which is always
+available.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from typing import Any
 
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
+from app.services import groq_service
 
 logger = get_logger(__name__)
 
@@ -42,7 +44,7 @@ class SpamVerdict:
     is_spam: bool  # score >= auto-reject threshold
     is_flagged: bool  # score >= flag threshold (but below auto-reject)
     reason: str | None
-    source: str  # "deterministic" or "gemini"
+    source: str  # "deterministic", "gemini" or "groq"
 
 
 # A small, conservative junk-word set. Kept deliberately short: the goal is to
@@ -165,13 +167,17 @@ _SPAM_PROMPT = (
 )
 
 
+def _spam_prompt(title: str, description: str) -> str:
+    return _SPAM_PROMPT.format(title=title[:200], description=description[:2000])
+
+
 def _call_gemini_text(
     settings: Settings, *, title: str, description: str
 ) -> tuple[float, str | None] | None:
     import httpx
 
     url = _GEMINI_URL.format(model=settings.GEMINI_MODEL)
-    prompt = _SPAM_PROMPT.format(title=title[:200], description=description[:2000])
+    prompt = _spam_prompt(title, description)
     body = {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
@@ -200,6 +206,25 @@ def _call_gemini_text(
     except (ValueError, KeyError, IndexError, TypeError):
         logger.warning("Spam text check returned an unexpected shape")
         return None
+    return _read_verdict(parsed)
+
+
+def _call_groq_text(
+    settings: Settings, *, title: str, description: str
+) -> tuple[float, str | None] | None:
+    try:
+        answer = groq_service.ask_json(
+            settings,
+            prompt=_spam_prompt(title, description),
+            schema=_SPAM_SCHEMA,
+            timeout=settings.AI_TIMEOUT_SECONDS,
+        )
+    except (groq_service.GroqUnavailable, groq_service.GroqRejectedInput):
+        return None
+    return _read_verdict(answer)
+
+
+def _read_verdict(parsed: dict[str, Any]) -> tuple[float, str | None] | None:
     try:
         score = float(parsed.get("spam_score", 0.0))
     except (TypeError, ValueError):
@@ -231,12 +256,16 @@ def assess_text(title: str, description: str) -> SpamVerdict:
             source="deterministic",
         )
 
-    # Nothing obvious fired. Consult the model only if it's configured.
-    if settings.gemini_configured:
+    # Nothing obvious fired. Consult the models that are configured, in order.
+    providers = (
+        ("gemini", settings.gemini_configured, _call_gemini_text),
+        ("groq", settings.groq_configured, _call_groq_text),
+    )
+    for source, configured, call in providers:
+        if not configured:
+            continue
         try:
-            result = _call_gemini_text(
-                settings, title=title, description=description
-            )
+            result = call(settings, title=title, description=description)
             if result is not None:
                 score, reason = result
                 return SpamVerdict(
@@ -244,7 +273,7 @@ def assess_text(title: str, description: str) -> SpamVerdict:
                     is_spam=score >= reject_at,
                     is_flagged=flag_at <= score < reject_at,
                     reason=reason,
-                    source="gemini",
+                    source=source,
                 )
         except Exception as exc:  # noqa: BLE001 - never block submission
             logger.warning("Spam text check raised: %s", type(exc).__name__)

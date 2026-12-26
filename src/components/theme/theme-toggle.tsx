@@ -1,18 +1,15 @@
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
 
 type Theme = 'light' | 'dark';
 
-function getInitialTheme(): Theme {
-  // The inline script in index.html has already applied the correct class
-  // before paint; read back from it so this component is in sync.
-  if (typeof document !== 'undefined' && document.documentElement.classList.contains('dark')) {
-    return 'dark';
-  }
-  return 'light';
-}
-
 const THEME_EVENT = 'app:theme-change';
+
+// The inline script in index.html has already applied the right class before
+// paint, so read it back instead of working it out again.
+const currentTheme = (): Theme =>
+  document.documentElement.classList.contains('dark') ? 'dark' : 'light';
 
 function hasSavedTheme(): boolean {
   try {
@@ -28,44 +25,38 @@ function applyTheme(theme: Theme, persist: boolean) {
   // Keeps the mobile browser chrome in step with the page.
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', theme === 'dark' ? '#07111a' : '#0d9488');
+    ?.setAttribute('content', theme === 'dark' ? '#00120d' : '#0d9488');
   if (persist) {
     try {
       localStorage.setItem('theme', theme);
     } catch {
-      // localStorage can throw in private mode / blocked storage — ignore.
+      // Storage can be blocked in private mode; the choice then lasts the visit.
     }
   }
-  // Several toggles can be mounted at once (public header + app header);
-  // tell the others so their icons do not go stale.
+  // Several toggles can be mounted at once; keep them in step.
   window.dispatchEvent(new CustomEvent<Theme>(THEME_EVENT, { detail: theme }));
 }
 
-/** Light/dark theme switch. Persists the choice and keeps <html> in sync. */
-export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>(getInitialTheme);
+export function useTheme(): [Theme, (theme: Theme) => void] {
+  const [theme, setTheme] = useState<Theme>(currentTheme);
 
   useEffect(() => {
     const onThemeEvent = (e: Event) => setTheme((e as CustomEvent<Theme>).detail);
     window.addEventListener(THEME_EVENT, onThemeEvent);
 
-    // Until the user picks a theme themselves, follow the OS setting live.
-    // (Previously the first render wrote the detected theme to localStorage,
-    // which silently pinned it and ignored later OS changes.)
+    // Until someone picks a theme themselves, follow the OS setting live.
     const media = window.matchMedia?.('(prefers-color-scheme: dark)');
     const onSystemChange = (e: MediaQueryListEvent) => {
       if (!hasSavedTheme()) applyTheme(e.matches ? 'dark' : 'light', false);
     };
     media?.addEventListener?.('change', onSystemChange);
 
-    // Another tab changed the theme.
     const onStorage = (e: StorageEvent) => {
       if (e.key === 'theme' && (e.newValue === 'dark' || e.newValue === 'light')) {
         applyTheme(e.newValue, false);
       }
     };
     window.addEventListener('storage', onStorage);
-
     return () => {
       window.removeEventListener(THEME_EVENT, onThemeEvent);
       media?.removeEventListener?.('change', onSystemChange);
@@ -73,18 +64,20 @@ export function ThemeToggle() {
     };
   }, []);
 
-  const isDark = theme === 'dark';
-  const next: Theme = isDark ? 'light' : 'dark';
+  return [theme, (next) => applyTheme(next, true)];
+}
 
+export function ThemeToggle({ showLabel = false, className }: { showLabel?: boolean; className?: string }) {
+  const [theme, setTheme] = useTheme();
+  const dark = theme === 'dark';
   return (
-    <button
-      type="button"
-      onClick={() => applyTheme(next, true)}
-      className="p-2 rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
-      aria-label={`Switch to ${next} theme`}
-      title={`Switch to ${next} theme`}
-    >
-      {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
-    </button>
+    <Switch
+      checked={dark}
+      onChange={(on) => setTheme(on ? 'dark' : 'light')}
+      label="Dark mode"
+      showLabel={showLabel}
+      className={className}
+      icon={dark ? <Moon className="h-3 w-3" strokeWidth={2.6} /> : <Sun className="h-3 w-3" strokeWidth={2.6} />}
+    />
   );
 }

@@ -17,6 +17,7 @@ the winning worker.
 
 from __future__ import annotations
 
+from calendar import month_name
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Sequence
@@ -255,11 +256,10 @@ def award_month(
         db,
         user_id=top.worker_id,
         notification_type=NotificationType.STATUS_CHANGED,
-        title=f"Worker of the month: {year}-{month:02d}",
+        title="You are the worker of the month",
         message=(
-            f"Congratulations - you were selected as worker of the month "
-            f"for {year}-{month:02d} with a performance score of "
-            f"{top.total_score:.2f}."
+            f"You came first for {month_name[month]} {year}, with a score of "
+            f"{top.total_score * 100:.0f} out of 100."
         ),
         report_id=None,
     )

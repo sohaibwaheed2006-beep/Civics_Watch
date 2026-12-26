@@ -41,16 +41,15 @@ def _photo_url(settings: Settings, photo_id: int) -> str:
     """Build a *same-origin, relative* URL to the photo-serving endpoint.
 
     A relative path (``/api/v1/reports/photos/{id}/content``) loads from
-    whatever origin served the app — the Vite dev origin, a public tunnel, or
-    another device on the LAN — and is forwarded to the backend by the dev
-    proxy. An absolute URL baked from the request host (``127.0.0.1:8000``)
+    whatever origin served the app — the Vite dev origin or another device on
+    the LAN — and is forwarded to the backend by the dev proxy. An absolute URL baked from the request host (``127.0.0.1:8000``)
     only worked for a browser on this exact machine and showed a broken image
     everywhere else. Internal storage keys never appear in responses.
     """
     return f"{settings.API_V1_PREFIX}/reports/photos/{photo_id}/content"
 
 
-def _to_photo_read(photo: ReportPhoto, settings: Settings) -> ReportPhotoRead:
+def public_photo_url(photo: ReportPhoto, settings: Settings) -> str:
     # With object storage (Supabase) the public CDN URL is absolute and
     # origin-independent, so the <img> loads no matter where the frontend and
     # API are hosted (e.g. a Vercel SPA calling a Render API). The local-disk
@@ -61,8 +60,10 @@ def _to_photo_read(photo: ReportPhoto, settings: Settings) -> ReportPhotoRead:
             url = get_storage(settings).url(photo.storage_key)
         except Exception:
             url = None
-    if not url:
-        url = _photo_url(settings, photo.id)
+    return url or _photo_url(settings, photo.id)
+
+
+def _to_photo_read(photo: ReportPhoto, settings: Settings) -> ReportPhotoRead:
     return ReportPhotoRead(
         id=photo.id,
         report_id=photo.report_id,
@@ -70,7 +71,7 @@ def _to_photo_read(photo: ReportPhoto, settings: Settings) -> ReportPhotoRead:
         content_type=photo.content_type,
         file_size=photo.file_size,
         created_at=photo.created_at,
-        url=url,
+        url=public_photo_url(photo, settings),
     )
 
 
@@ -87,7 +88,9 @@ def _to_photo_read(photo: ReportPhoto, settings: Settings) -> ReportPhotoRead:
         status.HTTP_409_CONFLICT: {"model": ErrorResponse},
     },
 )
-async def upload_photo(
+# Plain ``def`` so FastAPI runs it in a thread: the upload to online storage
+# takes seconds, and the server has to keep answering everyone else.
+def upload_photo(
     db: DbSession,
     current_user: CurrentUser,
     settings: SettingsDep,
@@ -124,7 +127,7 @@ async def upload_photo(
             f"{settings.MAX_PHOTOS_PER_REPORT} photos."
         )
 
-    data = await file.read()
+    data = file.file.read()
     content_type = validate_image(
         data=data,
         declared_content_type=file.content_type or "",

@@ -13,6 +13,7 @@ export interface CategoryCount {
 }
 
 export interface TimeSeriesDataPoint {
+  /** Calendar day, YYYY-MM-DD. */
   date: string;
   submitted: number;
   resolved: number;
@@ -23,17 +24,19 @@ export interface DepartmentMetric {
   departmentName: string;
   totalAssigned: number;
   resolvedCount: number;
-  avgResolutionHours: number;
-  complianceRate: number; // SLA compliance percentage
+  overdueCount: number;
+  avgResolutionHours: number | null;
+  /** Share (0 to 1) of finished reports that met their deadline. */
+  onTimeRate: number | null;
 }
 
 export interface AnalyticsSummary {
   totalReports: number;
-  openReports: number;
-  inProgressReports: number;
   resolvedReports: number;
   overdueReports: number;
-  avgResolutionTimeHours: number;
+  avgResolutionHours: number | null;
+  /** Share (0 to 1) of finished reports that met their deadline. */
+  onTimeRate: number | null;
   byStatus: StatusCount[];
   byCategory: CategoryCount[];
   overTime: TimeSeriesDataPoint[];

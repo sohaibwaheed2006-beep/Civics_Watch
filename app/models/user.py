@@ -49,7 +49,7 @@ class User(TimestampMixin, Base):
         index=True,
         doc=(
             "Login identifier, stored lower-cased and trimmed so that "
-            "'Ada@Example.com' and 'ada@example.com' are one account. "
+            "'Alan@Example.com' and 'alan@example.com' are one account. "
             "255 chars keeps the unique index within MySQL's key length limit."
         ),
     )

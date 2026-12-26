@@ -29,7 +29,7 @@ This document specifies the integration contract between the React frontend and 
       "user": {
         "id": "user-uuid",
         "email": "citizen@example.com",
-        "fullName": "Sarah Jenkins",
+        "fullName": "Samuel Jenkins",
         "role": "citizen",
         "phone": "+1 (555) 234-5678",
         "isActive": true,

@@ -12,8 +12,12 @@ Two public entry points:
   returns a match score 0..1 plus a short reason. Low-confidence results feed
   the admin-review flag.
 
+When Gemini itself is the problem, the same question goes to the backup AI
+(:mod:`app.services.groq_service`) if it has a key. "Unavailable" below means
+that neither of them answered.
+
 :func:`verify_resolution_photo` is **non-fatal**: it returns ``None`` when
-Gemini is unreachable, mis-configured or returning garbage, and the caller
+the AI is unreachable, mis-configured or returning garbage, and the caller
 falls back to deterministic defaults.
 
 :func:`analyze_report_photo` is stricter, because the citizen wizard needs to
@@ -40,6 +44,7 @@ from typing import Any
 from app.core.config import Settings, get_settings
 from app.core.enums import ReportCategory, ReportPriority
 from app.core.logging import get_logger
+from app.services import groq_service
 
 logger = get_logger(__name__)
 
@@ -71,7 +76,7 @@ class VisionAutoFill:
     description: str
     location_hint: str | None
     confidence: float
-    source: str  # "gemini"
+    source: str  # "gemini" or "groq"
     # Spam/junk assessment folded into the same call: 0 = legit public issue,
     # 1 = clearly test/junk/abuse. ``is_spam`` is the model's binary verdict.
     spam_score: float = 0.0
@@ -99,7 +104,7 @@ class ResolutionVerdict:
     match_score: float  # 0..1
     looks_fixed: bool
     reason: str
-    source: str  # "gemini"
+    source: str  # "gemini" or "groq"
 
 
 # ---------------------------------------------------------------------------
@@ -182,9 +187,11 @@ def _request_gemini(
         },
     }
 
+    # With a backup waiting, asking it is quicker than asking Gemini twice.
+    max_attempts = 1 if settings.groq_configured else _MAX_ATTEMPTS
     response = None
-    for attempt in range(1, _MAX_ATTEMPTS + 1):
-        last_attempt = attempt == _MAX_ATTEMPTS
+    for attempt in range(1, max_attempts + 1):
+        last_attempt = attempt == max_attempts
         try:
             with httpx.Client(timeout=settings.GEMINI_VISION_TIMEOUT_SECONDS) as client:
                 # Send the API key in a header rather than ?key= so that it
@@ -198,7 +205,7 @@ def _request_gemini(
             logger.warning(
                 "Gemini vision request failed (attempt %d/%d): %s",
                 attempt,
-                _MAX_ATTEMPTS,
+                max_attempts,
                 type(exc).__name__,
             )
             if last_attempt:
@@ -211,7 +218,7 @@ def _request_gemini(
                 "Gemini vision HTTP %s (attempt %d/%d), retrying: %s",
                 response.status_code,
                 attempt,
-                _MAX_ATTEMPTS,
+                max_attempts,
                 _upstream_error_summary(response),
             )
             time.sleep(_RETRY_BACKOFF_SECONDS)
@@ -263,24 +270,41 @@ def _request_gemini(
     return data
 
 
-def _call_gemini(
-    settings: Settings,
-    *,
-    parts: list[dict[str, Any]],
-    schema: dict[str, Any],
-    temperature: float = 0.1,
-) -> dict[str, Any] | None:
-    """Non-raising wrapper around :func:`_request_gemini`.
+def _ask_about_photo(
+    settings: Settings, *, prompt: str, image: bytes, schema: dict[str, Any]
+) -> tuple[dict[str, Any], str]:
+    """The answer and who gave it: Gemini, or Groq when Gemini is down.
 
-    Returns ``None`` on any failure, for callers that treat the AI as a
-    best-effort extra and fall through to a deterministic path.
+    Raises :class:`VisionUnavailableError` when nobody could answer and
+    :class:`PhotoNotRecognizedError` when the photo itself is the problem; a
+    second opinion would not make that photo readable.
     """
-    try:
-        return _request_gemini(
-            settings, parts=parts, schema=schema, temperature=temperature
-        )
-    except (_GeminiUnavailable, _GeminiRejectedInput):
-        return None
+    failures: list[str] = []
+    if settings.gemini_configured:
+        parts = [{"text": prompt}, _inline_image_part(image)]
+        try:
+            return _request_gemini(settings, parts=parts, schema=schema), "gemini"
+        except _GeminiRejectedInput as exc:
+            raise PhotoNotRecognizedError(str(exc)) from exc
+        except _GeminiUnavailable as exc:
+            failures.append(f"Gemini: {exc}")
+    if settings.groq_configured:
+        try:
+            answer = groq_service.ask_json(
+                settings,
+                prompt=prompt,
+                schema=schema,
+                timeout=settings.GEMINI_VISION_TIMEOUT_SECONDS,
+                image=image,
+                mime_type=_sniff_mime(image),
+            )
+            logger.info("Photo answered by the backup AI")
+            return answer, "groq"
+        except groq_service.GroqRejectedInput as exc:
+            raise PhotoNotRecognizedError(str(exc)) from exc
+        except groq_service.GroqUnavailable as exc:
+            failures.append(f"Groq: {exc}")
+    raise VisionUnavailableError("; ".join(failures) or "no AI key is set")
 
 
 # ---------------------------------------------------------------------------
@@ -360,7 +384,7 @@ _DEFAULT_RETAKE_REASON = (
 def analyze_report_photo(image_bytes: bytes) -> VisionAutoFill:
     """Analyze a citizen photo.
 
-    Raises :class:`VisionUnavailableError` when Gemini cannot be used at all
+    Raises :class:`VisionUnavailableError` when no AI could be used at all
     and :class:`PhotoNotRecognizedError` when it could not read this photo.
     Check ``issue_detected`` on the result: ``False`` means the photo was
     understood but shows nothing reportable.
@@ -368,19 +392,9 @@ def analyze_report_photo(image_bytes: bytes) -> VisionAutoFill:
     if not image_bytes:
         raise PhotoNotRecognizedError("empty image")
     settings = get_settings()
-    if not settings.gemini_configured:
-        raise VisionUnavailableError("GEMINI_API_KEY is not set")
-
-    parts: list[dict[str, Any]] = [
-        {"text": _AUTOFILL_PROMPT},
-        _inline_image_part(image_bytes),
-    ]
-    try:
-        data = _request_gemini(settings, parts=parts, schema=_AUTOFILL_SCHEMA)
-    except _GeminiUnavailable as exc:
-        raise VisionUnavailableError(str(exc)) from exc
-    except _GeminiRejectedInput as exc:
-        raise PhotoNotRecognizedError(str(exc)) from exc
+    data, source = _ask_about_photo(
+        settings, prompt=_AUTOFILL_PROMPT, image=image_bytes, schema=_AUTOFILL_SCHEMA
+    )
 
     category = data.get("category")
     priority = data.get("priority")
@@ -441,7 +455,7 @@ def analyze_report_photo(image_bytes: bytes) -> VisionAutoFill:
         description=description,
         location_hint=location_hint,
         confidence=confidence,
-        source="gemini",
+        source=source,
         spam_score=spam_score,
         is_spam=is_spam,
         spam_reason=spam_reason,
@@ -492,21 +506,16 @@ def verify_resolution_photo(
     """Score a worker's fix photo against the original complaint."""
     if not image_bytes:
         return None
-    settings = get_settings()
-    if not settings.gemini_configured:
-        return None
-
     prompt = _VERIFY_PROMPT_TMPL.format(
         category=category.value,
         title=title[:200],
         description=description[:1000],
     )
-    parts: list[dict[str, Any]] = [
-        {"text": prompt},
-        _inline_image_part(image_bytes),
-    ]
-    data = _call_gemini(settings, parts=parts, schema=_VERIFY_SCHEMA)
-    if data is None:
+    try:
+        data, source = _ask_about_photo(
+            get_settings(), prompt=prompt, image=image_bytes, schema=_VERIFY_SCHEMA
+        )
+    except (VisionUnavailableError, PhotoNotRecognizedError):
         return None
 
     try:
@@ -524,5 +533,5 @@ def verify_resolution_photo(
         match_score=match_score,
         looks_fixed=looks_fixed,
         reason=reason,
-        source="gemini",
+        source=source,
     )

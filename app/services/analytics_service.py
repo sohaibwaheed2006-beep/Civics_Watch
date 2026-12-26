@@ -10,7 +10,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from typing import Sequence
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, and_, case, func, select
 from sqlalchemy.orm import Session
 
 from app.core.enums import ReportStatus
@@ -68,6 +68,32 @@ def _average_resolution_hours(
     if not totals:
         return None
     return round(sum(totals) / len(totals), 2)
+
+
+def _on_time_rate(
+    db: Session,
+    *,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
+    department_id: int | None = None,
+) -> float | None:
+    """Share of finished reports that met their deadline.
+
+    Reports without a deadline are left out rather than counted as on time.
+    """
+    met = case((Report.resolved_at <= Report.deadline_at, 1), else_=0)
+    stmt = select(func.count(Report.id), func.sum(met)).where(
+        Report.status == ReportStatus.RESOLVED,
+        Report.resolved_at.is_not(None),
+        Report.deadline_at.is_not(None),
+    )
+    if department_id is not None:
+        stmt = stmt.where(Report.department_id == department_id)
+    stmt = _apply_date_window(stmt, date_from=date_from, date_to=date_to)
+    finished, on_time = db.execute(stmt).one()
+    if not finished:
+        return None
+    return round(int(on_time or 0) / int(finished), 4)
 
 
 def overview(
@@ -129,6 +155,7 @@ def overview(
         "average_resolution_hours": _average_resolution_hours(
             db, date_from=date_from, date_to=date_to
         ),
+        "on_time_rate": _on_time_rate(db, date_from=date_from, date_to=date_to),
     }
 
 
@@ -172,35 +199,62 @@ def reports_by_category(
     ]
 
 
+def _count_by_day(
+    db: Session,
+    moment,
+    *,
+    date_from: datetime | None,
+    date_to: datetime | None,
+) -> dict[date, int]:
+    """Reports per calendar day (UTC) of ``moment``, a timestamp column."""
+    # ``date()`` rather than ``CAST(... AS DATE)``: Postgres treats the two the
+    # same, but SQLite's CAST yields a bare number (the year), which crashed
+    # the Date result processor. SQLite's ``date()`` returns 'YYYY-MM-DD',
+    # handled just below.
+    day = func.date(moment).label("day")
+    stmt = select(day, func.count(Report.id)).where(moment.is_not(None)).group_by(day)
+    if date_from is not None:
+        stmt = stmt.where(moment >= date_from)
+    if date_to is not None:
+        stmt = stmt.where(moment <= date_to)
+    return {
+        date.fromisoformat(d) if isinstance(d, str) else d: int(count)
+        for d, count in db.execute(stmt).all()
+    }
+
+
 def reports_over_time(
     db: Session,
     *,
     date_from: datetime | None = None,
     date_to: datetime | None = None,
 ) -> list[dict[str, date | int]]:
-    # ``date()`` rather than ``CAST(... AS DATE)``: Postgres treats the two the
-    # same, but SQLite's CAST yields a bare number (the year), which crashed
-    # the Date result processor. SQLite's ``date()`` returns 'YYYY-MM-DD',
-    # handled just below.
-    day = func.date(Report.created_at).label("day")
-    stmt = (
-        _apply_date_window(
-            select(day, func.count(Report.id)).group_by(day),
-            date_from=date_from,
-            date_to=date_to,
-        )
-        .order_by(day)
+    """Reports created and finished per day. Days with neither are left out."""
+    created = _count_by_day(
+        db, Report.created_at, date_from=date_from, date_to=date_to
     )
-    rows = db.execute(stmt).all()
-    out: list[dict[str, date | int]] = []
-    for d, count in rows:
-        if isinstance(d, str):
-            d = date.fromisoformat(d)
-        out.append({"day": d, "count": int(count)})
-    return out
+    resolved = _count_by_day(
+        db, Report.resolved_at, date_from=date_from, date_to=date_to
+    )
+    return [
+        {"day": d, "count": created.get(d, 0), "resolved": resolved.get(d, 0)}
+        for d in sorted(created.keys() | resolved.keys())
+    ]
 
 
-def department_performance(db: Session) -> list[dict[str, object]]:
+def department_performance(
+    db: Session,
+    *,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
+) -> list[dict[str, object]]:
+    # The window belongs in the join, not in WHERE, so departments with no
+    # reports in the period still appear with zeros.
+    in_window = [Report.department_id == Department.id]
+    if date_from is not None:
+        in_window.append(Report.created_at >= date_from)
+    if date_to is not None:
+        in_window.append(Report.created_at <= date_to)
     totals_stmt = (
         select(
             Department.id.label("dep_id"),
@@ -208,7 +262,7 @@ def department_performance(db: Session) -> list[dict[str, object]]:
             func.count(Report.id).label("total"),
         )
         .select_from(Department)
-        .join(Report, Report.department_id == Department.id, isouter=True)
+        .join(Report, and_(*in_window), isouter=True)
         .group_by(Department.id, Department.name)
     )
     rows = db.execute(totals_stmt).all()
@@ -225,6 +279,9 @@ def department_performance(db: Session) -> list[dict[str, object]]:
         )
         .group_by(Report.department_id)
     )
+    resolved_stmt = _apply_date_window(
+        resolved_stmt, date_from=date_from, date_to=date_to
+    )
     for dep_id, c in db.execute(resolved_stmt).all():
         resolved_counts[int(dep_id)] = int(c)
 
@@ -238,6 +295,9 @@ def department_performance(db: Session) -> list[dict[str, object]]:
         )
         .group_by(Report.department_id)
     )
+    overdue_stmt = _apply_date_window(
+        overdue_stmt, date_from=date_from, date_to=date_to
+    )
     for dep_id, c in db.execute(overdue_stmt).all():
         overdue_counts[int(dep_id)] = int(c)
 
@@ -245,11 +305,14 @@ def department_performance(db: Session) -> list[dict[str, object]]:
     for dep_id, dep_name, total in rows:
         dep_id_int = int(dep_id)
         resolved_rows = db.execute(
-            select(Report.created_at, Report.resolved_at)
-            .where(
-                Report.department_id == dep_id_int,
-                Report.status == ReportStatus.RESOLVED,
-                Report.resolved_at.is_not(None),
+            _apply_date_window(
+                select(Report.created_at, Report.resolved_at).where(
+                    Report.department_id == dep_id_int,
+                    Report.status == ReportStatus.RESOLVED,
+                    Report.resolved_at.is_not(None),
+                ),
+                date_from=date_from,
+                date_to=date_to,
             )
         ).all()
         avg_hours: float | None = None
@@ -269,6 +332,12 @@ def department_performance(db: Session) -> list[dict[str, object]]:
                 "resolved_reports": resolved_counts.get(dep_id_int, 0),
                 "overdue_reports": overdue_counts.get(dep_id_int, 0),
                 "average_resolution_hours": avg_hours,
+                "on_time_rate": _on_time_rate(
+                    db,
+                    date_from=date_from,
+                    date_to=date_to,
+                    department_id=dep_id_int,
+                ),
             }
         )
     return out

@@ -1,299 +1,335 @@
-import React from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { analyticsService } from '@/services/analytics-service';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
-import { Breadcrumbs } from '@/components/ui/breadcrumbs';
-import { CardSkeleton } from '@/components/ui/skeleton';
-import { ErrorPanel } from '@/components/ui/error-panel';
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  PieChart,
-  Pie,
-  Cell,
+  CartesianGrid, Cell, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts';
-import { Clock, CheckCircle2, AlertTriangle, ShieldCheck } from 'lucide-react';
+import {
+  AlertTriangle, BarChart3, Building2, CheckCircle2, ChevronDown, Clock, PieChart as PieIcon, ShieldCheck, TrendingUp,
+} from 'lucide-react';
+import { analyticsService } from '@/services/analytics-service';
+import { CATEGORY_DETAILS, STATUS_DETAILS } from '@/lib/constants';
+import { formatHours } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
+import { AnalyticsSummary, StatusCount, TimeSeriesDataPoint } from '@/types/analytics';
+import { Meter } from '@/components/motion/reveal';
+import { TABLE_HEAD, TH } from '@/components/reports/report-table';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorPanel } from '@/components/ui/error-panel';
+import { PageHeader } from '@/components/ui/page-header';
+import { SectionCard } from '@/components/ui/section-card';
+import { Skeleton, SkeletonHandoff, StatCardsSkeleton } from '@/components/ui/skeleton';
+import { StatCard } from '@/components/ui/stat-card';
+import { Tabs } from '@/components/ui/tabs';
 
-const STATUS_COLORS: Record<string, string> = {
-  submitted: '#94a3b8',
-  under_review: '#f59e0b',
-  assigned: '#3b82f6',
-  in_progress: '#0d9488',
-  resolved: '#10b981',
-  rejected: '#f43f5e',
-};
+type Range = '7' | '30' | '90' | 'all';
 
-// Recharts tooltips take inline styles, so they read the theme's CSS
-// variables directly to follow light / dark mode.
-const TOOLTIP_STYLE: React.CSSProperties = {
-  backgroundColor: 'rgb(var(--surface))',
-  borderRadius: '0.75rem',
-  border: '1px solid rgb(var(--slate-200))',
-  fontSize: '12px',
-  color: 'rgb(var(--slate-800))',
-};
-const TOOLTIP_TEXT_STYLE: React.CSSProperties = { color: 'rgb(var(--slate-800))' };
+const RANGES: { value: Range; label: string }[] = [
+  { value: '7', label: '7 Days' },
+  { value: '30', label: '30 Days' },
+  { value: '90', label: '90 Days' },
+  { value: 'all', label: 'All Time' },
+];
+
+const SERIES = [
+  { key: 'submitted', label: 'Submitted', color: 'rgb(var(--chart-1))' },
+  { key: 'resolved', label: 'Resolved', color: 'rgb(var(--chart-2))' },
+] as const;
+
+const percent = (rate: number | null) => (rate === null ? 'No data' : `${Math.round(rate * 100)}%`);
+
+// Days come from the API as UTC calendar dates; keep them that way.
+const dayLabel = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 export const AdminAnalyticsPage: React.FC = () => {
-  const { data: analytics, isLoading, isError, refetch } = useQuery({
-    queryKey: ['admin-analytics-detailed'],
-    queryFn: () => analyticsService.getAnalyticsSummary(),
+  const [range, setRange] = useState<Range>('30');
+  const { data, isLoading, isError, isPlaceholderData, refetch } = useQuery({
+    queryKey: ['admin-analytics', range],
+    queryFn: () => analyticsService.getAnalyticsSummary(range === 'all' ? undefined : Number(range)),
+    placeholderData: keepPreviousData,
   });
 
   return (
     <div className="space-y-6">
-      <Breadcrumbs
-        items={[
-          { label: 'Admin Portal', href: '/admin/dashboard' },
-          { label: 'Analytics & SLA Performance' },
-        ]}
+      <PageHeader
+        breadcrumbs={[{ label: 'Admin Portal', href: '/admin/dashboard' }, { label: 'Analytics & Performance' }]}
+        title="Municipal Performance & Analytics"
+        description="Response times, work finished on time and what people report, counted by the day a report was submitted."
+        actions={<Tabs label="Period" size="sm" value={range} onChange={setRange} items={RANGES} />}
       />
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Municipal SLA & Analytics Intelligence
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Evaluate response times, department compliance rates, and incident resolution velocity.
-          </p>
-        </div>
-      </div>
-
-      {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <CardSkeleton />
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      ) : isError || !analytics ? (
-        <ErrorPanel onRetry={refetch} message="Unable to load analytics metrics." />
+      {isError ? (
+        <ErrorPanel onRetry={refetch} />
       ) : (
-        <>
-          {/* Top KPI Cards */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Card className="border-slate-200/90">
-              <CardContent className="pt-0 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Average Resolution Time</p>
-                  <h3 className="text-2xl font-bold text-slate-900 mt-1">
-                    {analytics.avgResolutionTimeHours} hrs
-                  </h3>
-                </div>
-                <div className="h-10 w-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
-                  <Clock className="h-5 w-5" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200/90">
-              <CardContent className="pt-0 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Overall SLA Compliance</p>
-                  <h3 className="text-2xl font-bold text-emerald-900 mt-1">92.4%</h3>
-                </div>
-                <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200/90">
-              <CardContent className="pt-0 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Total Solved Issues</p>
-                  <h3 className="text-2xl font-bold text-slate-900 mt-1">
-                    {analytics.resolvedReports}
-                  </h3>
-                </div>
-                <div className="h-10 w-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
-                  <CheckCircle2 className="h-5 w-5" />
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200/90">
-              <CardContent className="pt-0 flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-slate-500">Overdue Incidents</p>
-                  <h3 className="text-2xl font-bold text-rose-900 mt-1">
-                    {analytics.overdueReports}
-                  </h3>
-                </div>
-                <div className="h-10 w-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-                  <AlertTriangle className="h-5 w-5" />
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Department Performance Table */}
-          <Card className="border-slate-200/90 shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-sm font-semibold">
-                Department Performance & SLA Adherence
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase">
-                    <tr>
-                      <th className="py-2.5 px-3">Department</th>
-                      <th className="py-2.5 px-3">Assigned Orders</th>
-                      <th className="py-2.5 px-3">Resolved</th>
-                      <th className="py-2.5 px-3">Avg Response Time</th>
-                      <th className="py-2.5 px-3">SLA Compliance Rate</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700">
-                    {analytics.departmentPerformance.map((dept) => (
-                      <tr key={dept.departmentId} className="hover:bg-slate-50/80">
-                        <td className="py-3 px-3 font-semibold text-slate-900">
-                          {dept.departmentName}
-                        </td>
-                        <td className="py-3 px-3">{dept.totalAssigned}</td>
-                        <td className="py-3 px-3 font-medium text-emerald-700">
-                          {dept.resolvedCount}
-                        </td>
-                        <td className="py-3 px-3">{dept.avgResolutionHours} hrs</td>
-                        <td className="py-3 px-3">
-                          <div className="flex items-center gap-2">
-                            <div className="w-24 bg-slate-200 rounded-full h-2 overflow-hidden">
-                              <div
-                                className="bg-teal-600 h-2 rounded-full"
-                                style={{ width: `${dept.complianceRate}%` }}
-                              />
-                            </div>
-                            <span className="font-bold text-slate-800">
-                              {dept.complianceRate}%
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+        <SkeletonHandoff
+          loading={isLoading}
+          label="Loading analytics"
+          skeleton={
+            <div className="space-y-6">
+              <StatCardsSkeleton />
+              <Skeleton className="h-80 rounded-2xl" />
+              <div className="grid gap-6 lg:grid-cols-2">
+                <Skeleton className="h-72 rounded-2xl" />
+                <Skeleton className="h-72 rounded-2xl" />
               </div>
-            </CardContent>
-          </Card>
-
-          {/* Visualizations row */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {/* Status Breakdown (Donut) */}
-            <Card className="border-slate-200/90 shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-sm font-semibold">Reports by Status</CardTitle>
-              </CardHeader>
-              <CardContent className="h-72 flex flex-col items-center justify-center">
-                <ResponsiveContainer width="100%" height="80%">
-                  <PieChart>
-                    <Pie
-                      data={analytics.byStatus}
-                      dataKey="count"
-                      nameKey="label"
-                      cx="50%"
-                      cy="50%"
-                      innerRadius={50}
-                      outerRadius={75}
-                      paddingAngle={3}
-                    >
-                      {analytics.byStatus.map((entry) => (
-                        <Cell
-                          key={entry.status}
-                          fill={STATUS_COLORS[entry.status] || '#cbd5e1'}
-                        />
-                      ))}
-                    </Pie>
-                    <Tooltip
-                      contentStyle={TOOLTIP_STYLE}
-                      itemStyle={TOOLTIP_TEXT_STYLE}
-                    />
-                  </PieChart>
-                </ResponsiveContainer>
-
-                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px] text-slate-600 mt-1">
-                  {analytics.byStatus.slice(0, 4).map((item) => (
-                    <div key={item.status} className="flex items-center gap-1.5">
-                      <span
-                        className="h-2 w-2 rounded-full"
-                        style={{ backgroundColor: STATUS_COLORS[item.status] }}
-                      />
-                      <span>{item.label}</span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200/90 shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-sm font-semibold">Volume by Problem Category</CardTitle>
-              </CardHeader>
-              <CardContent className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={analytics.byCategory} margin={{ top: 10, right: 10, left: -20, bottom: 25 }}>
-                    <XAxis
-                      dataKey="label"
-                      tick={{ fontSize: 10, fill: '#64748b' }}
-                      angle={-20}
-                      textAnchor="end"
-                    />
-                    <YAxis tick={{ fontSize: 10, fill: '#64748b' }} />
-                    <Tooltip
-                      contentStyle={TOOLTIP_STYLE}
-                      itemStyle={TOOLTIP_TEXT_STYLE}
-                      labelStyle={TOOLTIP_TEXT_STYLE}
-                      cursor={{ fill: 'rgb(var(--slate-100))' }}
-                    />
-                    <Bar dataKey="count" fill="#0d9488" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-
-            <Card className="border-slate-200/90 shadow-sm">
-              <CardHeader>
-                <CardTitle className="text-sm font-semibold">Resolution Velocity Over Time</CardTitle>
-              </CardHeader>
-              <CardContent className="h-72">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={analytics.overTime} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
-                    <XAxis dataKey="date" tick={{ fontSize: 10, fill: '#64748b' }} />
-                    <YAxis tick={{ fontSize: 10, fill: '#64748b' }} />
-                    <Tooltip
-                      contentStyle={TOOLTIP_STYLE}
-                      itemStyle={TOOLTIP_TEXT_STYLE}
-                      labelStyle={TOOLTIP_TEXT_STYLE}
-                      cursor={{ fill: 'rgb(var(--slate-100))' }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="submitted"
-                      stroke="#0d9488"
-                      strokeWidth={2}
-                      dot={{ r: 3 }}
-                    />
-                    <Line
-                      type="monotone"
-                      dataKey="resolved"
-                      stroke="#10b981"
-                      strokeWidth={2}
-                      dot={{ r: 3 }}
-                    />
-                  </LineChart>
-                </ResponsiveContainer>
-              </CardContent>
-            </Card>
-          </div>
-        </>
+            </div>
+          }
+        >
+          {data && (
+            <div className={cn('transition-opacity duration-200', isPlaceholderData && 'opacity-50')} aria-busy={isPlaceholderData}>
+              {data.totalReports === 0 ? (
+                <EmptyState title="No reports in this period" description="Pick a longer period to see more." />
+              ) : (
+                <Summary data={data} />
+              )}
+            </div>
+          )}
+        </SkeletonHandoff>
       )}
     </div>
+  );
+};
+
+const Summary: React.FC<{ data: AnalyticsSummary }> = ({ data }) => (
+  <div className="space-y-6">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <StatCard label="Average Resolution Time" value={formatHours(data.avgResolutionHours)} icon={Clock} tone="teal" />
+      <StatCard label="Resolved On Time" value={percent(data.onTimeRate)} icon={ShieldCheck} tone="emerald" />
+      <StatCard
+        label="Issues Resolved"
+        value={`${data.resolvedReports} of ${data.totalReports}`}
+        icon={CheckCircle2}
+        tone="blue"
+      />
+      <StatCard label="Past Deadline" value={data.overdueReports} icon={AlertTriangle} tone="rose" href="/admin/reports?attention=overdue" />
+    </div>
+
+    <SectionCard
+      title="Reports Over Time"
+      icon={TrendingUp}
+      action={
+        <ul className="flex gap-4 text-xs text-slate-600">
+          {SERIES.map((s) => (
+            <li key={s.key} className="flex items-center gap-1.5">
+              <span className="h-0.5 w-4 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+              {s.label}
+            </li>
+          ))}
+        </ul>
+      }
+    >
+      <DailyChart points={data.overTime} />
+      <details className="group mt-3 text-xs">
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-1 rounded py-1 font-semibold text-teal-700 [&::-webkit-details-marker]:hidden">
+          Show as a table
+          <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="mt-2 max-h-72 overflow-y-auto rounded-xl border border-slate-200">
+          <table className="w-full text-left tabular-nums">
+            <thead className={cn(TABLE_HEAD, 'sticky top-0')}>
+              <tr>
+                <TH>Day</TH>
+                {SERIES.map((s) => <TH key={s.key} className="text-right">{s.label}</TH>)}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {[...data.overTime].reverse().map((p) => (
+                <tr key={p.date}>
+                  <th scope="row" className="px-4 py-2 font-medium text-slate-800">{dayLabel(p.date)}</th>
+                  {SERIES.map((s) => <td key={s.key} className="px-4 py-2 text-right">{p[s.key]}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </SectionCard>
+
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <SectionCard title="Reports by Status" icon={PieIcon}>
+        <StatusDonut rows={data.byStatus} total={data.totalReports} />
+      </SectionCard>
+      <SectionCard title="Reports by Category" icon={BarChart3}>
+        <Bars
+          rows={data.byCategory.map((c) => ({
+            label: CATEGORY_DETAILS[c.category]?.shortLabel ?? c.label,
+            count: c.count,
+            href: `/admin/reports?status=all&category=${c.category}`,
+          }))}
+        />
+      </SectionCard>
+    </div>
+
+    <SectionCard title="Department Performance" icon={Building2}>
+      <div className="-mx-5 -mb-5 overflow-x-auto rounded-b-2xl">
+        <table className="w-full min-w-[42rem] text-left text-xs tabular-nums">
+          <caption className="sr-only">Department performance</caption>
+          <thead className={TABLE_HEAD}>
+            <tr>
+              <TH>Department</TH>
+              <TH className="text-right">Reports</TH>
+              <TH className="text-right">Resolved</TH>
+              <TH className="text-right">Past Deadline</TH>
+              <TH className="text-right">Average Time</TH>
+              <TH>Resolved On Time</TH>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 text-slate-700">
+            {data.departmentPerformance.map((d) => (
+              <tr key={d.departmentId} className="transition-colors hover:bg-slate-50">
+                <th scope="row" className="px-4 py-3 font-semibold text-slate-900">{d.departmentName}</th>
+                <td className="px-4 py-3 text-right">{d.totalAssigned}</td>
+                <td className="px-4 py-3 text-right font-medium text-emerald-700">{d.resolvedCount}</td>
+                <td className={cn('px-4 py-3 text-right', d.overdueCount > 0 && 'font-semibold text-rose-700')}>{d.overdueCount}</td>
+                <td className="px-4 py-3 text-right">{formatHours(d.avgResolutionHours)}</td>
+                <td className="px-4 py-3">
+                  {d.onTimeRate === null ? (
+                    <span className="text-slate-500">No data</span>
+                  ) : (
+                    <span className="flex items-center gap-2">
+                      <Meter value={d.onTimeRate * 100} label={`${d.departmentName}, resolved on time`} className="w-24" />
+                      <span className="font-bold text-slate-800">{percent(d.onTimeRate)}</span>
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </SectionCard>
+  </div>
+);
+
+const TICK = { fontSize: 12, fill: 'rgb(var(--slate-500))' };
+
+const TipBox: React.FC<React.PropsWithChildren> = ({ children }) => (
+  <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 shadow-lg">{children}</div>
+);
+
+const DailyChart: React.FC<{ points: TimeSeriesDataPoint[] }> = ({ points }) => (
+  <div className="h-64" role="img" aria-label="Line chart of reports submitted and resolved per day. The same numbers are in the table below.">
+    <ResponsiveContainer width="100%" height="100%">
+      <LineChart data={points} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
+        <CartesianGrid vertical={false} stroke="rgb(var(--slate-200))" />
+        <XAxis dataKey="date" tickFormatter={dayLabel} tick={TICK} tickLine={false} axisLine={{ stroke: 'rgb(var(--slate-300))' }} minTickGap={40} />
+        <YAxis allowDecimals={false} tick={TICK} tickLine={false} axisLine={false} width={48} />
+        <Tooltip content={<DayTooltip />} cursor={{ stroke: 'rgb(var(--slate-400))', strokeWidth: 1 }} />
+        {SERIES.map((s) => (
+          <Line
+            key={s.key}
+            dataKey={s.key}
+            name={s.label}
+            type="linear"
+            stroke={s.color}
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            dot={false}
+            activeDot={{ r: 5, stroke: 'rgb(var(--surface))', strokeWidth: 2 }}
+            isAnimationActive={false}
+          />
+        ))}
+      </LineChart>
+    </ResponsiveContainer>
+  </div>
+);
+
+const DayTooltip: React.FC<{ active?: boolean; payload?: { payload: TimeSeriesDataPoint }[] }> = ({ active, payload }) => {
+  const point = payload?.[0]?.payload;
+  if (!active || !point) return null;
+  return (
+    <TipBox>
+      <p className="mb-1 text-2xs text-slate-500">{dayLabel(point.date)}</p>
+      {SERIES.map((s) => (
+        <p key={s.key} className="flex items-center gap-2">
+          <span className="h-0.5 w-3.5 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+          <strong className="tabular-nums text-slate-900">{point[s.key]}</strong>
+          {s.label}
+        </p>
+      ))}
+    </TipBox>
+  );
+};
+
+/** Donut with its numbers beside it, so no colour has to be looked up. */
+const StatusDonut: React.FC<{ rows: StatusCount[]; total: number }> = ({ rows, total }) => (
+  <div className="flex flex-col items-center gap-6 sm:flex-row">
+    <div className="relative h-44 w-44 shrink-0" aria-hidden="true">
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={rows.filter((r) => r.count > 0)}
+            dataKey="count"
+            nameKey="label"
+            innerRadius={56}
+            outerRadius={84}
+            stroke="rgb(var(--surface))"
+            strokeWidth={2}
+            startAngle={90}
+            endAngle={-270}
+            isAnimationActive={false}
+          >
+            {rows.filter((r) => r.count > 0).map((r) => <Cell key={r.status} fill={STATUS_DETAILS[r.status].hex} />)}
+          </Pie>
+          <Tooltip content={<StatusTooltip />} />
+        </PieChart>
+      </ResponsiveContainer>
+      <span className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-2xl font-bold tabular-nums text-slate-900">{total}</span>
+        <span className="text-2xs text-slate-500">reports</span>
+      </span>
+    </div>
+    <ul className="w-full min-w-0 flex-1">
+      {rows.map((r) => (
+        <li key={r.status}>
+          <Link
+            to={`/admin/reports?status=${r.status}`}
+            className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs text-slate-700 transition-colors hover:bg-slate-50"
+          >
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: STATUS_DETAILS[r.status].hex }} aria-hidden="true" />
+            <span className="flex-1">{STATUS_DETAILS[r.status].label}</span>
+            <span className="font-semibold tabular-nums text-slate-900">{r.count}</span>
+            <span className="w-9 text-right tabular-nums text-slate-500">{total ? Math.round((r.count / total) * 100) : 0}%</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  </div>
+);
+
+const StatusTooltip: React.FC<{ active?: boolean; payload?: { payload: StatusCount }[] }> = ({ active, payload }) => {
+  const row = payload?.[0]?.payload;
+  if (!active || !row) return null;
+  return (
+    <TipBox>
+      <strong className="text-slate-900">{row.count}</strong> {STATUS_DETAILS[row.status].label}
+    </TipBox>
+  );
+};
+
+/** Ranked bars. Each row opens the matching list of reports. */
+const Bars: React.FC<{ rows: { label: string; count: number; href: string }[] }> = ({ rows }) => {
+  const most = Math.max(1, ...rows.map((r) => r.count));
+  return (
+    <ul className="space-y-0.5">
+      {rows.map((row) => (
+        <li key={row.label}>
+          <Link
+            to={row.href}
+            className="group grid grid-cols-[7rem_minmax(0,1fr)_2rem] items-center gap-3 rounded-lg px-2 py-2 text-xs transition-colors hover:bg-slate-50"
+          >
+            <span className="truncate font-medium text-slate-700 group-hover:text-slate-900">{row.label}</span>
+            <span className="h-4" aria-hidden="true">
+              {row.count > 0 && (
+                <span className="block h-full min-w-1 rounded-r bg-teal-600" style={{ width: `${(row.count / most) * 100}%` }} />
+              )}
+            </span>
+            <span className="text-right font-semibold tabular-nums text-slate-900">{row.count}</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 };

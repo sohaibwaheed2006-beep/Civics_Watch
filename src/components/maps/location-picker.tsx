@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
-import L from 'leaflet';
+import React, { useEffect, useState } from 'react';
+import { MapContainer, Marker, useMap, useMapEvents } from 'react-leaflet';
+import { AlertCircle, MapPin, Navigation } from 'lucide-react';
 import { DEFAULT_MAP_CONFIG } from '@/lib/constants';
+import { formatCoordinates } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
-import { Navigation, MapPin, AlertCircle } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { BaseLayer } from './base-layer';
+import { reportPin } from './pins';
 
 export interface LocationPickerProps {
   latitude?: number;
@@ -12,88 +15,46 @@ export interface LocationPickerProps {
   error?: string;
 }
 
-// Custom Leaflet DivIcon for modern pin
-const pinIcon = L.divIcon({
-  className: 'custom-map-pin',
-  html: `<div class="flex items-center justify-center -translate-x-1/2 -translate-y-full">
-          <div class="h-9 w-9 rounded-full bg-teal-600 text-white shadow-lg flex items-center justify-center ring-4 ring-white border border-teal-700 animate-bounce">
-            <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-          </div>
-        </div>`,
-  iconSize: [36, 36],
-  iconAnchor: [18, 36],
-});
+const round = (n: number) => Number(n.toFixed(5));
 
-// Map click handler sub-component
-const MapEventsHandler: React.FC<{
-  onSelect: (lat: number, lng: number) => void;
-}> = ({ onSelect }) => {
-  useMapEvents({
-    click(e) {
-      onSelect(Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5)));
-    },
-  });
+const PickOnClick: React.FC<{ onPick: (lat: number, lng: number) => void }> = ({ onPick }) => {
+  useMapEvents({ click: (e) => onPick(round(e.latlng.lat), round(e.latlng.lng)) });
   return null;
 };
 
-// Map recentering controller. `minZoom` zooms in (never out) so a picked spot
-// isn't left on the country-wide default view.
-const ChangeView: React.FC<{ center: [number, number]; minZoom?: number }> = ({ center, minZoom }) => {
+/** Follows the pin, zooming in (never out) from the country-wide first view. */
+const FollowPin: React.FC<{ lat: number; lng: number }> = ({ lat, lng }) => {
   const map = useMap();
-  const [lat, lng] = center;
   useEffect(() => {
-    map.setView([lat, lng], Math.max(map.getZoom(), minZoom ?? 0));
-  }, [lat, lng, minZoom, map]);
+    map.setView([lat, lng], Math.max(map.getZoom(), 16));
+  }, [lat, lng, map]);
   return null;
 };
 
-export const LocationPicker: React.FC<LocationPickerProps> = ({
-  latitude,
-  longitude,
-  onChange,
-  error,
-}) => {
-  const [isLocating, setIsLocating] = useState(false);
+export const LocationPicker: React.FC<LocationPickerProps> = ({ latitude, longitude, onChange, error }) => {
+  const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const picked = latitude !== undefined && longitude !== undefined;
 
-  const currentLat = latitude ?? DEFAULT_MAP_CONFIG.lat;
-  const currentLng = longitude ?? DEFAULT_MAP_CONFIG.lng;
-  const hasSelectedPosition = latitude !== undefined && longitude !== undefined;
-
-  const handleGetCurrentLocation = () => {
+  const locate = () => {
     if (!navigator.geolocation) {
-      setGeoError('Geolocation is not supported by your browser.');
+      setGeoError('This browser cannot share your location. Tap the map to place the pin.');
       return;
     }
-
-    setIsLocating(true);
+    setLocating(true);
     setGeoError(null);
-
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        setIsLocating(false);
-        const lat = Number(position.coords.latitude.toFixed(5));
-        const lng = Number(position.coords.longitude.toFixed(5));
-        onChange(lat, lng);
+      ({ coords }) => {
+        setLocating(false);
+        onChange(round(coords.latitude), round(coords.longitude));
       },
       (err) => {
-        setIsLocating(false);
-        switch (err.code) {
-          case err.PERMISSION_DENIED:
-            setGeoError('Location permission denied. Please click on the map to set location manually.');
-            break;
-          case err.POSITION_UNAVAILABLE:
-            setGeoError('GPS position unavailable. Please choose your location directly on the map.');
-            break;
-          case err.TIMEOUT:
-            setGeoError('GPS location request timed out. Please click on the map.');
-            break;
-          default:
-            setGeoError('Unable to detect location. Please click on the map.');
-        }
+        setLocating(false);
+        setGeoError(
+          err.code === err.PERMISSION_DENIED
+            ? 'Location access is blocked for this site. Tap the map to place the pin.'
+            : 'Your location could not be found. Tap the map to place the pin.'
+        );
       },
       { timeout: 10000, enableHighAccuracy: true }
     );
@@ -101,88 +62,72 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <label className="block text-sm font-medium text-slate-700">
-          Incident Location Coordinates <span className="text-rose-500">*</span>
-        </label>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-slate-500">
+          {picked ? 'Drag the pin to adjust it.' : 'Tap the map at the exact spot of the problem.'}
+        </p>
         <Button
-          type="button"
           variant="outline"
           size="sm"
-          onClick={handleGetCurrentLocation}
-          isLoading={isLocating}
-          leftIcon={<Navigation className="h-3.5 w-3.5 text-teal-600" />}
-          className="text-xs h-8"
+          onClick={locate}
+          isLoading={locating}
+          leftIcon={<Navigation className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />}
         >
           Use My GPS Location
         </Button>
       </div>
 
-      <p className="text-xs text-slate-500">
-        Click anywhere on the map or drag the pin to designate the exact problem spot.
-      </p>
-
       {geoError && (
-        <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-800">
-          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" />
-          <span>{geoError}</span>
-        </div>
+        <p role="alert" className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
+          <AlertCircle className="h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+          {geoError}
+        </p>
       )}
 
-      {/* Map box */}
-      <div className="relative h-64 sm:h-72 w-full rounded-xl border border-slate-300 overflow-hidden shadow-inner">
+      <div
+        className={cn(
+          'relative isolate h-72 w-full overflow-hidden rounded-xl border sm:h-80',
+          error ? 'border-rose-500' : 'border-slate-300'
+        )}
+      >
         <MapContainer
-          center={[currentLat, currentLng]}
-          zoom={DEFAULT_MAP_CONFIG.zoom}
+          center={[latitude ?? DEFAULT_MAP_CONFIG.lat, longitude ?? DEFAULT_MAP_CONFIG.lng]}
+          zoom={picked ? 16 : DEFAULT_MAP_CONFIG.zoom}
           scrollWheelZoom={false}
+          attributionControl={false}
           className="h-full w-full"
         >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <MapEventsHandler onSelect={onChange} />
-          <ChangeView
-            center={[currentLat, currentLng]}
-            minZoom={hasSelectedPosition ? 15 : undefined}
-          />
-
-          {hasSelectedPosition && (
-            <Marker
-              position={[currentLat, currentLng]}
-              icon={pinIcon}
-              draggable={true}
-              eventHandlers={{
-                dragend: (e) => {
-                  const marker = e.target;
-                  const position = marker.getLatLng();
-                  onChange(
-                    Number(position.lat.toFixed(5)),
-                    Number(position.lng.toFixed(5))
-                  );
-                },
-              }}
-            />
+          <BaseLayer />
+          <PickOnClick onPick={onChange} />
+          {picked && (
+            <>
+              <FollowPin lat={latitude} lng={longitude} />
+              <Marker
+                position={[latitude, longitude]}
+                icon={reportPin({ selected: true })}
+                draggable
+                alt="Problem location"
+                eventHandlers={{
+                  dragend: (e) => {
+                    const { lat, lng } = e.target.getLatLng();
+                    onChange(round(lat), round(lng));
+                  },
+                }}
+              />
+            </>
           )}
         </MapContainer>
       </div>
 
-      {/* Coordinate Display */}
-      <div className="flex items-center justify-between bg-slate-50 border border-slate-200 px-3 py-2 rounded-lg text-xs">
-        <div className="flex items-center gap-1.5 text-slate-600">
-          <MapPin className="h-3.5 w-3.5 text-teal-600" />
-          <span>Selected Coordinates:</span>
-          {hasSelectedPosition ? (
-            <span className="font-semibold text-slate-800">
-              {currentLat.toFixed(5)}, {currentLng.toFixed(5)}
-            </span>
-          ) : (
-            <span className="italic text-slate-400">None selected (click map)</span>
-          )}
-        </div>
-      </div>
+      <p className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">
+        <MapPin className="h-3.5 w-3.5 shrink-0 text-teal-600" aria-hidden="true" />
+        Selected location:
+        <span className={cn('tabular-nums', picked && 'font-semibold text-slate-800')}>
+          {picked ? formatCoordinates(latitude, longitude) : 'none yet'}
+        </span>
+      </p>
 
-      {error && <p className="text-xs text-rose-600 font-medium">{error}</p>}
+      {error && <p role="alert" className="text-xs font-medium text-rose-600">{error}</p>}
     </div>
   );
 };

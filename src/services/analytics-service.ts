@@ -1,137 +1,112 @@
 import { apiClient, isMockFallbackEnabled } from '@/lib/api-client';
-import {
-  AnalyticsSummary,
-  StatusCount,
-  CategoryCount,
-  TimeSeriesDataPoint,
-  DepartmentMetric,
-} from '@/types/analytics';
 import { MockBackendAdapter } from '@/lib/mock-adapter';
+import { formatCategoryShort, formatStatus } from '@/lib/formatters';
+import { STATUS_ORDER } from '@/lib/constants';
+import { reportService } from '@/services/report-service';
+import {
+  AnalyticsSummary, CategoryCount, DepartmentMetric, StatusCount, TimeSeriesDataPoint,
+} from '@/types/analytics';
+import { Report, ReportCategory, ReportStatus } from '@/types/report';
 
-const STATUS_LABELS: Record<string, string> = {
-  submitted: 'Submitted',
-  under_review: 'Under Review',
-  assigned: 'Assigned',
-  in_progress: 'In Progress',
-  resolved: 'Resolved',
-  rejected: 'Rejected',
-  reopened: 'Reopened',
-};
+const DAY_MS = 86_400_000;
 
-const CATEGORY_LABELS: Record<string, string> = {
-  road_damage: 'Road Damage',
-  streetlight: 'Streetlight',
-  garbage_waste: 'Garbage & Waste',
-  water_leak: 'Water Leak',
-  drainage: 'Drainage',
-  public_property: 'Public Property',
-  other: 'Other',
-};
-
-// Backend enum uses `garbage`; the frontend uses `garbage_waste`.
-function normCategory(c: string): string {
-  return c === 'garbage' ? 'garbage_waste' : c;
-}
-
-function asArray<T>(v: unknown): T[] {
-  if (Array.isArray(v)) return v as T[];
-  const data = (v as { data?: unknown })?.data;
+function asArray<T>(value: unknown): T[] {
+  if (Array.isArray(value)) return value as T[];
+  const data = (value as { data?: unknown })?.data;
   return Array.isArray(data) ? (data as T[]) : [];
 }
 
+const isoDay = (at: number) => new Date(at).toISOString().slice(0, 10);
+
+/**
+ * The API leaves out days on which nothing happened. Put them back as zeros,
+ * so a line chart does not draw a slope across a quiet week.
+ */
+export function fillDays(points: TimeSeriesDataPoint[], from?: string, to: string = isoDay(Date.now())) {
+  const start = from ?? points[0]?.date;
+  if (!start) return [];
+  const byDay = new Map(points.map((p) => [p.date, p]));
+  const last = [to, points[points.length - 1]?.date ?? to].sort()[1];
+  const out: TimeSeriesDataPoint[] = [];
+  for (let at = Date.parse(start); at <= Date.parse(last); at += DAY_MS) {
+    const date = isoDay(at);
+    out.push(byDay.get(date) ?? { date, submitted: 0, resolved: 0 });
+  }
+  return out;
+}
+
 export const analyticsService = {
-  // The backend exposes analytics across several endpoints; the dashboard
-  // wants one composed summary object. We fetch them in parallel and map the
-  // backend field names to the frontend shape. Every array defaults to [] and
-  // every scalar to 0 so a missing/empty response never crashes a chart.
-  async getAnalyticsSummary(): Promise<AnalyticsSummary> {
+  /** Everything on the analytics page, for the last `days` days or all time. */
+  async getAnalyticsSummary(days?: number): Promise<AnalyticsSummary> {
+    const from = days ? isoDay(Date.now() - (days - 1) * DAY_MS) : undefined;
+    const params = from ? { dateFrom: `${from}T00:00:00Z` } : undefined;
     try {
       const [overviewR, statusR, categoryR, timeR, deptR] = await Promise.all([
-        apiClient.get('/analytics/overview'),
-        apiClient.get('/analytics/reports-by-status'),
-        apiClient.get('/analytics/reports-by-category'),
-        apiClient.get('/analytics/reports-over-time'),
-        apiClient.get('/analytics/department-performance'),
+        apiClient.get('/analytics/overview', { params }),
+        apiClient.get('/analytics/reports-by-status', { params }),
+        apiClient.get('/analytics/reports-by-category', { params }),
+        apiClient.get('/analytics/reports-over-time', { params }),
+        apiClient.get('/analytics/department-performance', { params }),
       ]);
+      const overview = (overviewR.data ?? {}) as Record<string, number | null>;
 
-      const overview = (overviewR.data || {}) as Record<string, number>;
-
-      const byStatus: StatusCount[] = asArray<{ status: string; count: number }>(
-        statusR.data
-      ).map((b) => ({
-        status: b.status as StatusCount['status'],
-        label: STATUS_LABELS[b.status] || b.status,
-        count: b.count,
+      const counts = new Map(
+        asArray<{ status: ReportStatus; count: number }>(statusR.data).map((b) => [b.status, b.count])
+      );
+      const byStatus: StatusCount[] = STATUS_ORDER.map((status) => ({
+        status, label: formatStatus(status), count: counts.get(status) ?? 0,
       }));
 
-      const byCategory: CategoryCount[] = asArray<{ category: string; count: number }>(
-        categoryR.data
-      ).map((b) => {
-        const cat = normCategory(b.category);
-        return {
-          category: cat as CategoryCount['category'],
-          label: CATEGORY_LABELS[cat] || cat,
-          count: b.count,
-        };
-      });
+      const byCategory: CategoryCount[] = asArray<{ category: string; count: number }>(categoryR.data)
+        .map((b) => {
+          // The API says `garbage`, the web app says `garbage_waste`.
+          const category = (b.category === 'garbage' ? 'garbage_waste' : b.category) as ReportCategory;
+          return { category, label: formatCategoryShort(category), count: b.count };
+        })
+        .sort((a, b) => b.count - a.count);
 
-      const overTime: TimeSeriesDataPoint[] = asArray<{
-        day?: string;
-        date?: string;
-        submitted?: number;
-        resolved?: number;
-        count?: number;
-      }>(timeR.data).map((b) => ({
-        date: String(b.day ?? b.date ?? ''),
-        submitted: Number(b.submitted ?? b.count ?? 0),
-        resolved: Number(b.resolved ?? 0),
+      const overTime = asArray<{ day: string; count: number; resolved?: number }>(timeR.data).map((b) => ({
+        date: b.day, submitted: b.count, resolved: b.resolved ?? 0,
       }));
 
       const departmentPerformance: DepartmentMetric[] = asArray<{
-        departmentId: number | string;
+        departmentId: number;
         departmentName: string;
-        totalReports?: number;
-        totalAssigned?: number;
-        resolvedReports?: number;
-        resolvedCount?: number;
-        overdueReports?: number;
-        averageResolutionHours?: number | null;
-        avgResolutionHours?: number | null;
-      }>(deptR.data).map((d) => {
-        const total = Number(d.totalReports ?? d.totalAssigned ?? 0);
-        const resolved = Number(d.resolvedReports ?? d.resolvedCount ?? 0);
-        const overdue = Number(d.overdueReports ?? 0);
-        return {
-          departmentId: String(d.departmentId),
-          departmentName: d.departmentName,
-          totalAssigned: total,
-          resolvedCount: resolved,
-          avgResolutionHours: Number(d.averageResolutionHours ?? d.avgResolutionHours ?? 0),
-          complianceRate: total > 0 ? Math.round(((total - overdue) / total) * 100) : 100,
-        };
-      });
-
-      const inProgress = byStatus
-        .filter((s) => s.status === 'assigned' || s.status === 'in_progress')
-        .reduce((sum, s) => sum + s.count, 0);
+        totalReports: number;
+        resolvedReports: number;
+        overdueReports: number;
+        averageResolutionHours: number | null;
+        onTimeRate?: number | null;
+      }>(deptR.data).map((d) => ({
+        departmentId: String(d.departmentId),
+        departmentName: d.departmentName,
+        totalAssigned: d.totalReports,
+        resolvedCount: d.resolvedReports,
+        overdueCount: d.overdueReports,
+        avgResolutionHours: d.averageResolutionHours,
+        onTimeRate: d.onTimeRate ?? null,
+      }));
 
       return {
         totalReports: Number(overview.totalReports ?? 0),
-        openReports: Number(overview.openReports ?? 0),
-        inProgressReports: inProgress,
         resolvedReports: Number(overview.resolvedReports ?? 0),
         overdueReports: Number(overview.overdueReports ?? 0),
-        avgResolutionTimeHours: Number(overview.averageResolutionHours ?? 0),
+        avgResolutionHours: overview.averageResolutionHours ?? null,
+        onTimeRate: overview.onTimeRate ?? null,
         byStatus,
         byCategory,
-        overTime,
+        overTime: fillDays(overTime, from),
         departmentPerformance,
       };
     } catch (error) {
-      if (isMockFallbackEnabled()) {
-        return await MockBackendAdapter.getAnalytics();
-      }
+      if (isMockFallbackEnabled()) return await MockBackendAdapter.getAnalytics();
       throw error;
     }
+  },
+
+  /** Open reports past their deadline, the latest first. */
+  async getOverdue(limit = 20): Promise<Report[]> {
+    const response = await apiClient.get('/analytics/overdue-reports', { params: { limit } });
+    return asArray<Report>(response.data).map(reportService.normalize);
   },
 };

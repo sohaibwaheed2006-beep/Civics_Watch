@@ -1,66 +1,60 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
 import { Role } from '@/types/auth';
-
-// Layouts
+import { homePath } from '@/lib/navigation';
 import { AppLayout } from '@/components/layout/app-layout';
 import { PublicLayout } from '@/components/layout/public-layout';
+import { LogoMark } from '@/components/ui/logo';
 
-// Auth Pages
-import { LoginPage } from '@/features/auth/login-page';
-import { RegisterPage } from '@/features/auth/register-page';
-import { ForgotPasswordPage } from '@/features/auth/forgot-password-page';
-import { ResetPasswordPage } from '@/features/auth/reset-password-page';
-import { UnauthorizedPage } from '@/features/auth/unauthorized-page';
+// Each page is its own download, so the sign-in page does not carry the charts
+// or the maps.
+const page = <K extends string>(load: () => Promise<Record<K, React.ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
 
-// Citizen Pages
-import { CitizenDashboard } from '@/features/citizen/citizen-dashboard';
-import { CreateReportPage } from '@/features/citizen/create-report-page';
-import { CitizenReportsPage } from '@/features/citizen/citizen-reports-page';
-import { CitizenReportDetailPage } from '@/features/citizen/citizen-report-detail-page';
-import { CitizenMapPage } from '@/features/citizen/citizen-map-page';
-import { CitizenProfilePage } from '@/features/citizen/citizen-profile-page';
+const LoginPage = page(() => import('@/features/auth/login-page'), 'LoginPage');
+const RegisterPage = page(() => import('@/features/auth/register-page'), 'RegisterPage');
+const ForgotPasswordPage = page(() => import('@/features/auth/forgot-password-page'), 'ForgotPasswordPage');
+const ResetPasswordPage = page(() => import('@/features/auth/reset-password-page'), 'ResetPasswordPage');
+const UnauthorizedPage = page(() => import('@/features/auth/unauthorized-page'), 'UnauthorizedPage');
 
-// Admin Pages
-import { AdminDashboard } from '@/features/admin/admin-dashboard';
-import { AdminReportsPage } from '@/features/admin/admin-reports-page';
-import { AdminReportDetailPage } from '@/features/admin/admin-report-detail-page';
-import { AdminMapPage } from '@/features/admin/admin-map-page';
-import { AdminAssignmentsPage } from '@/features/admin/admin-assignments-page';
-import { AdminDepartmentsPage } from '@/features/admin/admin-departments-page';
-import { AdminUsersPage } from '@/features/admin/admin-users-page';
-import { AdminAnalyticsPage } from '@/features/admin/admin-analytics-page';
-import { AdminSettingsPage } from '@/features/admin/admin-settings-page';
+const CitizenDashboard = page(() => import('@/features/citizen/citizen-dashboard'), 'CitizenDashboard');
+const CreateReportPage = page(() => import('@/features/citizen/create-report-page'), 'CreateReportPage');
+const CitizenReportsPage = page(() => import('@/features/citizen/citizen-reports-page'), 'CitizenReportsPage');
+const CitizenReportDetailPage = page(() => import('@/features/citizen/citizen-report-detail-page'), 'CitizenReportDetailPage');
 
-// Worker Pages
-import { WorkerDashboard } from '@/features/worker/worker-dashboard';
-import { WorkerAssignmentsPage } from '@/features/worker/worker-assignments-page';
-import { WorkerAssignmentDetailPage } from '@/features/worker/worker-assignment-detail-page';
-import { WorkerMapPage } from '@/features/worker/worker-map-page';
-import { WorkerProfilePage } from '@/features/worker/worker-profile-page';
+const AdminDashboard = page(() => import('@/features/admin/admin-dashboard'), 'AdminDashboard');
+const AdminReportsPage = page(() => import('@/features/admin/admin-reports-page'), 'AdminReportsPage');
+const AdminReportDetailPage = page(() => import('@/features/admin/admin-report-detail-page'), 'AdminReportDetailPage');
+const AdminAssignmentsPage = page(() => import('@/features/admin/admin-assignments-page'), 'AdminAssignmentsPage');
+const AdminDepartmentsPage = page(() => import('@/features/admin/admin-departments-page'), 'AdminDepartmentsPage');
+const AdminUsersPage = page(() => import('@/features/admin/admin-users-page'), 'AdminUsersPage');
+const AdminAnalyticsPage = page(() => import('@/features/admin/admin-analytics-page'), 'AdminAnalyticsPage');
+const AdminSettingsPage = page(() => import('@/features/admin/admin-settings-page'), 'AdminSettingsPage');
 
-// Shared Pages
-import { NotificationsPage } from '@/features/notifications/notifications-page';
+const WorkerDashboard = page(() => import('@/features/worker/worker-dashboard'), 'WorkerDashboard');
+const WorkerAssignmentsPage = page(() => import('@/features/worker/worker-assignments-page'), 'WorkerAssignmentsPage');
+const WorkerAssignmentDetailPage = page(() => import('@/features/worker/worker-assignment-detail-page'), 'WorkerAssignmentDetailPage');
 
-// Route Guards
+const MapPage = page(() => import('@/features/map/map-page'), 'MapPage');
+const ProfilePage = page(() => import('@/features/account/profile-page'), 'ProfilePage');
+const NotificationsPage = page(() => import('@/features/notifications/notifications-page'), 'NotificationsPage');
+const NotFoundPage = page(() => import('@/features/not-found-page'), 'NotFoundPage');
+
+/** Shown only while the session is being checked. */
+const Splash: React.FC = () => (
+  <div className="flex min-h-screen flex-col items-center justify-center gap-4" role="status">
+    <LogoMark className="h-14 w-14 animate-pulse motion-reduce:animate-none" />
+    <p className="text-sm font-medium text-slate-500">Checking your session…</p>
+  </div>
+);
+
+// Route guards
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
   const location = useLocation();
-
-  if (isLoading) {
-    return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center p-6 bg-slate-50 space-y-4">
-        <div className="h-10 w-10 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
-        <p className="text-xs font-medium text-slate-500">Checking credentials...</p>
-      </div>
-    );
-  }
-
-  if (!isAuthenticated) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
-  }
-
+  if (isLoading) return <Splash />;
+  if (!isAuthenticated) return <Navigate to="/login" state={{ from: location }} replace />;
   return <>{children}</>;
 };
 
@@ -69,42 +63,16 @@ const RequireRole: React.FC<{ allowedRoles: Role[]; children: React.ReactNode }>
   children,
 }) => {
   const { user, isLoading } = useAuth();
-
   if (isLoading) return null;
-
-  if (!user || !allowedRoles.includes(user.role)) {
-    return <Navigate to="/unauthorized" replace />;
-  }
-
+  if (!user || !allowedRoles.includes(user.role)) return <Navigate to="/unauthorized" replace />;
   return <>{children}</>;
 };
 
-// Smart Dashboard Redirect
 const DashboardRedirect: React.FC = () => {
   const { user, isAuthenticated, isLoading } = useAuth();
-
-  if (isLoading) {
-    return (
-      <div className="h-screen w-screen flex items-center justify-center bg-slate-50">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-teal-600 border-t-transparent" />
-      </div>
-    );
-  }
-
-  if (!isAuthenticated || !user) {
-    return <Navigate to="/login" replace />;
-  }
-
-  switch (user.role) {
-    case 'citizen':
-      return <Navigate to="/citizen/dashboard" replace />;
-    case 'admin':
-      return <Navigate to="/admin/dashboard" replace />;
-    case 'worker':
-      return <Navigate to="/worker/dashboard" replace />;
-    default:
-      return <Navigate to="/login" replace />;
-  }
+  if (isLoading) return <Splash />;
+  if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
+  return <Navigate to={homePath(user.role)} replace />;
 };
 
 export const AppRouter: React.FC = () => {
@@ -138,9 +106,9 @@ export const AppRouter: React.FC = () => {
         <Route path="reports" element={<CitizenReportsPage />} />
         <Route path="reports/new" element={<CreateReportPage />} />
         <Route path="reports/:id" element={<CitizenReportDetailPage />} />
-        <Route path="map" element={<CitizenMapPage />} />
+        <Route path="map" element={<MapPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="profile" element={<CitizenProfilePage />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Route>
 
       {/* Authenticated Administrator Routes */}
@@ -157,7 +125,7 @@ export const AppRouter: React.FC = () => {
         <Route path="dashboard" element={<AdminDashboard />} />
         <Route path="reports" element={<AdminReportsPage />} />
         <Route path="reports/:id" element={<AdminReportDetailPage />} />
-        <Route path="map" element={<AdminMapPage />} />
+        <Route path="map" element={<MapPage />} />
         <Route path="assignments" element={<AdminAssignmentsPage />} />
         <Route path="departments" element={<AdminDepartmentsPage />} />
         <Route path="users" element={<AdminUsersPage />} />
@@ -180,13 +148,19 @@ export const AppRouter: React.FC = () => {
         <Route path="dashboard" element={<WorkerDashboard />} />
         <Route path="assignments" element={<WorkerAssignmentsPage />} />
         <Route path="assignments/:id" element={<WorkerAssignmentDetailPage />} />
-        <Route path="map" element={<WorkerMapPage />} />
+        <Route path="map" element={<MapPage />} />
         <Route path="notifications" element={<NotificationsPage />} />
-        <Route path="profile" element={<WorkerProfilePage />} />
+        <Route path="profile" element={<ProfilePage />} />
       </Route>
 
-      {/* 404 Fallback */}
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route
+        path="*"
+        element={
+          <Suspense fallback={null}>
+            <NotFoundPage />
+          </Suspense>
+        }
+      />
     </Routes>
   );
 };

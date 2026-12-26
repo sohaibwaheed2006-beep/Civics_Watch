@@ -13,5 +13,7 @@ __pycache__/
 *.pyc
 /uploads/
 /docs/
+# The Flutter mobile app is built separately (flutter build apk / ipa).
+/mobile/
 .env
 .pytest_cache/

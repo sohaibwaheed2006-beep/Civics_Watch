@@ -30,7 +30,7 @@ export const notificationService = {
     try {
       // The backend scopes the list to the authenticated user from the bearer
       // token, so no userId query parameter is sent.
-      const response = await apiClient.get('/notifications');
+      const response = await apiClient.get('/notifications', { params: { page_size: 100 } });
       return toArray<Notification>(response.data).map(normalizeNotification);
     } catch (error) {
       if (isMockFallbackEnabled()) {

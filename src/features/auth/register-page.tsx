@@ -1,229 +1,161 @@
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Lock, Mail, Phone, ShieldCheck, User } from 'lucide-react';
 import { registerSchema, RegisterFormData } from '@/schemas/auth-schema';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { parseApiError } from '@/lib/api-errors';
-import { Input } from '@/components/ui/input';
+import { afterSignIn, SignInState } from '@/lib/navigation';
 import { Button } from '@/components/ui/button';
-import { Mail, Lock, User, Phone, ShieldCheck, ShieldAlert } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Magnetic } from '@/components/ui/magnetic';
+import { PasswordInput } from '@/components/ui/password-input';
+import { AUTH_CARD, AUTH_LINK, AuthPanel, FormError } from './auth-panel';
+
+const FIELDS = ['fullName', 'email', 'phone', 'password'] as const;
 
 export const RegisterPage: React.FC = () => {
-  const { register: registerAuth } = useAuth();
+  const { register: createAccount, login } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
-
+  const state = useLocation().state as SignInState | null;
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
-    register,
-    handleSubmit,
-    setError,
+    register, handleSubmit, setError,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormData>({
     resolver: zodResolver(registerSchema),
-    defaultValues: {
-      fullName: '',
-      email: '',
-      phone: '',
-      password: '',
-      confirmPassword: '',
-      agreeToTerms: false,
-    },
+    defaultValues: { fullName: '', email: '', phone: '', password: '', confirmPassword: '', agreeToTerms: false },
   });
 
   const onSubmit = async (data: RegisterFormData) => {
     setServerError(null);
     try {
-      const user = await registerAuth({
+      await createAccount({
         fullName: data.fullName,
         email: data.email,
         phone: data.phone || undefined,
         password: data.password,
       });
-
-      // Registration does NOT log the user in. Send them to the sign-in page
-      // so they authenticate explicitly, pre-filling the email for convenience.
-      toast.success(`Account created for ${user.fullName}. Please sign in to continue.`);
-      navigate('/login', { replace: true, state: { registeredEmail: data.email } });
     } catch (err) {
       const parsed = parseApiError(err);
-
-      // Map any field-specific server errors back onto the matching inputs so
-      // the person sees exactly what to fix (e.g. "email already registered").
-      if (parsed.fieldErrors) {
-        Object.entries(parsed.fieldErrors).forEach(([field, message]) => {
-          if (['fullName', 'email', 'phone', 'password', 'confirmPassword'].includes(field)) {
-            setError(field as keyof RegisterFormData, { type: 'server', message });
-          }
-        });
+      for (const field of FIELDS) {
+        const message = parsed.fieldErrors?.[field];
+        if (message) setError(field, { type: 'server', message });
       }
-
       setServerError(parsed.message);
-      toast.error(parsed.message, 'Registration Failed');
+      return;
+    }
+    try {
+      const user = await login({ email: data.email, password: data.password });
+      toast.success(`Welcome to CivicWatch, ${user.fullName}!`, 'Your account is ready');
+      navigate(afterSignIn(user.role, state), { replace: true });
+    } catch {
+      // The account exists; only the sign-in failed, so let them try that.
+      toast.success('Your account is ready. Please sign in.');
+      navigate('/login', { replace: true, state: { ...state, email: data.email } });
     }
   };
 
   return (
-    <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 rounded-3xl overflow-hidden shadow-2xl border border-slate-200/90 bg-white my-6">
-      {/* Visual Hero Panel (5 cols) */}
-      <div className="hidden lg:flex lg:col-span-5 relative flex-col justify-between p-8 text-white overflow-hidden bg-ink-950">
-        <img
-          src="/images/auth/civic-city.jpg"
-          alt="Community neighborhood"
-          loading="lazy"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).style.display = 'none';
-          }}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-40 mix-blend-screen"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-teal-950 via-ink-950/80 to-teal-900/40" />
+    <div className={`${AUTH_CARD} page-enter max-w-4xl lg:grid-cols-12`}>
+      <AuthPanel
+        eyebrow="Citizen Engagement"
+        title="Make Your Neighborhood Heard."
+        text="Send road hazards, water leaks and missed waste straight to the city team that repairs them."
+        steps
+        className="hidden lg:col-span-5 lg:flex"
+      />
 
-        <div className="relative z-10 space-y-2">
-          <span className="inline-block px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-teal-500/20 text-teal-300 border border-teal-400/30">
-            Citizen Engagement
-          </span>
-          <h2 className="text-2xl font-black tracking-tight leading-tight">
-            Make Your Neighborhood Heard.
-          </h2>
-          <p className="text-xs text-teal-100/90 leading-relaxed pt-1">
-            Submit road hazards, water leaks, and street sanitation tickets directly to local city crews in seconds.
+      <div className="flex flex-col justify-center p-6 sm:p-8 lg:col-span-7">
+        <h1 className="text-xl font-bold text-slate-900">Citizen Registration</h1>
+        <p className="mt-1 text-xs text-slate-500">Report local issues and track their repair.</p>
+
+        <div className="mt-4 flex items-center gap-3 rounded-xl border border-teal-200/70 bg-teal-50/50 p-3 text-xs text-teal-800">
+          <ShieldCheck className="h-5 w-5 shrink-0 text-teal-600" aria-hidden="true" />
+          <p>
+            <strong className="font-semibold">For residents.</strong> Field workers and administrators get their account from the city.
           </p>
         </div>
 
-        <div className="relative z-10 space-y-3 pt-6 border-t border-teal-800/40 text-xs text-teal-200">
-          <div className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Live municipal dispatch system</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-teal-400" />
-            <span>Direct photographic verification</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="h-2 w-2 rounded-full bg-cyan-400" />
-            <span>Transparent resolution notifications</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Form Panel (7 cols) */}
-      <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center">
-        <div className="mb-4">
-          <h3 className="text-xl font-bold text-slate-900">Citizen Registration</h3>
-          <p className="text-xs text-slate-500 mt-1">
-            Join your community to report local issues, track repairs, and make your neighborhood better.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          {serverError && (
-            <div
-              role="alert"
-              className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800"
-            >
-              <ShieldAlert className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
-              <span>{serverError}</span>
-            </div>
-          )}
-
-          {/* Citizen role badge indicator */}
-          <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-3 flex items-center gap-3 text-xs text-teal-800">
-            <ShieldCheck className="h-5 w-5 text-teal-600 shrink-0" />
-            <div>
-              <p className="font-semibold">Registering as a Community Citizen</p>
-              <p className="text-[11px] text-teal-700">
-                Staff accounts (Field Workers & Admins) are provisioned directly by municipal leadership.
-              </p>
-            </div>
-          </div>
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-3.5">
-            <Input
-              label="Full Name"
-              placeholder="Sarah Jenkins"
-              leftIcon={<User className="h-4 w-4" />}
-              error={errors.fullName?.message}
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-4 space-y-4" noValidate>
+          {serverError && <FormError>{serverError}</FormError>}
+          <Input
+            label="Full Name"
+            autoComplete="name"
+            required
+            leftIcon={<User className="h-4 w-4" aria-hidden="true" />}
+            error={errors.fullName?.message}
+            {...register('fullName')}
+          />
+          <Input
+            label="Email Address"
+            type="email"
+            autoComplete="email"
+            required
+            leftIcon={<Mail className="h-4 w-4" aria-hidden="true" />}
+            error={errors.email?.message}
+            {...register('email')}
+          />
+          <Input
+            label="Phone Number"
+            optional
+            type="tel"
+            autoComplete="tel"
+            leftIcon={<Phone className="h-4 w-4" aria-hidden="true" />}
+            helperText="Only city staff see it, in case they need to ask about a report."
+            error={errors.phone?.message}
+            {...register('phone')}
+          />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-3">
+            <PasswordInput
+              label="Password"
+              autoComplete="new-password"
               required
-              {...register('fullName')}
+              leftIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
+              helperText="At least 8 characters."
+              error={errors.password?.message}
+              {...register('password')}
             />
-
-            <Input
-              label="Email Address"
-              type="email"
-              placeholder="citizen@example.com"
-              leftIcon={<Mail className="h-4 w-4" />}
-              error={errors.email?.message}
+            <PasswordInput
+              label="Confirm Password"
+              autoComplete="new-password"
               required
-              {...register('email')}
+              leftIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
+              error={errors.confirmPassword?.message}
+              {...register('confirmPassword')}
             />
-
-            <Input
-              label="Phone Number (Optional)"
-              type="tel"
-              placeholder="+1 (555) 000-0000"
-              leftIcon={<Phone className="h-4 w-4" />}
-              helperText="For urgent SMS updates about submitted neighborhood safety hazards."
-              error={errors.phone?.message}
-              {...register('phone')}
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <Input
-                label="Password"
-                type="password"
-                placeholder="••••••••"
-                leftIcon={<Lock className="h-4 w-4" />}
-                helperText="At least 8 characters."
-                error={errors.password?.message}
-                required
-                {...register('password')}
+          </div>
+          <div>
+            <label className="flex cursor-pointer items-start gap-2.5 py-1 text-xs text-slate-600">
+              <input
+                type="checkbox"
+                className="h-4 w-4 shrink-0 accent-teal-600"
+                aria-invalid={errors.agreeToTerms ? true : undefined}
+                {...register('agreeToTerms')}
               />
-
-              <Input
-                label="Confirm Password"
-                type="password"
-                placeholder="••••••••"
-                leftIcon={<Lock className="h-4 w-4" />}
-                error={errors.confirmPassword?.message}
-                required
-                {...register('confirmPassword')}
-              />
-            </div>
-
-            <div className="pt-1">
-              <label className="flex items-start gap-2.5 cursor-pointer text-xs text-slate-600">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-500"
-                  {...register('agreeToTerms')}
-                />
-                <span>
-                  I agree to submit accurate, good-faith civic reports and abide by the{' '}
-                  <span className="text-teal-700 font-medium">Community Conduct Guidelines</span>.
-                </span>
-              </label>
-              {errors.agreeToTerms && (
-                <p className="text-xs text-rose-600 mt-1 font-medium">
-                  {errors.agreeToTerms.message}
-                </p>
-              )}
-            </div>
-
-            <Button type="submit" className="w-full" isLoading={isSubmitting}>
+              I will only report real problems, and describe them as accurately as I can.
+            </label>
+            {errors.agreeToTerms && (
+              <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{errors.agreeToTerms.message}</p>
+            )}
+          </div>
+          <Magnetic className="flex w-full" strength={0.08}>
+            <Button type="submit" size="lg" className="w-full" isLoading={isSubmitting}>
               Create Citizen Account
             </Button>
-          </form>
+          </Magnetic>
+        </form>
 
-          <div className="text-center text-xs text-slate-500 border-t border-slate-100 pt-3">
-            Already have an account?{' '}
-            <Link to="/login" className="font-semibold text-teal-600 hover:text-teal-800">
-              Sign in here
-            </Link>
-          </div>
-        </div>
+        <p className="mt-4 border-t border-slate-100 pt-4 text-center text-xs text-slate-500">
+          Already have an account?{' '}
+          <Link to="/login" state={state} className={AUTH_LINK}>
+            Sign in here
+          </Link>
+        </p>
       </div>
     </div>
   );

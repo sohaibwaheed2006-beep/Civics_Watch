@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from math import ceil
 from typing import Annotated, Generic, Literal, Sequence, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 __all__ = [
     "APIModel",
@@ -45,6 +45,18 @@ class APIModel(BaseModel):
         extra="forbid",
         populate_by_name=True,
     )
+
+    @field_validator("*", mode="after")
+    @classmethod
+    def _assume_utc(cls, value: object) -> object:
+        """Mark naive datetimes as UTC, which is how they are stored.
+
+        SQLite drops the zone. Without it a browser reads the time as local
+        and shows every date several hours off.
+        """
+        if isinstance(value, datetime) and value.tzinfo is None:
+            return value.replace(tzinfo=timezone.utc)
+        return value
 
 
 # ---------------------------------------------------------------------------

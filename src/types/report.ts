@@ -7,6 +7,11 @@ export type ReportStatus =
   | 'rejected'
   | 'reopened';
 
+/** Several statuses that count as one stage on dashboards and in filters. */
+export type StatusGroup = 'open' | 'waiting' | 'working' | 'to_start';
+
+export type StatusFilter = ReportStatus | StatusGroup | 'all';
+
 export type ReportPriority = 'low' | 'medium' | 'high' | 'urgent';
 
 export type ReportCategory =
@@ -32,8 +37,6 @@ export interface StatusHistoryItem {
   fromStatus?: ReportStatus;
   toStatus: ReportStatus;
   changedById: string;
-  changedByName: string;
-  changedByRole: string;
   note?: string;
   timestamp: string;
 }
@@ -48,7 +51,10 @@ export interface Report {
   latitude: number;
   longitude: number;
   address?: string;
+  /** Filled on the detail page; lists carry coverPhotoUrl instead. */
   photos: ReportAttachment[];
+  coverPhotoUrl?: string | null;
+  photoCount?: number;
   citizenId: string;
   citizenName: string;
   citizenEmail: string;
@@ -61,10 +67,11 @@ export interface Report {
   createdAt: string;
   updatedAt: string;
   deadline?: string;
+  resolvedAt?: string;
   resolutionNote?: string;
   resolutionEvidenceUrl?: string;
   duplicateCandidateId?: string;
-  // AI automation fields (populated by the backend when available)
+  // Automatic checks, when the backend ran them
   aiCategory?: string;
   aiConfidence?: number;
   aiTitleSuggested?: string;
@@ -104,14 +111,19 @@ export interface AssignReportPayload {
 
 export interface ReportFilterParams {
   search?: string;
-  status?: ReportStatus | 'all';
+  status?: StatusFilter;
   category?: ReportCategory | 'all';
   priority?: ReportPriority | 'all';
   departmentId?: string | 'all';
   citizenId?: string;
   assignedWorkerId?: string;
+  /** Only reports no worker has been given. */
+  unassigned?: boolean;
+  /** Only open reports past their deadline. */
+  overdue?: boolean;
   page?: number;
   limit?: number;
-  sortBy?: 'createdAt' | 'priority' | 'status';
+  /** `urgency`: open first, nearest deadline first, then priority. */
+  sortBy?: 'urgency' | 'createdAt' | 'priority' | 'status';
   sortOrder?: 'asc' | 'desc';
 }

@@ -10,7 +10,7 @@ export const INITIAL_DEPARTMENTS: Department[] = [
     name: 'Electrical',
     description:
       'Street lamps, generators, public wiring, traffic signals and any lighting or power issue.',
-    imageUrl: '/images/departments/electrical.jpg',
+    imageUrl: '/images/departments/electrical.webp',
     defaultSlaHours: 24,
     isActive: true,
     workerCount: 3,
@@ -22,7 +22,7 @@ export const INITIAL_DEPARTMENTS: Department[] = [
     name: 'Plumbing',
     description:
       'Water leaks, burst mains, leakage, water bursts, blocked drains and any water or drainage issue.',
-    imageUrl: '/images/categories/water_leak.jpg',
+    imageUrl: '/images/departments/plumbing.webp',
     defaultSlaHours: 18,
     isActive: true,
     workerCount: 3,
@@ -34,7 +34,7 @@ export const INITIAL_DEPARTMENTS: Department[] = [
     name: 'General Works',
     description:
       'All remaining neighborhood issues: road damage, garbage and waste, public property and anything uncategorised.',
-    imageUrl: '/images/departments/general_works.jpg',
+    imageUrl: '/images/departments/general_works.webp',
     defaultSlaHours: 72,
     isActive: true,
     workerCount: 3,
@@ -47,7 +47,7 @@ export const INITIAL_USERS: User[] = [
   {
     id: 'user-citizen-1',
     email: 'citizen@example.com',
-    fullName: 'Sarah Jenkins',
+    fullName: 'Samuel Jenkins',
     role: 'citizen',
     phone: '+1 (555) 234-5678',
     isActive: true,
@@ -75,8 +75,8 @@ export const INITIAL_USERS: User[] = [
   },
   {
     id: 'user-worker-2',
-    email: 'elena.worker@example.com',
-    fullName: 'Elena Rostova',
+    email: 'adrian.worker@example.com',
+    fullName: 'Adrian Rostov',
     role: 'worker',
     phone: '+1 (555) 456-7890',
     departmentId: 'dept-1',
@@ -97,8 +97,8 @@ export const INITIAL_USERS: User[] = [
   },
   {
     id: 'user-worker-4',
-    email: 'amara.worker@example.com',
-    fullName: 'Amara Okafor',
+    email: 'emeka.worker@example.com',
+    fullName: 'Emeka Okafor',
     role: 'worker',
     phone: '+1 (555) 678-9012',
     departmentId: 'dept-2',
@@ -119,8 +119,8 @@ export const INITIAL_USERS: User[] = [
   },
   {
     id: 'user-worker-6',
-    email: 'priya.worker@example.com',
-    fullName: 'Priya Nair',
+    email: 'rohan.worker@example.com',
+    fullName: 'Rohan Nair',
     role: 'worker',
     phone: '+1 (555) 890-1234',
     departmentId: 'dept-1',
@@ -141,8 +141,8 @@ export const INITIAL_USERS: User[] = [
   },
   {
     id: 'user-worker-8',
-    email: 'fatima.worker@example.com',
-    fullName: 'Fatima Zahra',
+    email: 'bilal.worker@example.com',
+    fullName: 'Bilal Ahmed',
     role: 'worker',
     phone: '+1 (555) 012-3456',
     departmentId: 'dept-2',
@@ -152,8 +152,8 @@ export const INITIAL_USERS: User[] = [
   },
   {
     id: 'user-worker-9',
-    email: 'grace.worker@example.com',
-    fullName: 'Grace Kim',
+    email: 'daniel.worker@example.com',
+    fullName: 'Daniel Kim',
     role: 'worker',
     phone: '+1 (555) 123-4567',
     departmentId: 'dept-3',
@@ -178,23 +178,15 @@ export const INITIAL_REPORTS: Report[] = [
     photos: [
       {
         id: 'photo-1',
-        url: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?auto=format&fit=crop&w=800&q=80',
+        url: '/images/reports/pothole.webp',
         filename: 'pothole_5th_ave_depth.jpg',
         fileType: 'image/jpeg',
         size: 2048500,
         uploadedAt: '2026-10-07T09:15:00Z',
       },
-      {
-        id: 'photo-1-b',
-        url: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?auto=format&fit=crop&w=800&q=80',
-        filename: 'pothole_traffic_impact.jpg',
-        fileType: 'image/jpeg',
-        size: 1420000,
-        uploadedAt: '2026-10-07T09:16:00Z',
-      },
     ],
     citizenId: 'user-citizen-1',
-    citizenName: 'Sarah Jenkins',
+    citizenName: 'Samuel Jenkins',
     citizenEmail: 'citizen@example.com',
     departmentId: 'dept-3',
     departmentName: 'General Works',
@@ -220,7 +212,7 @@ export const INITIAL_REPORTS: Report[] = [
     photos: [
       {
         id: 'photo-2',
-        url: 'https://images.unsplash.com/photo-1509114397022-ed747cca3f65?auto=format&fit=crop&w=800&q=80',
+        url: '/images/reports/streetlights_dark.webp',
         filename: 'dark_streetlight_corridor.jpg',
         fileType: 'image/jpeg',
         size: 1532000,
@@ -228,12 +220,12 @@ export const INITIAL_REPORTS: Report[] = [
       },
     ],
     citizenId: 'user-citizen-1',
-    citizenName: 'Sarah Jenkins',
+    citizenName: 'Samuel Jenkins',
     citizenEmail: 'citizen@example.com',
     departmentId: 'dept-1',
     departmentName: 'Electrical',
     assignedWorkerId: 'user-worker-2',
-    assignedWorkerName: 'Elena Rostova',
+    assignedWorkerName: 'Adrian Rostov',
     upvotesCount: 9,
     hasUpvoted: false,
     createdAt: '2026-10-08T19:40:00Z',
@@ -254,7 +246,7 @@ export const INITIAL_REPORTS: Report[] = [
     photos: [
       {
         id: 'photo-3',
-        url: 'https://images.unsplash.com/photo-1605600659873-d808a13e4d2a?auto=format&fit=crop&w=800&q=80',
+        url: '/images/reports/bins.webp',
         filename: 'garbage_overflow_alley.jpg',
         fileType: 'image/jpeg',
         size: 1820400,
@@ -262,7 +254,7 @@ export const INITIAL_REPORTS: Report[] = [
       },
     ],
     citizenId: 'user-citizen-1',
-    citizenName: 'Sarah Jenkins',
+    citizenName: 'Samuel Jenkins',
     citizenEmail: 'citizen@example.com',
     departmentId: 'dept-3',
     departmentName: 'General Works',
@@ -285,7 +277,7 @@ export const INITIAL_REPORTS: Report[] = [
     photos: [
       {
         id: 'photo-4',
-        url: 'https://images.unsplash.com/photo-1542385151-efd9000785a0?auto=format&fit=crop&w=800&q=80',
+        url: '/images/categories/water_leak.webp',
         filename: 'water_main_leak_curb.jpg',
         fileType: 'image/jpeg',
         size: 2405000,
@@ -298,7 +290,7 @@ export const INITIAL_REPORTS: Report[] = [
     departmentId: 'dept-2',
     departmentName: 'Plumbing',
     assignedWorkerId: 'user-worker-4',
-    assignedWorkerName: 'Amara Okafor',
+    assignedWorkerName: 'Emeka Okafor',
     upvotesCount: 22,
     hasUpvoted: true,
     createdAt: '2026-10-09T14:10:00Z',
@@ -319,7 +311,7 @@ export const INITIAL_REPORTS: Report[] = [
     photos: [
       {
         id: 'photo-5',
-        url: 'https://images.unsplash.com/photo-1513694203232-719a280e022f?auto=format&fit=crop&w=800&q=80',
+        url: '/images/categories/drainage.webp',
         filename: 'blocked_catch_basin.jpg',
         fileType: 'image/jpeg',
         size: 1650000,
@@ -327,7 +319,7 @@ export const INITIAL_REPORTS: Report[] = [
       },
     ],
     citizenId: 'user-citizen-1',
-    citizenName: 'Sarah Jenkins',
+    citizenName: 'Samuel Jenkins',
     citizenEmail: 'citizen@example.com',
     upvotesCount: 3,
     hasUpvoted: false,
@@ -336,9 +328,9 @@ export const INITIAL_REPORTS: Report[] = [
   },
   {
     id: 'rep-106',
-    title: 'Broken safety railing on pedestrian overpass',
+    title: 'Boards missing on the footbridge',
     description:
-      'Metal handrail detached from anchor bolts. Poses a fall hazard for children and joggers.',
+      'Several boards are gone and the handrail moves when you hold it. It is not safe for children.',
     category: 'public_property',
     status: 'resolved',
     priority: 'high',
@@ -348,15 +340,15 @@ export const INITIAL_REPORTS: Report[] = [
     photos: [
       {
         id: 'photo-6',
-        url: 'https://images.unsplash.com/photo-1590381105924-c72589b9ef3f?auto=format&fit=crop&w=800&q=80',
-        filename: 'broken_railing_anchor.jpg',
+        url: '/images/reports/footbridge.webp',
+        filename: 'footbridge_boards.jpg',
         fileType: 'image/jpeg',
         size: 1980000,
         uploadedAt: '2026-10-04T10:00:00Z',
       },
     ],
     citizenId: 'user-citizen-1',
-    citizenName: 'Sarah Jenkins',
+    citizenName: 'Samuel Jenkins',
     citizenEmail: 'citizen@example.com',
     departmentId: 'dept-3',
     departmentName: 'General Works',
@@ -367,8 +359,7 @@ export const INITIAL_REPORTS: Report[] = [
     createdAt: '2026-10-04T10:00:00Z',
     updatedAt: '2026-10-06T15:20:00Z',
     resolutionNote:
-      'Railing re-anchored with heavy grade stainless steel hardware and tested to 200lb load capacity.',
-    resolutionEvidenceUrl: 'https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=800&q=80',
+      'Replaced the missing boards and bolted the handrail back in place.',
   },
   {
     id: 'rep-107',
@@ -384,7 +375,7 @@ export const INITIAL_REPORTS: Report[] = [
     photos: [
       {
         id: 'photo-7',
-        url: 'https://images.unsplash.com/photo-1584463699047-926f21789c6d?auto=format&fit=crop&w=800&q=80',
+        url: '/images/reports/sunken_patch.webp',
         filename: 'road_fissure_trench.jpg',
         fileType: 'image/jpeg',
         size: 2100000,
@@ -406,9 +397,9 @@ export const INITIAL_REPORTS: Report[] = [
   },
   {
     id: 'rep-108',
-    title: 'Damaged playground bench and splintered barrier in Central Park plaza',
+    title: 'Park bench wrecked by flood water',
     description:
-      'Severe structural damage to children seating area bench and detached wooden barrier slats posing safety splinter risk.',
+      'The water has pushed branches and wire through the bench. It needs clearing and fixing before anyone sits on it.',
     category: 'public_property',
     status: 'assigned',
     priority: 'medium',
@@ -418,15 +409,15 @@ export const INITIAL_REPORTS: Report[] = [
     photos: [
       {
         id: 'photo-8',
-        url: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=800&q=80',
-        filename: 'splintered_park_bench.jpg',
+        url: '/images/reports/bench.webp',
+        filename: 'flooded_bench.jpg',
         fileType: 'image/jpeg',
         size: 1750000,
         uploadedAt: '2026-10-09T11:20:00Z',
       },
     ],
     citizenId: 'user-citizen-1',
-    citizenName: 'Sarah Jenkins',
+    citizenName: 'Samuel Jenkins',
     citizenEmail: 'citizen@example.com',
     departmentId: 'dept-3',
     departmentName: 'General Works',
@@ -451,7 +442,7 @@ export const INITIAL_REPORTS: Report[] = [
     photos: [
       {
         id: 'photo-9',
-        url: 'https://images.unsplash.com/photo-1563245372-f21724e3856d?auto=format&fit=crop&w=800&q=80',
+        url: '/images/reports/open_wires.webp',
         filename: 'exposed_wiring_cabinet.jpg',
         fileType: 'image/jpeg',
         size: 1980000,
@@ -464,7 +455,7 @@ export const INITIAL_REPORTS: Report[] = [
     departmentId: 'dept-1',
     departmentName: 'Electrical',
     assignedWorkerId: 'user-worker-2',
-    assignedWorkerName: 'Elena Rostova',
+    assignedWorkerName: 'Adrian Rostov',
     upvotesCount: 26,
     hasUpvoted: true,
     createdAt: '2026-10-10T06:15:00Z',
@@ -473,9 +464,9 @@ export const INITIAL_REPORTS: Report[] = [
   },
   {
     id: 'rep-110',
-    title: 'Illegal commercial dumping of construction drywall and used tires in alley',
+    title: 'Rubbish bags dumped around a street bin',
     description:
-      'Contractor dumped approximately 2 truckloads of broken drywall, pallets, and hazardous automotive tires blocking service alley.',
+      'The bin is full and more bags are left beside it every night. They are starting to spill into the road.',
     category: 'garbage_waste',
     status: 'submitted',
     priority: 'high',
@@ -485,8 +476,8 @@ export const INITIAL_REPORTS: Report[] = [
     photos: [
       {
         id: 'photo-10',
-        url: 'https://images.unsplash.com/photo-1611284446314-60a58ac0deb9?auto=format&fit=crop&w=800&q=80',
-        filename: 'illegal_drywall_dump.jpg',
+        url: '/images/reports/bags.webp',
+        filename: 'dumped_bags.jpg',
         fileType: 'image/jpeg',
         size: 2150000,
         uploadedAt: '2026-10-10T11:45:00Z',
@@ -549,11 +540,10 @@ export const INITIAL_NOTIFICATIONS: Notification[] = [
 
 export const INITIAL_ANALYTICS: AnalyticsSummary = {
   totalReports: 42,
-  openReports: 11,
-  inProgressReports: 14,
   resolvedReports: 15,
   overdueReports: 2,
-  avgResolutionTimeHours: 28.4,
+  avgResolutionHours: 28.4,
+  onTimeRate: 0.87,
   byStatus: [
     { status: 'submitted', label: 'Submitted', count: 6 },
     { status: 'under_review', label: 'Under Review', count: 5 },
@@ -563,46 +553,25 @@ export const INITIAL_ANALYTICS: AnalyticsSummary = {
     { status: 'rejected', label: 'Rejected', count: 2 },
   ],
   byCategory: [
-    { category: 'road_damage', label: 'Road Damage', count: 14 },
+    { category: 'road_damage', label: 'Road damage', count: 14 },
     { category: 'streetlight', label: 'Streetlight', count: 9 },
-    { category: 'garbage_waste', label: 'Garbage & Waste', count: 7 },
-    { category: 'water_leak', label: 'Water Leak', count: 5 },
-    { category: 'drainage', label: 'Blocked Drainage', count: 4 },
-    { category: 'public_property', label: 'Public Property', count: 3 },
+    { category: 'garbage_waste', label: 'Garbage', count: 7 },
+    { category: 'water_leak', label: 'Water leak', count: 5 },
+    { category: 'drainage', label: 'Drainage', count: 4 },
+    { category: 'public_property', label: 'Public property', count: 3 },
   ],
   overTime: [
-    { date: 'Oct 04', submitted: 4, resolved: 3 },
-    { date: 'Oct 05', submitted: 6, resolved: 5 },
-    { date: 'Oct 06', submitted: 8, resolved: 7 },
-    { date: 'Oct 07', submitted: 5, resolved: 4 },
-    { date: 'Oct 08', submitted: 9, resolved: 6 },
-    { date: 'Oct 09', submitted: 7, resolved: 5 },
-    { date: 'Oct 10', submitted: 3, resolved: 2 },
+    { date: '2026-10-04', submitted: 4, resolved: 3 },
+    { date: '2026-10-05', submitted: 6, resolved: 5 },
+    { date: '2026-10-06', submitted: 8, resolved: 7 },
+    { date: '2026-10-07', submitted: 5, resolved: 4 },
+    { date: '2026-10-08', submitted: 9, resolved: 6 },
+    { date: '2026-10-09', submitted: 7, resolved: 5 },
+    { date: '2026-10-10', submitted: 3, resolved: 2 },
   ],
   departmentPerformance: [
-    {
-      departmentId: 'dept-1',
-      departmentName: 'Electrical',
-      totalAssigned: 10,
-      resolvedCount: 8,
-      avgResolutionHours: 19.4,
-      complianceRate: 94.0,
-    },
-    {
-      departmentId: 'dept-2',
-      departmentName: 'Plumbing',
-      totalAssigned: 9,
-      resolvedCount: 7,
-      avgResolutionHours: 16.8,
-      complianceRate: 90.5,
-    },
-    {
-      departmentId: 'dept-3',
-      departmentName: 'General Works',
-      totalAssigned: 23,
-      resolvedCount: 18,
-      avgResolutionHours: 30.1,
-      complianceRate: 89.4,
-    },
+    { departmentId: 'dept-1', departmentName: 'Electrical', totalAssigned: 10, resolvedCount: 8, overdueCount: 0, avgResolutionHours: 19.4, onTimeRate: 0.94 },
+    { departmentId: 'dept-2', departmentName: 'Plumbing', totalAssigned: 9, resolvedCount: 7, overdueCount: 1, avgResolutionHours: 16.8, onTimeRate: 0.9 },
+    { departmentId: 'dept-3', departmentName: 'General Works', totalAssigned: 23, resolvedCount: 18, overdueCount: 1, avgResolutionHours: 30.1, onTimeRate: 0.83 },
   ],
 };

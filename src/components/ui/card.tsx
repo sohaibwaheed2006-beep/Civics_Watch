@@ -17,7 +17,7 @@ export const Card = React.forwardRef<HTMLDivElement, CardProps>(
           'dark:ring-1 dark:ring-inset dark:ring-edge',
           // Hover lifts the card a hair and deepens the shadow for tangible depth.
           hoverEffect &&
-            'cursor-pointer hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-lg',
+            'hover:-translate-y-0.5 hover:border-teal-300 hover:shadow-lg',
           className
         )}
         {...props}

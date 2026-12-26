@@ -28,17 +28,15 @@ import { Assignment, AssignmentFilterParams } from '@/types/assignment';
 import { Notification } from '@/types/notification';
 import { AnalyticsSummary } from '@/types/analytics';
 import { PaginatedResponse } from '@/types/api';
+import { isOpenStatus, matchesStatus } from '@/lib/constants';
 
-// Bumped to v7 so returning browsers drop departments cached with the old
-// broken remote imageUrls and re-seed with the self-hosted department banners
-// (/images/departments/*). The version is part of the key so a returning
-// browser drops its stale cache and re-seeds from the current INITIAL_*
-// constants instead of showing the old data.
+// Raise the number whenever the example data changes, so a browser that kept the
+// old copy loads the new one.
 const STORAGE_KEYS = {
-  REPORTS: 'nir_mock_reports_v7',
-  DEPARTMENTS: 'nir_mock_departments_v7',
-  USERS: 'nir_mock_users_v7',
-  NOTIFICATIONS: 'nir_mock_notifications_v7',
+  REPORTS: 'nir_mock_reports_v8',
+  DEPARTMENTS: 'nir_mock_departments_v8',
+  USERS: 'nir_mock_users_v8',
+  NOTIFICATIONS: 'nir_mock_notifications_v8',
 };
 
 function getStorageItem<T>(key: string, defaultValue: T): T {
@@ -185,7 +183,7 @@ export class MockBackendAdapter {
     let reports = this.getReports();
 
     if (params.search) {
-      const query = params.search.toLowerCase();
+      const query = params.search.trim().replace(/^#/, '').toLowerCase();
       reports = reports.filter(
         (r) =>
           r.title.toLowerCase().includes(query) ||
@@ -195,8 +193,12 @@ export class MockBackendAdapter {
       );
     }
 
-    if (params.status && params.status !== 'all') {
-      reports = reports.filter((r) => r.status === params.status);
+    reports = reports.filter((r) => matchesStatus(r.status, params.status));
+    if (params.unassigned) reports = reports.filter((r) => !r.assignedWorkerId);
+    if (params.overdue) {
+      reports = reports.filter(
+        (r) => isOpenStatus(r.status) && r.deadline && new Date(r.deadline).getTime() < Date.now()
+      );
     }
 
     if (params.category && params.category !== 'all') {
@@ -606,7 +608,7 @@ export class MockBackendAdapter {
     return users[idx];
   }
 
-  // AI triage: suggest the department + best worker for a report, mirroring
+  // Suggest the department + best worker for a report, mirroring
   // the backend /ai/reports/{id}/auto-route endpoint so the admin's one-click
   // "Confirm & Dispatch" flow works in mock mode too.
   static async getAutoRoute(reportId: string): Promise<any> {
@@ -749,17 +751,14 @@ export class MockBackendAdapter {
     await new Promise((r) => setTimeout(r, 250));
     const reports = this.getReports();
 
-    // Recompute current counts dynamically from live reports state
-    const openReports = reports.filter((r) => ['submitted', 'under_review'].includes(r.status)).length;
-    const inProgressReports = reports.filter((r) => ['assigned', 'in_progress'].includes(r.status)).length;
-    const resolvedReports = reports.filter((r) => r.status === 'resolved').length;
-
     return {
       ...INITIAL_ANALYTICS,
       totalReports: reports.length,
-      openReports,
-      inProgressReports,
-      resolvedReports,
+      resolvedReports: reports.filter((r) => r.status === 'resolved').length,
+      byStatus: INITIAL_ANALYTICS.byStatus.map((s) => ({
+        ...s,
+        count: reports.filter((r) => r.status === s.status).length,
+      })),
     };
   }
 }

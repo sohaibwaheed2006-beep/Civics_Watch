@@ -18,7 +18,7 @@ PyJWT==2.15.1
 argon2-cffi==25.1.0
 
 # --- Cloud Services / Supabase --------------------------------------------
-supabase>=2.13.0
+supabase>=2.32.0
 
 # --- Error tracking (optional; no-op unless SENTRY_DSN is set) -------------
 sentry-sdk[fastapi]==2.72.0

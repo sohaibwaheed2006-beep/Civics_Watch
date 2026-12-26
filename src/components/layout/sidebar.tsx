@@ -1,267 +1,112 @@
 import React from 'react';
-import { NavLink, Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
-import {
-  LayoutDashboard,
-  FileText,
-  PlusCircle,
-  Map,
-  Users,
-  Building,
-  BarChart3,
-  Settings,
-  Bell,
-  User,
-  ClipboardList,
-  CheckCircle,
-  Shield,
-} from 'lucide-react';
+import { useGlide } from '@/hooks/use-glide';
+import { activeHref, homePath, NAV } from '@/lib/navigation';
+import { formatRole } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
+import { Logo } from '@/components/ui/logo';
 
 export interface SidebarProps {
-  isCollapsed: boolean;
-  onCloseMobile?: () => void;
+  isCollapsed?: boolean;
+  /** Called after a link is followed, so the phone drawer can close. */
+  onNavigate?: () => void;
 }
 
-interface NavItem {
-  label: string;
-  href: string;
-  icon: React.ReactNode;
-  badge?: string;
-  isSpecial?: boolean;
-}
+// The sidebar is the brand's deep forest green (#002018) in BOTH themes, so it
+// uses fixed colours rather than the inverting slate ramp.
+const FOCUS = 'focus-visible:ring-teal-300 focus-visible:ring-offset-0';
 
-export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed, onCloseMobile }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed = false, onNavigate }) => {
   const { user } = useAuth();
+  const { pathname } = useLocation();
+  const items = user ? NAV[user.role] : [];
+  const active = activeHref(items, pathname);
+  const { containerRef, indicatorStyle } = useGlide<HTMLUListElement>(`${active}|${isCollapsed}`);
 
-  const getNavItems = (): NavItem[] => {
-    if (!user) return [];
-
-    switch (user.role) {
-      case 'citizen':
-        return [
-          {
-            label: 'Dashboard',
-            href: '/citizen/dashboard',
-            icon: <LayoutDashboard className="h-4 w-4" />,
-          },
-          {
-            label: 'Report an Issue',
-            href: '/citizen/reports/new',
-            icon: <PlusCircle className="h-4 w-4 text-teal-600" />,
-            isSpecial: true,
-          },
-          {
-            label: 'My Reports',
-            href: '/citizen/reports',
-            icon: <FileText className="h-4 w-4" />,
-          },
-          {
-            label: 'Issue Map',
-            href: '/citizen/map',
-            icon: <Map className="h-4 w-4" />,
-          },
-          {
-            label: 'Notifications',
-            href: '/citizen/notifications',
-            icon: <Bell className="h-4 w-4" />,
-          },
-          {
-            label: 'My Profile',
-            href: '/citizen/profile',
-            icon: <User className="h-4 w-4" />,
-          },
-        ];
-
-      case 'admin':
-        return [
-          {
-            label: 'Dashboard',
-            href: '/admin/dashboard',
-            icon: <LayoutDashboard className="h-4 w-4" />,
-          },
-          {
-            label: 'Report Management',
-            href: '/admin/reports',
-            icon: <FileText className="h-4 w-4" />,
-          },
-          {
-            label: 'Issue Map',
-            href: '/admin/map',
-            icon: <Map className="h-4 w-4" />,
-          },
-          {
-            label: 'Assignments',
-            href: '/admin/assignments',
-            icon: <ClipboardList className="h-4 w-4" />,
-          },
-          {
-            label: 'Departments',
-            href: '/admin/departments',
-            icon: <Building className="h-4 w-4" />,
-          },
-          {
-            label: 'User Directory',
-            href: '/admin/users',
-            icon: <Users className="h-4 w-4" />,
-          },
-          {
-            label: 'Analytics & SLA',
-            href: '/admin/analytics',
-            icon: <BarChart3 className="h-4 w-4" />,
-          },
-          {
-            label: 'Notifications',
-            href: '/admin/notifications',
-            icon: <Bell className="h-4 w-4" />,
-          },
-          {
-            label: 'Settings',
-            href: '/admin/settings',
-            icon: <Settings className="h-4 w-4" />,
-          },
-        ];
-
-      case 'worker':
-        return [
-          {
-            label: 'Field Dashboard',
-            href: '/worker/dashboard',
-            icon: <LayoutDashboard className="h-4 w-4" />,
-          },
-          {
-            label: 'My Work Orders',
-            href: '/worker/assignments',
-            icon: <CheckCircle className="h-4 w-4" />,
-          },
-          {
-            label: 'Field Map',
-            href: '/worker/map',
-            icon: <Map className="h-4 w-4" />,
-          },
-          {
-            label: 'Notifications',
-            href: '/worker/notifications',
-            icon: <Bell className="h-4 w-4" />,
-          },
-          {
-            label: 'Profile',
-            href: '/worker/profile',
-            icon: <User className="h-4 w-4" />,
-          },
-        ];
-    }
-  };
-
-  const navItems = getNavItems();
+  if (!user) return null;
 
   return (
-    <aside
-      className={cn(
-        'flex flex-col border-r border-slate-200 bg-white transition-all duration-300 z-40',
-        isCollapsed ? 'w-20' : 'w-64'
-      )}
-    >
-      {/* Brand logo header */}
-      <div className="flex h-16 items-center px-5 border-b border-slate-100">
-        <Link to="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-teal-500 to-emerald-600 text-white shadow-btn-primary">
-            <Shield className="h-5 w-5" />
-          </div>
-          {!isCollapsed && (
-            <div className="leading-none">
-              <span className="font-bold text-slate-900 text-[15px] tracking-tight">CivicWatch</span>
-              <p className="text-[10px] text-teal-700 font-semibold mt-1 uppercase tracking-[0.08em]">
-                Issue Reporter
-              </p>
-            </div>
-          )}
+    <div className="flex h-full flex-col border-r border-white/10 bg-forest">
+      <div className={cn('flex h-16 shrink-0 items-center border-b border-white/10', isCollapsed ? 'justify-center' : 'px-5')}>
+        <Link
+          to={homePath(user.role)}
+          onClick={onNavigate}
+          aria-label="CivicWatch, go to dashboard"
+          className={cn('rounded-lg', FOCUS)}
+        >
+          <Logo tone="dark" tagline="Issue Reporter" markOnly={isCollapsed} />
         </Link>
       </div>
 
-      {/* Navigation links */}
-      <nav className="flex-1 space-y-1 p-3 overflow-y-auto">
+      <nav aria-label="Main menu" data-lenis-prevent="" className="flex-1 overflow-y-auto p-3">
         {!isCollapsed && (
-          <p className="px-3 pt-1 pb-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-slate-400">
-            Menu
-          </p>
+          <p className="px-3 pb-2 pt-1 text-2xs font-semibold uppercase tracking-[0.12em] text-ink-200/70">Menu</p>
         )}
-        {navItems.map((item) => (
-          <NavLink
-            key={item.href}
-            to={item.href}
-            onClick={onCloseMobile}
-            className={({ isActive }) =>
-              cn(
-                'relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-150 group',
-                isCollapsed && 'justify-center px-0',
-                isActive
-                  ? 'bg-teal-50 text-teal-800 font-semibold shadow-xs ring-1 ring-inset ring-teal-200/70'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900',
-                item.isSpecial &&
-                  !isActive &&
-                  'bg-teal-600/10 text-teal-800 hover:bg-teal-600/20 font-semibold'
-              )
-            }
-            title={isCollapsed ? item.label : undefined}
+        <ul ref={containerRef} className="relative space-y-1">
+          <li
+            aria-hidden="true"
+            style={indicatorStyle}
+            className="glide !m-0 rounded-xl bg-teal-400/15 ring-1 ring-inset ring-teal-400/25"
           >
-            {({ isActive }) => (
-              <>
-                {/* Accent bar marking the current section. */}
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-teal-500"
-                  />
-                )}
-                <div
+            <span className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-teal-400" />
+          </li>
+          {items.map((item) => {
+            const current = item.href === active;
+            return (
+              <li key={item.href} data-active={current} className="relative">
+                <Link
+                  to={item.href}
+                  onClick={onNavigate}
+                  aria-current={current ? 'page' : undefined}
+                  aria-label={isCollapsed ? item.label : undefined}
+                  title={isCollapsed ? item.label : undefined}
                   className={cn(
-                    'shrink-0 transition-colors',
-                    isActive
-                      ? 'text-teal-600'
-                      : !item.isSpecial && 'text-slate-400 group-hover:text-slate-600'
+                    'group flex h-11 items-center gap-3 rounded-xl text-[13px] font-medium transition-colors lg:h-10',
+                    FOCUS,
+                    isCollapsed ? 'justify-center' : 'px-3',
+                    current
+                      ? 'font-semibold text-white'
+                      : item.isSpecial
+                        ? 'bg-teal-400/10 font-semibold text-teal-300 ring-1 ring-inset ring-teal-400/20 hover:bg-teal-400/20'
+                        : 'text-ink-200/85 hover:bg-teal-400/10 hover:text-white'
                   )}
                 >
-                  {item.icon}
-                </div>
-                {!isCollapsed && <span className="truncate">{item.label}</span>}
-              </>
-            )}
-          </NavLink>
-        ))}
+                  <item.icon
+                    aria-hidden="true"
+                    className={cn(
+                      'h-4 w-4 shrink-0 transition-colors',
+                      current || item.isSpecial ? 'text-teal-300' : 'text-ink-200/60 group-hover:text-ink-200'
+                    )}
+                  />
+                  {!isCollapsed && <span className="truncate">{item.label}</span>}
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
       </nav>
 
-      {/* Footer Role Card */}
-      {user && (
-        <div className="p-3 border-t border-slate-100">
-          <div
-            className={cn(
-              'rounded-xl bg-slate-50 border border-slate-200/80 p-2.5 flex items-center gap-2.5',
-              isCollapsed && 'justify-center p-2'
-            )}
-            title={isCollapsed ? `${user.fullName} (${user.role})` : undefined}
-          >
-            <Avatar
-              alt={user.fullName}
-              fallback={user.fullName}
-              role={user.role}
-              size="sm"
-            />
-            {!isCollapsed && (
-              <div className="overflow-hidden min-w-0">
-                <p className="text-xs font-semibold text-slate-800 truncate">{user.fullName}</p>
-                <p className="text-[10px] text-slate-500 capitalize leading-tight">{user.role} role</p>
-                {user.departmentName && (
-                  <p className="text-[9px] text-teal-700 font-medium truncate mt-0.5">
-                    {user.departmentName}
-                  </p>
-                )}
-              </div>
-            )}
-          </div>
+      <div className="border-t border-white/10 p-3">
+        <div
+          className={cn(
+            'flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/25',
+            isCollapsed ? 'justify-center p-2' : 'p-2.5'
+          )}
+          title={isCollapsed ? `${user.fullName} (${formatRole(user.role)})` : undefined}
+        >
+          <Avatar name={user.fullName} src={user.avatarUrl} role={user.role} size="sm" />
+          {!isCollapsed && (
+            <div className="min-w-0 leading-tight">
+              <p className="truncate text-xs font-semibold text-white">{user.fullName}</p>
+              <p className="mt-0.5 truncate text-2xs text-ink-200/80">
+                {user.departmentName ?? formatRole(user.role)}
+              </p>
+            </div>
+          )}
         </div>
-      )}
-    </aside>
+      </div>
+    </div>
   );
 };

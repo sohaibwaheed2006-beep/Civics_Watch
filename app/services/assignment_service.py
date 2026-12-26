@@ -133,7 +133,7 @@ def assign_worker(
                 old_status=previous_status,
                 new_status=ReportStatus.ASSIGNED,
                 changed_by_id=actor.id,
-                note=f"Assigned to worker id={worker.id}",
+                note=f"Assigned to {worker.full_name}.",
             )
         )
 
@@ -141,8 +141,8 @@ def assign_worker(
         db,
         user_id=worker.id,
         notification_type=NotificationType.ASSIGNMENT,
-        title="New report assignment",
-        message=f"You have been assigned report #{report.id}: {report.title!r}.",
+        title="You have a new job",
+        message=f'Report #{report.id}, "{report.title}", is now yours.',
         report_id=report.id,
     )
     notification_service.create_notification(
@@ -150,7 +150,9 @@ def assign_worker(
         user_id=report.citizen_id,
         notification_type=NotificationType.ASSIGNMENT,
         title="Your report has been assigned",
-        message=f"A worker has been assigned to your report #{report.id}.",
+        message=(
+            f'{worker.full_name} will look at report #{report.id}, "{report.title}".'
+        ),
         report_id=report.id,
     )
 

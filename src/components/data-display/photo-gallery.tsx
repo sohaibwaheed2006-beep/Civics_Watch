@@ -1,91 +1,77 @@
 import React, { useState } from 'react';
-import { ReportAttachment, ReportCategory } from '@/types/report';
+import { Eye, ImageIcon, ImageOff } from 'lucide-react';
+import { ReportAttachment } from '@/types/report';
 import { Modal } from '@/components/ui/modal';
-import { formatFileSize } from '@/lib/formatters';
-import { Eye, ImageIcon } from 'lucide-react';
-import { getCategoryCoverImage, handleImageFallback } from '@/lib/category-images';
+import { formatDateTime, formatFileSize } from '@/lib/formatters';
+import { cn } from '@/lib/utils';
 
 export interface PhotoGalleryProps {
   photos: ReportAttachment[];
-  category?: ReportCategory;
 }
 
-export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ photos, category }) => {
-  const [activePhoto, setActivePhoto] = useState<ReportAttachment | null>(null);
+/**
+ * Photos attached to a report. A photo that fails to load says so: a stock
+ * picture in its place would pass for evidence.
+ */
+export const PhotoGallery: React.FC<PhotoGalleryProps> = ({ photos }) => {
+  const [active, setActive] = useState<ReportAttachment | null>(null);
+  const [broken, setBroken] = useState<Record<string, boolean>>({});
 
   if (!photos || photos.length === 0) {
-    if (category) {
-      const fallbackUrl = getCategoryCoverImage(category);
-      return (
-        <div className="space-y-2">
-          <div className="relative aspect-video max-w-sm rounded-xl overflow-hidden border border-slate-200 bg-slate-100 shadow-xs">
-            <img
-              src={fallbackUrl}
-              alt="Category reference"
-              onError={(e) => handleImageFallback(e, category)}
-              className="h-full w-full object-cover"
-              loading="lazy"
-            />
-            <div className="absolute bottom-0 inset-x-0 bg-ink-900/70 p-2 text-[11px] text-white">
-              Category reference visual (no photos uploaded by reporter)
-            </div>
-          </div>
-        </div>
-      );
-    }
-
     return (
-      <div className="flex items-center gap-2 p-4 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400 bg-slate-50/50">
-        <ImageIcon className="h-4 w-4 text-slate-400" />
-        <span>No photo evidence attached to this report.</span>
-      </div>
+      <p className="flex items-center gap-2 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-xs text-slate-500">
+        <ImageIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+        No photos were attached to this report.
+      </p>
     );
   }
+  const single = photos.length === 1;
 
   return (
     <>
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-        {photos.map((photo) => (
-          <div
-            key={photo.id}
-            onClick={() => setActivePhoto(photo)}
-            className="group relative aspect-video cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm transition-all hover:shadow-md"
-          >
-            <img
-              src={photo.url}
-              alt={photo.filename}
-              onError={(e) => handleImageFallback(e, category)}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-              loading="lazy"
-            />
-            <div className="absolute inset-0 bg-ink-900/30 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-white">
-              <Eye className="h-5 w-5" />
-            </div>
-            <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-ink-950/80 to-transparent p-1.5 text-[10px] text-white truncate">
-              {photo.filename}
-            </div>
-          </div>
+      <ul className={cn('grid gap-3', !single && 'grid-cols-2 sm:grid-cols-3')}>
+        {photos.map((photo, i) => (
+          <li key={photo.id}>
+            {broken[photo.id] ? (
+              <div className="flex aspect-video flex-col items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-100 p-3 text-center text-xs text-slate-500">
+                <ImageOff className="h-5 w-5" aria-hidden="true" />
+                This photo could not be loaded
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setActive(photo)}
+                aria-label={`Open photo ${i + 1} of ${photos.length}`}
+                className="group relative block w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-sm transition-shadow hover:shadow-md"
+              >
+                <img
+                  src={photo.url}
+                  alt=""
+                  loading="lazy"
+                  onError={() => setBroken((prev) => ({ ...prev, [photo.id]: true }))}
+                  className={cn(
+                    'w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:group-hover:scale-100',
+                    single ? 'max-h-[26rem]' : 'aspect-video'
+                  )}
+                />
+                <span className="absolute inset-0 flex items-center justify-center bg-ink-900/30 text-white opacity-0 transition-opacity group-hover:opacity-100">
+                  <Eye className="h-5 w-5" aria-hidden="true" />
+                </span>
+              </button>
+            )}
+          </li>
         ))}
-      </div>
+      </ul>
 
-      {/* Lightbox Modal */}
       <Modal
-        isOpen={Boolean(activePhoto)}
-        onClose={() => setActivePhoto(null)}
-        title={activePhoto?.filename || 'Evidence Photo'}
-        description={`Size: ${activePhoto ? formatFileSize(activePhoto.size) : ''}`}
-        size="lg"
+        isOpen={Boolean(active)}
+        onClose={() => setActive(null)}
+        title={active?.filename || 'Photo'}
+        description={active ? `Added ${formatDateTime(active.uploadedAt)}, ${formatFileSize(active.size)}` : undefined}
+        size="xl"
       >
-        {activePhoto && (
-          <div className="flex flex-col items-center">
-            <div className="relative max-h-[70vh] overflow-hidden rounded-xl bg-ink-950 flex items-center justify-center w-full">
-              <img
-                src={activePhoto.url}
-                alt={activePhoto.filename}
-                className="max-h-[65vh] w-auto object-contain rounded-lg"
-              />
-            </div>
-          </div>
+        {active && (
+          <img src={active.url} alt={active.filename} className="mx-auto max-h-[70dvh] w-auto rounded-lg object-contain" />
         )}
       </Modal>
     </>

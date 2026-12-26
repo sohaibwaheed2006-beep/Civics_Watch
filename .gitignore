@@ -7,7 +7,6 @@
 !.env.production
 *.pem
 *.key
-cloudflared.exe
 
 # --- Virtual environments (Python) -----------------------------------------
 .venv/
@@ -60,6 +59,8 @@ logs/
 *.db
 *.sqlite
 *.sqlite3
+# Database and uploads made by run-local.bat.
+.local/
 
 # --- Editors / OS ----------------------------------------------------------
 .idea/
@@ -74,6 +75,3 @@ desktop.ini
 *.njsproj
 *.sln
 *.sw?
-
-# Public tunnel address written by start-share (changes every run).
-tunnel-url.txt

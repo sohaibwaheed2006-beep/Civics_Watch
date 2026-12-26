@@ -7,7 +7,8 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import AdminUser, DbSession
+from app.api.deps import AdminUser, DbSession, SettingsDep
+from app.api.v1.endpoints.reports import to_summaries
 from app.schemas.analytics import (
     CategoryBucket,
     DepartmentPerformanceRead,
@@ -86,7 +87,7 @@ def reports_by_category(
     "/reports-over-time",
     response_model=list[TimeBucket],
     status_code=status.HTTP_200_OK,
-    summary="Daily report creation counts",
+    summary="Reports created and finished per day",
     responses=_ADMIN_ERRORS,
 )
 def reports_over_time(
@@ -109,9 +110,14 @@ def reports_over_time(
     responses=_ADMIN_ERRORS,
 )
 def department_performance(
-    db: DbSession, admin: AdminUser
+    db: DbSession,
+    admin: AdminUser,
+    date_from: Annotated[datetime | None, Query()] = None,
+    date_to: Annotated[datetime | None, Query()] = None,
 ) -> list[DepartmentPerformanceRead]:
-    rows = analytics_service.department_performance(db)
+    rows = analytics_service.department_performance(
+        db, date_from=date_from, date_to=date_to
+    )
     return [DepartmentPerformanceRead.model_validate(r) for r in rows]
 
 
@@ -125,26 +131,8 @@ def department_performance(
 def overdue_reports(
     db: DbSession,
     admin: AdminUser,
+    settings: SettingsDep,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[ReportSummary]:
     items = analytics_service.overdue_reports(db, limit=limit)
-    return [
-        ReportSummary(
-            id=r.id,
-            title=r.title,
-            category=r.category,
-            priority=r.priority,
-            status=r.status,
-            latitude=r.latitude,
-            longitude=r.longitude,
-            citizen_id=r.citizen_id,
-            department_id=r.department_id,
-            assigned_worker_id=r.assigned_worker_id,
-            created_at=r.created_at,
-            updated_at=r.updated_at,
-            deadline_at=r.deadline_at,
-            resolved_at=r.resolved_at,
-            vote_count=0,
-        )
-        for r in items
-    ]
+    return to_summaries(db, items, {}, settings)

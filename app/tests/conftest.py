@@ -45,10 +45,19 @@ os.environ["MAX_UPLOAD_SIZE_MB"] = "5"
 # Override whatever .env holds: never touch a real database from a test.
 os.environ["DATABASE_URL"] = f"sqlite+pysqlite:///{_TEST_DB_PATH.as_posix()}"
 os.environ["DB_ECHO"] = "false"
-# Pin Gemini off for the suite. A developer may have a real key in `.env`,
+# Same for photos: a `.env` that points at Supabase Storage must never receive
+# test uploads or deletes.
+os.environ["PHOTO_STORAGE_BACKEND"] = "local"
+os.environ["SUPABASE_URL"] = ""
+os.environ["SUPABASE_PUBLISHABLE_KEY"] = ""
+os.environ["SUPABASE_SECRET_KEY"] = ""
+# And no test may send a real email.
+os.environ["EMAIL_ENABLED"] = "false"
+# Pin both AIs off for the suite. A developer may have a real key in `.env`,
 # and we don't want tests to make outbound HTTP calls or depend on the
 # model's output.
 os.environ["GEMINI_API_KEY"] = ""
+os.environ["GROQ_API_KEY"] = ""
 
 from fastapi import FastAPI  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -163,8 +172,8 @@ def api_prefix(settings: Settings) -> str:
 # ---------------------------------------------------------------------------
 #: Default registration payload used across the auth tests.
 CITIZEN_PAYLOAD: dict[str, str] = {
-    "full_name": "Ada Lovelace",
-    "email": "ada@example.com",
+    "full_name": "Alan Turing",
+    "email": "alan@example.com",
     "password": "correct-horse-battery",
     "phone": "+1 555 0142",
 }

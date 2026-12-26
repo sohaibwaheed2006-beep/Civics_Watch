@@ -50,7 +50,7 @@ class RegisterRequest(APIModel):
     full_name: FullName
     email: EmailStr = Field(
         description="Email address. Normalized to lower case before storage.",
-        examples=["ada@example.com"],
+        examples=["alan@example.com"],
     )
     password: Password
     phone: Phone | None = Field(default=None, description="Optional contact number.")
@@ -128,7 +128,7 @@ class ForgotPasswordRequest(APIModel):
 
     email: EmailStr = Field(
         description="The email address to send a reset link to.",
-        examples=["ada@example.com"],
+        examples=["alan@example.com"],
     )
 
 

@@ -5,10 +5,12 @@ import {
   ReportFilterParams,
   UpdateReportStatusPayload,
   AssignReportPayload,
+  StatusHistoryItem,
 } from '@/types/report';
 import { PaginatedResponse } from '@/types/api';
 import { MockBackendAdapter } from '@/lib/mock-adapter';
 import { User } from '@/types/auth';
+import { statusesOf } from '@/lib/constants';
 
 // The backend enum uses `garbage`; the frontend uses `garbage_waste`.
 // Normalise categories at the HTTP boundary in both directions.
@@ -30,6 +32,7 @@ function normalizeReport(raw: any): Report {
   // `deadline`; reconcile so overdue badges and countdowns render.
   if (r.deadline == null && r.deadlineAt != null) r.deadline = r.deadlineAt;
   if (!Array.isArray(r.photos)) r.photos = [];
+  if (r.photoCount == null) r.photoCount = r.photos.length;
   return r as Report;
 }
 
@@ -50,7 +53,10 @@ function toReportListQuery(params: ReportFilterParams): Record<string, unknown> 
     page_size: params.limit ?? 10,
   };
   if (params.search && params.search.trim()) query.search = params.search.trim();
-  if (params.status && params.status !== 'all') query.status = params.status;
+  const statuses = statusesOf(params.status);
+  if (statuses) query.status = statuses;
+  if (params.unassigned) query.unassigned = true;
+  if (params.overdue) query.overdue = true;
   if (params.category && params.category !== 'all') {
     query.category = toBackendCategory(params.category);
   }
@@ -80,7 +86,16 @@ function normalizePhoto(p: any) {
   };
 }
 
+async function uploadPhoto(reportId: string, file: File): Promise<void> {
+  const form = new FormData();
+  form.append('file', file);
+  await apiClient.post(`/reports/${reportId}/photos`, form);
+}
+
 export const reportService = {
+  /** For other endpoints that return reports, such as the overdue list. */
+  normalize: normalizeReport,
+
   // The community map shows the WHOLE neighborhood to every role, so it must
   // NOT use GET /reports (that endpoint scopes citizens to their own reports
   // and workers to their own queue). The dedicated GET /reports/map endpoint
@@ -107,10 +122,17 @@ export const reportService = {
     }
   },
 
+  /** How many reports match, without loading them. */
+  async countReports(params: ReportFilterParams): Promise<number> {
+    return (await this.getReports({ ...params, page: 1, limit: 1 })).total;
+  },
+
   async getReports(params: ReportFilterParams = {}): Promise<PaginatedResponse<Report>> {
     try {
       const response = await apiClient.get<PaginatedResponse<Report>>('/reports', {
         params: toReportListQuery(params),
+        // status=a&status=b, which is how the API reads a list.
+        paramsSerializer: { indexes: null },
       });
       return {
         ...response.data,
@@ -128,16 +150,22 @@ export const reportService = {
     try {
       const response = await apiClient.get<Report>(`/reports/${id}`);
       const report = normalizeReport(response.data);
-      // Photos live on a separate endpoint; fetch and attach them so the
-      // detail view and gallery render real images. Non-fatal on failure.
-      try {
-        const photosRes = await apiClient.get(`/reports/${id}/photos`);
-        const list = Array.isArray(photosRes.data)
-          ? photosRes.data
-          : (photosRes.data?.data ?? []);
+      // Photos and the viewer's own vote live on separate endpoints. Neither
+      // is worth failing the whole page for, so each falls back on its own.
+      const [photos, votes] = await Promise.allSettled([
+        apiClient.get(`/reports/${id}/photos`),
+        apiClient.get<{ count: number; voted: boolean }>(`/reports/${id}/votes`),
+      ]);
+      if (photos.status === 'fulfilled') {
+        const list = Array.isArray(photos.value.data)
+          ? photos.value.data
+          : (photos.value.data?.data ?? []);
         report.photos = list.map(normalizePhoto);
-      } catch {
-        report.photos = report.photos || [];
+        report.photoCount = report.photos.length;
+      }
+      if (votes.status === 'fulfilled') {
+        report.upvotesCount = votes.value.data.count;
+        report.hasUpvoted = votes.value.data.voted;
       }
       return report;
     } catch (error) {
@@ -148,7 +176,30 @@ export const reportService = {
     }
   },
 
-  async createReport(payload: CreateReportPayload, user: User): Promise<Report> {
+  /** Every status change, oldest first. */
+  async getHistory(id: string): Promise<StatusHistoryItem[]> {
+    const response = await apiClient.get<any[]>(`/reports/${id}/history`);
+    return (Array.isArray(response.data) ? response.data : []).map((event) => ({
+      id: String(event.id),
+      fromStatus: event.oldStatus ?? undefined,
+      toStatus: event.newStatus,
+      changedById: String(event.changedById),
+      note: event.note ?? undefined,
+      timestamp: event.createdAt,
+    }));
+  },
+
+  /** Attach a photo to an existing report (owner, assigned worker or admin). */
+  uploadPhoto,
+
+  /**
+   * Creates the report, then uploads its photos. A failed photo does not undo
+   * the report, so the number that failed is returned for the page to report.
+   */
+  async createReport(
+    payload: CreateReportPayload,
+    user: User
+  ): Promise<{ report: Report; failedPhotos: number }> {
     try {
       // The backend creates the report from a JSON body, then accepts photos
       // on a separate multipart endpoint. Field names and the category enum
@@ -165,25 +216,20 @@ export const reportService = {
       const response = await apiClient.post<Report>('/reports', createBody);
       const created = response.data;
 
-      // Upload each photo to the report's photo endpoint. A photo failure
-      // must not lose the report that was already created, so failures are
-      // tolerated and surfaced only in the console.
-      if (payload.photos && payload.photos.length > 0) {
-        for (const file of payload.photos) {
-          const form = new FormData();
-          form.append('file', file);
-          try {
-            await apiClient.post(`/reports/${created.id}/photos`, form);
-          } catch (photoErr) {
-            console.error('Photo upload failed for report', created.id, photoErr);
-          }
+      let failedPhotos = 0;
+      for (const file of payload.photos ?? []) {
+        try {
+          await uploadPhoto(created.id, file);
+        } catch (photoErr) {
+          failedPhotos += 1;
+          console.error('Photo upload failed for report', created.id, photoErr);
         }
       }
 
-      return normalizeReport(created);
+      return { report: normalizeReport(created), failedPhotos };
     } catch (error) {
       if (isMockFallbackEnabled()) {
-        return await MockBackendAdapter.createReport(payload, user);
+        return { report: await MockBackendAdapter.createReport(payload, user), failedPhotos: 0 };
       }
       throw error;
     }
@@ -203,7 +249,7 @@ export const reportService = {
         status: payload.status,
         note: payload.note,
       });
-      return response.data;
+      return normalizeReport(response.data);
     } catch (error) {
       if (isMockFallbackEnabled()) {
         return await MockBackendAdapter.updateReportStatus(id, payload, user);
@@ -224,7 +270,7 @@ export const reportService = {
       if (payload.priority) body.priority = payload.priority;
       if (payload.deadline) body.deadline = payload.deadline;
       const response = await apiClient.post<Report>(`/reports/${id}/assign`, body);
-      return response.data;
+      return normalizeReport(response.data);
     } catch (error) {
       if (isMockFallbackEnabled()) {
         return await MockBackendAdapter.assignReport(id, payload, user);

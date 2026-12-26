@@ -11,35 +11,32 @@ export interface ErrorPanelProps {
 }
 
 export const ErrorPanel: React.FC<ErrorPanelProps> = ({
-  title = 'Failed to load information',
-  message = 'An unexpected error occurred while communicating with the server.',
+  title = 'This did not load',
+  message = 'The server did not answer as expected. Check your connection and try again.',
   onRetry,
   className,
-}) => {
-  return (
-    <div
-      role="alert"
-      className={cn(
-        'rounded-xl border border-rose-200 bg-rose-50/50 p-6 text-center flex flex-col items-center justify-center',
-        className
-      )}
-    >
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-rose-100 text-rose-600 mb-3">
-        <AlertCircle className="h-6 w-6" />
-      </div>
-      <h4 className="text-base font-semibold text-rose-900">{title}</h4>
-      <p className="mt-1 text-sm text-rose-700 max-w-md">{message}</p>
-      {onRetry && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onRetry}
-          leftIcon={<RefreshCw className="h-4 w-4" />}
-          className="mt-4 border-rose-200 text-rose-800 hover:bg-rose-100/60"
-        >
-          Try Again
-        </Button>
-      )}
+}) => (
+  <div
+    role="alert"
+    className={cn(
+      'flex flex-col items-center justify-center rounded-2xl border border-rose-200 bg-rose-50/60 p-8 text-center',
+      className
+    )}
+  >
+    <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+      <AlertCircle className="h-6 w-6" aria-hidden="true" />
     </div>
-  );
-};
+    <h3 className="text-base font-semibold text-rose-900">{title}</h3>
+    <p className="mt-1 max-w-md text-sm text-rose-800">{message}</p>
+    {onRetry && (
+      <Button
+        variant="outline"
+        onClick={onRetry}
+        leftIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}
+        className="mt-5"
+      >
+        Try Again
+      </Button>
+    )}
+  </div>
+);

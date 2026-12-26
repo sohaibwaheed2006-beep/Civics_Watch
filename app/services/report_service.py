@@ -12,6 +12,8 @@ NEVER triggered through a direct citizen patch.
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from datetime import datetime
 from typing import Sequence
 
@@ -35,6 +37,7 @@ from app.core.logging import get_logger
 from app.db.base import utcnow
 from app.models.department import Department
 from app.models.report import Report
+from app.models.report_photo import ReportPhoto
 from app.models.status_history import StatusHistory
 from app.models.user import User
 from app.models.vote import Vote
@@ -48,16 +51,19 @@ from app.services import (
     routing_service,
     spam_filter_service,
 )
+from app.services.deadline_service import OPEN_STATUSES
 
 logger = get_logger(__name__)
 
 __all__ = [
     "SORTABLE_FIELDS",
+    "URGENCY_SORT",
     "create_report",
     "get_report",
     "list_reports",
     "list_map",
     "list_history",
+    "list_photo_covers",
     "update_report",
     "moderate_report",
     "delete_report",
@@ -93,6 +99,22 @@ SORTABLE_FIELDS: dict[str, object] = {
 }
 DEFAULT_SORT_FIELD = "created_at"
 
+#: ``sort_by`` value for "what should be done next": open work first, the
+#: nearest (or most overdue) deadline on top, then priority.
+URGENCY_SORT = "urgency"
+
+_IS_OPEN = Report.status.in_(OPEN_STATUSES)
+_URGENCY_ORDER = (
+    case((_IS_OPEN, 0), else_=1),
+    # Among open reports: a deadline beats no deadline, sooner beats later.
+    case((and_(_IS_OPEN, Report.deadline_at.is_(None)), 1), else_=0),
+    case((_IS_OPEN, Report.deadline_at), else_=None).asc(),
+    _PRIORITY_RANK.desc(),
+    # Finished reports have nothing left to rank them but how recent they are.
+    Report.updated_at.desc(),
+    Report.id.desc(),
+)
+
 
 def _route_department(
     db: Session, *, category: ReportCategory
@@ -105,11 +127,20 @@ def create_report(
     db: Session, *, actor: User, payload: ReportCreate
 ) -> Report:
     """Create a report, triggering AI/duplicate/deadline enrichment safely."""
-    priority = ai_service.suggest_priority(
-        category=payload.category,
-        title=payload.title,
-        description=payload.description,
-    )
+    # Two separate questions to the AI, a few seconds each. Asked together, the
+    # citizen waits for the slower one instead of for both. Neither uses ``db``.
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        spam_check = pool.submit(
+            copy_context().run,
+            spam_filter_service.assess_text,
+            payload.title,
+            payload.description,
+        )
+        priority = ai_service.suggest_priority(
+            category=payload.category,
+            title=payload.title,
+            description=payload.description,
+        )
     department = _route_department(db, category=payload.category)
     deadline = deadline_service.compute_deadline(
         priority=priority, department=department
@@ -137,9 +168,7 @@ def create_report(
     # borderline band is kept but flagged for review.
     auto_rejected = False
     try:
-        verdict = spam_filter_service.assess_text(
-            payload.title, payload.description
-        )
+        verdict = spam_check.result()
         if verdict.score > 0:
             report.spam_score = verdict.score
             report.spam_reason = verdict.reason
@@ -201,8 +230,8 @@ def create_report(
                 new_status=ReportStatus.REJECTED,
                 changed_by_id=actor.id,
                 note=(
-                    "Auto-rejected by spam filter: "
-                    f"{report.spam_reason or 'flagged as junk/abuse.'}"
+                    "Closed by the automatic check: it does not describe a "
+                    "problem city workers can fix."
                 ),
             )
         )
@@ -212,9 +241,20 @@ def create_report(
             notification_type=NotificationType.REJECTED,
             title="Report not accepted",
             message=(
-                f"Your report #{report.id} was automatically rejected because "
-                "it did not look like a genuine neighborhood issue. If this is "
-                "a mistake, please resubmit with a clear photo and details."
+                f'We could not find a street problem in report #{report.id}, '
+                f'"{report.title}". If there is one, please send it again with '
+                "a clear photo and a short description of what is wrong."
+            ),
+            report_id=report.id,
+        )
+        # The check can be wrong, and only a person can put that right.
+        notification_service.notify_admins(
+            db,
+            notification_type=NotificationType.REJECTED,
+            title="A report was closed automatically",
+            message=(
+                f'Report #{report.id}, "{report.title}", was closed by the '
+                "automatic check. Open it if it looks real."
             ),
             report_id=report.id,
         )
@@ -233,9 +273,18 @@ def create_report(
             user_id=actor.id,
             notification_type=NotificationType.REPORT_SUBMITTED,
             title="Report submitted",
-            message=f"Your report #{report.id} has been received.",
+            message=f'We have received report #{report.id}, "{report.title}".',
             report_id=report.id,
         )
+        if report.priority == ReportPriority.URGENT:
+            notification_service.notify_admins(
+                db,
+                notification_type=NotificationType.REPORT_SUBMITTED,
+                title="Urgent report needs a worker",
+                message=f'Report #{report.id}, "{report.title}", has just come in.',
+                report_id=report.id,
+                exclude_user_id=actor.id,
+            )
 
     db.commit()
     db.refresh(report)
@@ -271,10 +320,32 @@ def _vote_count_map(
     return {row[0]: int(row[1]) for row in db.execute(stmt).all()}
 
 
+def list_photo_covers(
+    db: Session, report_ids: Sequence[int]
+) -> dict[int, tuple[ReportPhoto, int]]:
+    """First photo and photo count for each report that has any.
+
+    One query for a whole page of reports, so list cards can show the real
+    photo without a request per card.
+    """
+    if not report_ids:
+        return {}
+    stmt = (
+        select(ReportPhoto)
+        .where(ReportPhoto.report_id.in_(report_ids))
+        .order_by(ReportPhoto.report_id, ReportPhoto.id)
+    )
+    covers: dict[int, tuple[ReportPhoto, int]] = {}
+    for photo in db.execute(stmt).scalars():
+        first, count = covers.get(photo.report_id, (photo, 0))
+        covers[photo.report_id] = (first, count + 1)
+    return covers
+
+
 def _apply_filters(
     stmt: Select,
     *,
-    status: ReportStatus | None,
+    status: Sequence[ReportStatus] | None,
     category: ReportCategory | None,
     priority: ReportPriority | None,
     department_id: int | None,
@@ -284,18 +355,33 @@ def _apply_filters(
     date_to: datetime | None,
     bbox: tuple[float, float, float, float] | None,
     search: str | None = None,
+    unassigned: bool = False,
+    overdue: bool = False,
 ) -> Select:
-    if status is not None:
-        stmt = stmt.where(Report.status == status)
-    if search:
-        pattern = f"%{search.strip()}%"
+    if status:
+        stmt = stmt.where(Report.status.in_(status))
+    if unassigned:
+        stmt = stmt.where(Report.assigned_worker_id.is_(None))
+    if overdue:
         stmt = stmt.where(
-            or_(
-                Report.title.ilike(pattern),
-                Report.description.ilike(pattern),
-                Report.location_text.ilike(pattern),
-            )
+            Report.deadline_at.is_not(None),
+            Report.deadline_at < utcnow(),
+            _IS_OPEN,
         )
+    if search:
+        text = search.strip()
+        pattern = f"%{text}%"
+        matches = [
+            Report.title.ilike(pattern),
+            Report.description.ilike(pattern),
+            Report.location_text.ilike(pattern),
+        ]
+        # "73" or "#73" is also a report number. Longer runs of digits do not
+        # fit the id column.
+        number = text.removeprefix("#")
+        if number.isascii() and number.isdigit() and len(number) <= 9:
+            matches.append(Report.id == int(number))
+        stmt = stmt.where(or_(*matches))
     if category is not None:
         stmt = stmt.where(Report.category == category)
     if priority is not None:
@@ -328,7 +414,7 @@ def list_reports(
     *,
     offset: int = 0,
     limit: int = 20,
-    status: ReportStatus | None = None,
+    status: Sequence[ReportStatus] | None = None,
     category: ReportCategory | None = None,
     priority: ReportPriority | None = None,
     department_id: int | None = None,
@@ -338,6 +424,8 @@ def list_reports(
     date_to: datetime | None = None,
     bbox: tuple[float, float, float, float] | None = None,
     search: str | None = None,
+    unassigned: bool = False,
+    overdue: bool = False,
     sort_by: str | None = None,
     descending: bool = True,
 ) -> tuple[Sequence[Report], int, dict[int, int]]:
@@ -354,6 +442,8 @@ def list_reports(
         date_to=date_to,
         bbox=bbox,
         search=search,
+        unassigned=unassigned,
+        overdue=overdue,
     )
     count_stmt = _apply_filters(
         select(func.count()).select_from(Report),
@@ -367,6 +457,8 @@ def list_reports(
         date_to=date_to,
         bbox=bbox,
         search=search,
+        unassigned=unassigned,
+        overdue=overdue,
     )
 
     sort_key = sort_by or DEFAULT_SORT_FIELD
@@ -376,20 +468,16 @@ def list_reports(
         sort_key = DEFAULT_SORT_FIELD
     order = column.desc() if descending else column.asc()  # type: ignore[union-attr]
 
-    # Compose a stable, intuitive order for admin triage:
-    # priority (urgent → low) first, then the chosen column, then id as the
-    # final tiebreaker. When the client already sorts by priority, do not
-    # repeat it; fall back to created_at desc so same-priority items are
-    # grouped newest-first.
-    order_clauses: list[object] = []
-    if sort_key == "priority":
-        order_clauses.append(order)
+    # With no sort asked for, urgent work comes first, which suits triage. A
+    # client that names a column gets that column. Ties go to the newest.
+    order_clauses: list[object] = [order]
+    if sort_by is None:
+        order_clauses.insert(0, _PRIORITY_RANK.desc())
+    elif sort_key != DEFAULT_SORT_FIELD:
         order_clauses.append(Report.created_at.desc())
-    else:
-        order_clauses.append(_PRIORITY_RANK.desc())
-        order_clauses.append(order)
     order_clauses.append(Report.id.desc())
-
+    if sort_by == URGENCY_SORT:
+        order_clauses = list(_URGENCY_ORDER)
     items = (
         db.execute(
             base.order_by(*order_clauses).offset(offset).limit(limit)
@@ -406,7 +494,7 @@ def list_map(
     db: Session,
     *,
     bbox: tuple[float, float, float, float] | None = None,
-    status: ReportStatus | None = None,
+    status: Sequence[ReportStatus] | None = None,
     category: ReportCategory | None = None,
     limit: int = 500,
 ) -> Sequence[Report]:

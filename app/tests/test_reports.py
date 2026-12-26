@@ -6,6 +6,7 @@ votes, photos, notifications, deadline math and analytics.
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from typing import Any
 
@@ -193,6 +194,74 @@ class TestListAndGet:
         rank = {"urgent": 4, "high": 3, "medium": 2, "low": 1}
         ranks = [rank[item["priority"]] for item in items]
         assert ranks == sorted(ranks, reverse=True)
+
+    def test_a_named_sort_wins_over_urgent_first(
+        self, client, api_prefix, auth_headers, admin_headers, db: Session
+    ) -> None:
+        """"Newest first" must mean that, whatever the priorities are."""
+        ids = [
+            _post_report(client, api_prefix, auth_headers, {"title": f"Report {n}"})["id"]
+            for n in range(3)
+        ]
+        start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        for n, (report_id, priority) in enumerate(
+            zip(ids, (ReportPriority.URGENT, ReportPriority.LOW, ReportPriority.HIGH))
+        ):
+            report = db.get(Report, report_id)
+            report.created_at = start + timedelta(days=n)
+            report.priority = priority
+        db.commit()
+
+        def order(query: str) -> list[int]:
+            r = client.get(f"{api_prefix}/reports{query}", headers=admin_headers)
+            assert r.status_code == 200, r.text
+            return [item["id"] for item in r.json()["items"]]
+
+        assert order("?sort_by=created_at&sort_order=desc") == ids[::-1]
+        assert order("?sort_by=created_at&sort_order=asc") == ids
+        # Nothing asked for: urgent, high, low.
+        assert order("") == [ids[0], ids[2], ids[1]]
+
+    def test_list_carries_what_a_card_shows(
+        self, client, api_prefix, auth_headers
+    ) -> None:
+        with_photo = _post_report(client, api_prefix, auth_headers)
+        without = _post_report(
+            client, api_prefix, auth_headers, {"title": "Second report, no photo"}
+        )
+        for _ in range(2):
+            r = client.post(
+                f"{api_prefix}/reports/{with_photo['id']}/photos",
+                files={"file": ("p.jpg", BytesIO(_FAKE_JPEG), "image/jpeg")},
+                headers=auth_headers,
+            )
+            assert r.status_code == 201, r.text
+        first_url = client.get(
+            f"{api_prefix}/reports/{with_photo['id']}/photos", headers=auth_headers
+        ).json()[0]["url"]
+
+        for path in ("/reports", "/reports/my"):
+            items = client.get(f"{api_prefix}{path}", headers=auth_headers).json()["items"]
+            cards = {item["id"]: item for item in items}
+            card = cards[with_photo["id"]]
+            assert card["description"] == VALID_REPORT["description"]
+            assert card["location_text"] == VALID_REPORT["location_text"]
+            assert card["photo_count"] == 2
+            assert card["cover_photo_url"] == first_url
+            assert cards[without["id"]]["photo_count"] == 0
+            assert cards[without["id"]]["cover_photo_url"] is None
+
+    def test_times_carry_a_time_zone(
+        self, client, api_prefix, auth_headers
+    ) -> None:
+        """SQLite drops the zone; without it browsers show the wrong hour."""
+        data = _post_report(client, api_prefix, auth_headers)
+        fetched = client.get(
+            f"{api_prefix}/reports/{data['id']}", headers=auth_headers
+        ).json()
+        for value in (fetched["created_at"], fetched["deadline_at"]):
+            parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            assert parsed.utcoffset() == timedelta(0)
 
     def test_filter_by_status(
         self, client, api_prefix, auth_headers, admin_headers
@@ -756,3 +825,53 @@ class TestAnalytics:
             f"{api_prefix}/analytics/overview", headers=auth_headers
         )
         assert r.status_code == 403
+
+    def test_on_time_rate_and_daily_counts(
+        self, client, api_prefix, auth_headers, admin_headers, make_department, db: Session
+    ) -> None:
+        roads = make_department(name="Roads")
+        idle = make_department(name="Parks")
+        start = datetime(2026, 3, 1, 9, tzinfo=timezone.utc)
+        # (days to finish, days allowed): on time, late, no deadline.
+        for took, allowed in ((1, 2), (5, 2), (3, None)):
+            data = _post_report(client, api_prefix, auth_headers)
+            report = db.get(Report, data["id"])
+            report.status = ReportStatus.RESOLVED
+            report.department_id = roads.id
+            report.created_at = start
+            report.resolved_at = start + timedelta(days=took)
+            report.deadline_at = start + timedelta(days=allowed) if allowed else None
+        db.commit()
+
+        def get(path: str, **params: str) -> Any:
+            r = client.get(
+                f"{api_prefix}/analytics/{path}", headers=admin_headers, params=params
+            )
+            assert r.status_code == 200, r.text
+            return r.json()
+
+        # The report without a deadline is left out, not counted as on time.
+        assert get("overview")["on_time_rate"] == 0.5
+        assert get("overview", date_from="2026-04-01T00:00:00Z")["on_time_rate"] is None
+
+        days = {d["day"]: (d["count"], d["resolved"]) for d in get("reports-over-time")}
+        assert days == {
+            "2026-03-01": (3, 0),
+            "2026-03-02": (0, 1),
+            "2026-03-04": (0, 1),
+            "2026-03-06": (0, 1),
+        }
+
+        by_dept = {d["department_name"]: d for d in get("department-performance")}
+        assert by_dept["Roads"]["total_reports"] == 3
+        assert by_dept["Roads"]["on_time_rate"] == 0.5
+        # A department with nothing to show still appears.
+        assert by_dept["Parks"]["department_id"] == idle.id
+        assert by_dept["Parks"]["total_reports"] == 0
+        assert by_dept["Parks"]["on_time_rate"] is None
+
+        later = {
+            d["department_name"]: d["total_reports"]
+            for d in get("department-performance", date_from="2026-04-01T00:00:00Z")
+        }
+        assert later == {"Roads": 0, "Parks": 0}

@@ -1,308 +1,208 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import { useAuth } from '@/hooks/use-auth';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
+import { ArrowRight, Bell, CheckCircle2, Clock, FileText, Map, MapPin, PlusCircle, Wrench } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
 import { reportService } from '@/services/report-service';
 import { notificationService } from '@/services/notification-service';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { CATEGORY_IMAGES, handleImageFallback } from '@/lib/category-images';
+import { matchesStatus } from '@/lib/constants';
+import { formatRelativeTime } from '@/lib/formatters';
+import { NEW_REPORT_PATH, reportPath } from '@/lib/navigation';
+import { ReportCategory, StatusFilter } from '@/types/report';
+import { HERO_PRIMARY, HERO_SECONDARY, HeroBanner } from '@/components/layout/hero-banner';
+import { Reveal } from '@/components/motion/reveal';
 import { ReportCard } from '@/components/reports/report-card';
-import { CardSkeleton } from '@/components/ui/skeleton';
+import { buttonClasses } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorPanel } from '@/components/ui/error-panel';
-import {
-  PlusCircle,
-  Clock,
-  Wrench,
-  CheckCircle2,
-  FileText,
-  MapPin,
-  ArrowRight,
-  Bell,
-  Map,
-} from 'lucide-react';
-import { CATEGORY_IMAGES, handleImageFallback } from '@/lib/category-images';
-import { ReportCategory } from '@/types/report';
-import { formatRelativeTime } from '@/lib/formatters';
+import { Magnetic } from '@/components/ui/magnetic';
+import { CardGridSkeleton, SkeletonHandoff, StatCardsSkeleton } from '@/components/ui/skeleton';
+import { StatCard } from '@/components/ui/stat-card';
+
+const TILES: [ReportCategory, string][] = [
+  ['road_damage', 'Roads & Potholes'],
+  ['streetlight', 'Lighting & Power'],
+  ['garbage_waste', 'Waste & Sanitation'],
+  ['water_leak', 'Water Main Leaks'],
+  ['drainage', 'Blocked Drainage'],
+  ['public_property', 'Parks & Property'],
+];
 
 export const CitizenDashboard: React.FC = () => {
   const { user } = useAuth();
+  const navigate = useNavigate();
 
-  // Fetch citizen reports
-  const {
-    data: reportsData,
-    isLoading: isReportsLoading,
-    isError: isReportsError,
-    refetch: refetchReports,
-  } = useQuery({
-    queryKey: ['citizen-reports', user?.id],
-    queryFn: () => reportService.getReports({ citizenId: user?.id, limit: 20 }),
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['citizen-reports', user?.id, 'recent'],
+    queryFn: () => reportService.getReports({ limit: 100, sortBy: 'createdAt', sortOrder: 'desc' }),
     enabled: Boolean(user?.id),
   });
-
-  // Fetch notifications
   const { data: notifications = [] } = useQuery({
     queryKey: ['notifications', user?.id],
     queryFn: () => (user ? notificationService.getNotifications(user.id) : []),
     enabled: Boolean(user?.id),
   });
 
-  const reports = reportsData?.data || [];
-
-  // Derive real statistics from citizen reports
-  const totalReports = reports.length;
-  const awaitingReview = reports.filter((r) => ['submitted', 'under_review'].includes(r.status)).length;
-  const inProgress = reports.filter((r) => ['assigned', 'in_progress'].includes(r.status)).length;
-  const resolved = reports.filter((r) => r.status === 'resolved').length;
-
-  const recentReports = reports.slice(0, 3);
-  const unreadNotifications = notifications.filter((n) => !n.isRead).slice(0, 3);
+  const reports = data?.data ?? [];
+  const total = data?.total ?? reports.length;
+  const count = (filter: StatusFilter) => reports.filter((r) => matchesStatus(r.status, filter)).length;
+  const unread = notifications.filter((n) => !n.isRead).slice(0, 3);
 
   return (
     <div className="space-y-6">
-      {/* Welcome Banner with Rich Hero Background Image */}
-      <div className="rounded-2xl bg-gradient-to-r from-teal-900 via-teal-950 to-ink-900 p-6 sm:p-8 text-white shadow-xl relative overflow-hidden border border-teal-800/40">
-        <img
-          src="/images/hero/citizen-hero.jpg"
-          alt="Neighborhood cityscape"
-          loading="lazy"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).style.display = 'none';
-          }}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-25 mix-blend-screen pointer-events-none"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-teal-950/80 via-teal-900/60 to-transparent pointer-events-none" />
-
-        <div className="relative z-10 max-w-2xl space-y-3">
-          <span className="inline-block rounded-full bg-teal-500/20 px-3 py-1 text-xs font-semibold text-teal-200 border border-teal-400/30">
-            Citizen Community Portal
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Hello, {user?.fullName || 'Resident'}!
-          </h1>
-          <p className="text-sm text-teal-100 leading-relaxed">
-            Spot a hazard or broken infrastructure in your neighborhood? Submit a report with photos
-            and GPS coordinates. We'll dispatch field teams to resolve it.
-          </p>
-          <div className="pt-2 flex flex-wrap gap-3">
-            <Link to="/citizen/reports/new">
-              <Button
-                variant="outline"
-                size="lg"
-                className="border-transparent bg-white text-teal-900 hover:bg-teal-50 hover:border-transparent hover:text-teal-900 font-semibold shadow-md"
-                leftIcon={<PlusCircle className="h-5 w-5 text-teal-700" />}
-              >
+      <HeroBanner
+        tone="teal"
+        image="/images/hero/citizen-hero.webp"
+        eyebrow="Citizen Community Portal"
+        title={`Hello, ${user?.fullName ?? 'neighbor'}!`}
+        text="Seen a hazard or something broken in your neighborhood? Send a photo and the location, and we will get it to the right field team."
+        actions={
+          <>
+            <Magnetic>
+              <Link to={NEW_REPORT_PATH} className={buttonClasses('outline', 'lg', HERO_PRIMARY)}>
+                <PlusCircle className="h-5 w-5" aria-hidden="true" />
                 Report an Issue
-              </Button>
+              </Link>
+            </Magnetic>
+            <Link to="/citizen/map" className={buttonClasses('outline', 'lg', HERO_SECONDARY)}>
+              <Map className="h-5 w-5" aria-hidden="true" />
+              Explore Issue Map
             </Link>
-            <Link to="/citizen/map">
-              <Button
-                variant="outline"
-                size="lg"
-                className="border-teal-400/50 bg-teal-800/40 text-white hover:bg-teal-700/50"
-                leftIcon={<Map className="h-5 w-5" />}
-              >
-                Explore Issue Map
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      {/* Explore & Report by Category with Visual Tiles */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold uppercase tracking-wider text-slate-500">
+      <section aria-labelledby="by-category" className="space-y-3">
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="by-category" className="text-sm font-bold uppercase tracking-wider text-slate-500">
             Report by Category
           </h2>
-          <span className="text-xs text-slate-400">Select a category to file quickly</span>
+          <span className="hidden text-xs text-slate-500 sm:inline">Pick one to start a report</span>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3">
-          {(
-            [
-              ['road_damage', 'Roads & Potholes'],
-              ['streetlight', 'Lighting & Power'],
-              ['garbage_waste', 'Waste & Sanitation'],
-              ['water_leak', 'Water Main Leaks'],
-              ['drainage', 'Blocked Drainage'],
-              ['public_property', 'Parks & Property'],
-            ] as const
-          ).map(([catKey, label]) => {
-            const catImage = CATEGORY_IMAGES[catKey as ReportCategory];
-            return (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+          {TILES.map(([category, label]) => (
+            <li key={category}>
               <Link
-                key={catKey}
-                to={`/citizen/reports/new?category=${catKey}`}
-                className="group relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-200/80 shadow-xs hover:shadow-md hover:border-teal-400 transition-all"
+                to={`${NEW_REPORT_PATH}?category=${category}`}
+                className="group relative block aspect-[4/3] overflow-hidden rounded-xl border border-slate-200/80 shadow-xs transition-all duration-200 hover:border-teal-400 hover:shadow-md"
               >
                 <img
-                  src={catImage.url}
-                  alt={label}
-                  onError={(e) => handleImageFallback(e, catKey)}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
+                  src={CATEGORY_IMAGES[category].url}
+                  alt=""
+                  onError={(e) => handleImageFallback(e, category)}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:group-hover:scale-100"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-ink-950/90 via-ink-900/40 to-transparent flex items-end p-2.5">
-                  <span className="text-xs font-semibold text-white leading-tight drop-shadow-xs group-hover:text-teal-200 transition-colors">
-                    {label}
-                  </span>
-                </div>
+                <span className="absolute inset-0 flex items-end bg-gradient-to-t from-ink-950/90 via-ink-900/30 to-transparent p-2.5 text-xs font-semibold leading-tight text-white">
+                  {label}
+                </span>
               </Link>
-            );
-          })}
-        </div>
-      </div>
+            </li>
+          ))}
+        </ul>
+      </section>
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="border-slate-200/90">
-          <CardContent className="pt-0 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Total Submitted</p>
-              <h3 className="text-2xl font-bold text-slate-900 mt-1">{totalReports}</h3>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
-              <FileText className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
+      {isError ? (
+        <ErrorPanel onRetry={refetch} message="Your reports did not load. Check your connection and try again." />
+      ) : (
+        <SkeletonHandoff loading={isLoading} label="Loading your totals" skeleton={<StatCardsSkeleton />}>
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <StatCard label="Total Submitted" value={total} icon={FileText} href="/citizen/reports" />
+            <StatCard label="Awaiting Review" value={count('waiting')} icon={Clock} tone="amber" href="/citizen/reports?status=waiting" />
+            <StatCard label="In Progress" value={count('working')} icon={Wrench} tone="teal" href="/citizen/reports?status=working" />
+            <StatCard label="Resolved" value={count('resolved')} icon={CheckCircle2} tone="emerald" href="/citizen/reports?status=resolved" />
+          </div>
+        </SkeletonHandoff>
+      )}
 
-        <Card className="border-slate-200/90">
-          <CardContent className="pt-0 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-amber-700">Awaiting Review</p>
-              <h3 className="text-2xl font-bold text-amber-900 mt-1">{awaitingReview}</h3>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Clock className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200/90">
-          <CardContent className="pt-0 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-teal-700">In Progress</p>
-              <h3 className="text-2xl font-bold text-teal-900 mt-1">{inProgress}</h3>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
-              <Wrench className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200/90">
-          <CardContent className="pt-0 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-emerald-700">Resolved</p>
-              <h3 className="text-2xl font-bold text-emerald-900 mt-1">{resolved}</h3>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Main content split: Recent Reports & Notifications */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Recent reports list (2 cols) */}
-        <div className="lg:col-span-2 space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900">My Recent Reports</h2>
-            {reports.length > 0 && (
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <section aria-labelledby="recent-reports" className="space-y-4 lg:col-span-2">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="recent-reports" className="text-lg font-bold text-slate-900">My Recent Reports</h2>
+            {total > 0 && (
               <Link
                 to="/citizen/reports"
-                className="text-xs font-semibold text-teal-600 hover:text-teal-800 flex items-center gap-1"
+                className="-my-2 flex items-center gap-1 rounded-lg py-2 text-xs font-semibold text-teal-700 hover:text-teal-800"
               >
-                <span>View all ({totalReports})</span>
-                <ArrowRight className="h-3.5 w-3.5" />
+                View all ({total})
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
               </Link>
             )}
           </div>
-
-          {isReportsLoading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <CardSkeleton />
-              <CardSkeleton />
-            </div>
-          ) : isReportsError ? (
-            <ErrorPanel onRetry={refetchReports} message="Unable to load your reports right now." />
-          ) : reports.length === 0 ? (
-            <EmptyState
-              title="No reports filed yet"
-              description="Have you noticed a pothole, street light outage, or garbage pile? Report it now and track repairs in real time."
-              actionText="File Your First Report"
-              onAction={() => (window.location.href = '/citizen/reports/new')}
-            />
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {recentReports.map((report) => (
-                <ReportCard
-                  key={report.id}
-                  report={report}
-                  detailUrl={`/citizen/reports/${report.id}`}
+          {!isError && (
+            <SkeletonHandoff
+              loading={isLoading}
+              label="Loading your reports"
+              skeleton={<CardGridSkeleton count={2} className="grid grid-cols-1 gap-4 sm:grid-cols-2" />}
+            >
+              {reports.length === 0 ? (
+                <EmptyState
+                  title="No reports filed yet"
+                  description="Noticed a pothole, a dark streetlight or a pile of garbage? Report it and follow the repair here."
+                  actionText="File Your First Report"
+                  onAction={() => navigate(NEW_REPORT_PATH)}
                 />
-              ))}
-            </div>
+              ) : (
+                <Reveal className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  {reports.slice(0, 4).map((report) => (
+                    <ReportCard key={report.id} report={report} detailUrl={reportPath('citizen', report.id)} />
+                  ))}
+                </Reveal>
+              )}
+            </SkeletonHandoff>
           )}
-        </div>
+        </section>
 
-        {/* Notifications preview (1 col) */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Bell className="h-4 w-4 text-teal-600" />
-              <span>Recent Updates</span>
-            </h3>
+        <section aria-labelledby="recent-updates" className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="recent-updates" className="flex items-center gap-2 text-lg font-bold text-slate-900">
+              <Bell className="h-4 w-4 text-teal-600" aria-hidden="true" />
+              Recent Updates
+            </h2>
             <Link
               to="/citizen/notifications"
-              className="text-xs font-semibold text-teal-600 hover:text-teal-800"
+              className="-my-2 rounded-lg py-2 text-xs font-semibold text-teal-700 hover:text-teal-800"
             >
               See all
             </Link>
           </div>
 
-          <Card className="border-slate-200/90 divide-y divide-slate-100 p-0 overflow-hidden">
-            {unreadNotifications.length === 0 ? (
-              <div className="p-6 text-center text-xs text-slate-400">
-                You're all caught up! No unread notifications.
-              </div>
+          <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+            {unread.length === 0 ? (
+              <p className="p-6 text-center text-xs text-slate-500">You're all caught up. No unread notifications.</p>
             ) : (
-              unreadNotifications.map((notif) => (
-                <div key={notif.id} className="p-4 hover:bg-slate-50 transition-colors">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs font-semibold text-slate-900">{notif.title}</p>
-                    <span className="text-[10px] text-slate-400">
-                      {formatRelativeTime(notif.createdAt)}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-1 leading-relaxed">{notif.message}</p>
-                  {notif.reportId && (
-                    <Link
-                      to={`/citizen/reports/${notif.reportId}`}
-                      className="mt-2 inline-flex items-center gap-1 text-[11px] font-medium text-teal-600 hover:text-teal-800"
-                    >
-                      <span>Check status</span>
-                      <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  )}
-                </div>
-              ))
+              <ul className="divide-y divide-slate-100">
+                {unread.map((n) => (
+                  <li key={n.id} className="relative p-4 text-xs transition-colors hover:bg-slate-50">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="font-semibold text-slate-900">
+                        {n.reportId ? (
+                          <Link to={reportPath('citizen', n.reportId)} className="after:absolute after:inset-0">
+                            {n.title}
+                          </Link>
+                        ) : (
+                          n.title
+                        )}
+                      </p>
+                      <span className="shrink-0 text-2xs text-slate-500">{formatRelativeTime(n.createdAt)}</span>
+                    </div>
+                    <p className="mt-1 leading-relaxed text-slate-600">{n.message}</p>
+                  </li>
+                ))}
+              </ul>
             )}
-          </Card>
+          </div>
 
-          {/* Quick Help Box */}
-          <div className="rounded-xl border border-teal-100 bg-teal-50/50 p-4 text-xs text-teal-900 space-y-2">
-            <h4 className="font-semibold flex items-center gap-1.5">
-              <MapPin className="h-4 w-4 text-teal-600" />
-              <span>Civic Tip</span>
-            </h4>
-            <p className="text-slate-600 leading-relaxed text-[11px]">
-              Attaching clear photos and accurate GPS location pins helps municipal field crews
-              identify and repair problems up to 40% faster.
+          <div className="rounded-2xl border border-teal-100 bg-teal-50/60 p-4 text-xs">
+            <h3 className="flex items-center gap-1.5 font-semibold text-teal-900">
+              <MapPin className="h-4 w-4 text-teal-600" aria-hidden="true" />
+              Civic Tip
+            </h3>
+            <p className="mt-1.5 leading-relaxed text-slate-600">
+              A clear photo and a pin on the exact spot save the crew a search when they arrive.
             </p>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

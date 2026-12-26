@@ -1,210 +1,202 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowRight, Bell, Check, CheckCheck } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { notificationService } from '@/services/notification-service';
 import { useToast } from '@/hooks/use-toast';
-import { Card } from '@/components/ui/card';
+import { notificationService } from '@/services/notification-service';
+import { parseApiError } from '@/lib/api-errors';
+import { formatDateTime, formatRelativeTime } from '@/lib/formatters';
+import { reportPath } from '@/lib/navigation';
+import { cn } from '@/lib/utils';
+import { Role } from '@/types/auth';
+import { Notification } from '@/types/notification';
 import { Button } from '@/components/ui/button';
-import { Breadcrumbs } from '@/components/ui/breadcrumbs';
 import { EmptyState } from '@/components/ui/empty-state';
-import { TableSkeleton } from '@/components/ui/skeleton';
 import { ErrorPanel } from '@/components/ui/error-panel';
-import { formatRelativeTime } from '@/lib/formatters';
-import { Bell, CheckCheck, ArrowRight } from 'lucide-react';
+import { PageHeader } from '@/components/ui/page-header';
+import { RowsSkeleton, SkeletonHandoff } from '@/components/ui/skeleton';
+import { Tabs } from '@/components/ui/tabs';
+
+const DAY = 86_400_000;
+const PAGE = 20;
+
+const EMPTY: Record<Role, string> = {
+  citizen: 'You will hear here when someone reviews, repairs or replies to a report of yours.',
+  worker: 'You will hear here when an administrator gives you a work order.',
+  admin: 'You will hear here about urgent new reports, reopened ones and repairs that need a check.',
+};
+
+/** Today, yesterday, or earlier, in the reader's own time zone. */
+function groupByDay(items: Notification[]) {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const groups: { label: string; items: Notification[] }[] = [
+    { label: 'Today', items: [] },
+    { label: 'Yesterday', items: [] },
+    { label: 'Earlier', items: [] },
+  ];
+  for (const item of items) {
+    const at = new Date(item.createdAt).getTime();
+    groups[at >= today ? 0 : at >= today - DAY ? 1 : 2].items.push(item);
+  }
+  return groups.filter((g) => g.items.length > 0);
+}
 
 export const NotificationsPage: React.FC = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
-
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
+  const [limit, setLimit] = useState(PAGE);
+  const key = ['notifications', user?.id];
 
   const { data: notifications = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['notifications-page', user?.id],
+    queryKey: key,
     queryFn: () => (user ? notificationService.getNotifications(user.id) : []),
     enabled: Boolean(user?.id),
   });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: key });
+  const onError = (err: unknown) => toast.error(parseApiError(err).message);
 
-  // Mark single as read
-  const markReadMutation = useMutation({
-    mutationFn: (id: string) => notificationService.markAsRead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['notifications', user?.id] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-page', user?.id] });
-    },
-  });
-
-  // Mark all as read
-  const markAllMutation = useMutation({
+  const markOne = useMutation({ mutationFn: notificationService.markAsRead, onSuccess: refresh, onError });
+  const markAll = useMutation({
     mutationFn: () => (user ? notificationService.markAllAsRead(user.id) : Promise.resolve()),
-    onSuccess: () => {
-      toast.success('All notifications marked as read.');
-      queryClient.invalidateQueries({ queryKey: ['notifications', user?.id] });
-      queryClient.invalidateQueries({ queryKey: ['notifications-page', user?.id] });
-    },
+    onSuccess: refresh,
+    onError,
   });
 
-  const filteredNotifications = notifications.filter((n) => {
-    if (filter === 'unread') return !n.isRead;
-    return true;
-  });
-
-  const unreadCount = notifications.filter((n) => !n.isRead).length;
-
-  const getReportUrl = (reportId?: string) => {
-    if (!reportId || !user) return '#';
-    switch (user.role) {
-      case 'citizen':
-        return `/citizen/reports/${reportId}`;
-      case 'worker':
-        return `/worker/assignments/${reportId}`;
-      case 'admin':
-        return `/admin/reports/${reportId}`;
-    }
-  };
-
-  const getBreadcrumbDashboard = () => {
-    if (!user) return '/dashboard';
-    switch (user.role) {
-      case 'citizen':
-        return '/citizen/dashboard';
-      case 'worker':
-        return '/worker/dashboard';
-      case 'admin':
-        return '/admin/dashboard';
-    }
-  };
+  if (!user) return null;
+  const unread = notifications.filter((n) => !n.isRead);
+  const matching = filter === 'unread' ? unread : notifications;
+  const groups = groupByDay(matching.slice(0, limit));
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto pb-12">
-      <Breadcrumbs
-        items={[
-          { label: 'Dashboard', href: getBreadcrumbDashboard() },
-          { label: 'Notifications' },
-        ]}
-      />
-
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-slate-200 pb-4">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Notifications & Alerts
-          </h1>
-          <p className="text-sm text-slate-500 mt-0.5">
-            Stay informed about your reports, assignment dispatches, and resolution progress.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {unreadCount > 0 && (
+    <div className="mx-auto max-w-4xl space-y-6">
+      <PageHeader
+        breadcrumbs={[{ label: 'Dashboard', href: `/${user.role}/dashboard` }, { label: 'Notifications' }]}
+        title="Notifications & Alerts"
+        description={
+          user.role === 'citizen'
+            ? 'What is happening with the problems you reported.'
+            : user.role === 'worker'
+              ? 'New work orders and changes to the ones you have.'
+              : 'Reports that need an administrator.'
+        }
+        actions={
+          unread.length > 0 && (
             <Button
               variant="outline"
               size="sm"
-              onClick={() => markAllMutation.mutate()}
-              isLoading={markAllMutation.isPending}
-              leftIcon={<CheckCheck className="h-4 w-4 text-teal-600" />}
-              className="text-xs"
+              onClick={() => markAll.mutate()}
+              isLoading={markAll.isPending}
+              leftIcon={<CheckCheck className="h-4 w-4 text-teal-600" aria-hidden="true" />}
             >
               Mark all as read
             </Button>
-          )}
-        </div>
-      </div>
+          )
+        }
+      />
+      <Tabs
+        label="Show"
+        size="sm"
+        value={filter}
+        onChange={(next) => {
+          setFilter(next);
+          setLimit(PAGE);
+        }}
+        items={[
+          { value: 'all', label: 'All Notifications', count: notifications.length },
+          { value: 'unread', label: 'Unread', count: unread.length },
+        ]}
+      />
 
-      {/* Filter tabs */}
-      <div className="flex items-center gap-2 border-b border-slate-200">
-        <button
-          onClick={() => setFilter('all')}
-          className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-colors ${
-            filter === 'all'
-              ? 'border-teal-600 text-teal-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          All Notifications ({notifications.length})
-        </button>
-        <button
-          onClick={() => setFilter('unread')}
-          className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-colors ${
-            filter === 'unread'
-              ? 'border-teal-600 text-teal-700'
-              : 'border-transparent text-slate-500 hover:text-slate-800'
-          }`}
-        >
-          Unread ({unreadCount})
-        </button>
-      </div>
-
-      {/* Notifications list */}
-      {isLoading ? (
-        <TableSkeleton rows={5} />
-      ) : isError ? (
-        <ErrorPanel onRetry={refetch} message="Failed to load notifications." />
-      ) : filteredNotifications.length === 0 ? (
-        <EmptyState
-          icon={Bell}
-          title={filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
-          description="You are completely up to date. Future updates on reports will appear here."
-        />
+      {isError ? (
+        <ErrorPanel onRetry={refetch} />
       ) : (
-        <Card className="border-slate-200/90 divide-y divide-slate-100 p-0 overflow-hidden shadow-sm">
-          {filteredNotifications.map((notif) => (
-            <div
-              key={notif.id}
-              className={`p-4 sm:p-5 transition-colors flex items-start justify-between gap-4 hover:bg-slate-50/80 ${
-                !notif.isRead ? 'bg-teal-50/20' : 'bg-white'
-              }`}
-            >
-              <div className="flex items-start gap-3.5">
-                <div
-                  className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${
-                    !notif.isRead
-                      ? 'bg-teal-100 text-teal-700'
-                      : 'bg-slate-100 text-slate-500'
-                  }`}
-                >
-                  <Bell className="h-4 w-4" />
-                </div>
-
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-sm font-semibold text-slate-900">{notif.title}</h4>
-                    {!notif.isRead && (
-                      <span className="h-2 w-2 rounded-full bg-teal-600 shrink-0" />
-                    )}
-                  </div>
-
-                  <p className="text-xs text-slate-600 leading-relaxed max-w-xl">
-                    {notif.message}
-                  </p>
-
-                  <div className="flex items-center gap-3 pt-1 text-[11px] text-slate-400">
-                    <span>{formatRelativeTime(notif.createdAt)}</span>
-                    {notif.reportId && (
-                      <Link
-                        to={getReportUrl(notif.reportId)}
-                        className="font-medium text-teal-600 hover:text-teal-800 inline-flex items-center gap-0.5"
+        <SkeletonHandoff loading={isLoading} label="Loading notifications" skeleton={<RowsSkeleton rows={5} />}>
+          {groups.length === 0 ? (
+            <EmptyState
+              icon={Bell}
+              title={filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
+              description={EMPTY[user.role]}
+            />
+          ) : (
+            <div className="space-y-6">
+              {groups.map((group) => (
+                <section key={group.label} aria-label={group.label}>
+                  <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{group.label}</h2>
+                  <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
+                    {group.items.map((n) => (
+                      <li
+                        key={n.id}
+                        className={cn(
+                          'relative flex items-start gap-3.5 p-4 transition-colors hover:bg-slate-50 sm:p-5',
+                          !n.isRead && 'bg-teal-50/40'
+                        )}
                       >
-                        <span>View related issue</span>
-                        <ArrowRight className="h-3 w-3" />
-                      </Link>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {!notif.isRead && (
-                <button
-                  onClick={() => markReadMutation.mutate(notif.id)}
-                  title="Mark as read"
-                  className="text-xs text-slate-400 hover:text-teal-700 shrink-0 p-1"
-                >
-                  <CheckCheck className="h-4 w-4" />
-                </button>
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+                            n.isRead ? 'bg-slate-100 text-slate-500' : 'bg-teal-100 text-teal-700'
+                          )}
+                        >
+                          <Bell className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                            {n.reportId ? (
+                              <Link
+                                to={reportPath(user.role, n.reportId)}
+                                onClick={() => !n.isRead && markOne.mutate(n.id)}
+                                className="after:absolute after:inset-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-teal-500"
+                              >
+                                {n.title}
+                              </Link>
+                            ) : (
+                              n.title
+                            )}
+                            {!n.isRead && (
+                              <span className="h-2 w-2 shrink-0 rounded-full bg-teal-600">
+                                <span className="sr-only">Unread</span>
+                              </span>
+                            )}
+                          </p>
+                          <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">{n.message}</p>
+                          <p className="mt-2 flex items-center gap-3 text-2xs text-slate-500">
+                            <span title={formatDateTime(n.createdAt)}>{formatRelativeTime(n.createdAt)}</span>
+                            {n.reportId && (
+                              <span aria-hidden="true" className="flex items-center gap-0.5 font-medium text-teal-700">
+                                View report
+                                <ArrowRight className="h-3 w-3" />
+                              </span>
+                            )}
+                          </p>
+                        </div>
+                        {!n.isRead && (
+                          <button
+                            type="button"
+                            onClick={() => markOne.mutate(n.id)}
+                            aria-label={`Mark "${n.title}" as read`}
+                            title="Mark as read"
+                            className="relative z-10 -mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-teal-700"
+                          >
+                            <Check className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
+              {matching.length > limit && (
+                <Button variant="outline" className="w-full" onClick={() => setLimit((n) => n + PAGE)}>
+                  Show older notifications ({matching.length - limit})
+                </Button>
               )}
             </div>
-          ))}
-        </Card>
+          )}
+        </SkeletonHandoff>
       )}
     </div>
   );

@@ -1,7 +1,8 @@
 """AI-assisted classification: category + priority.
 
 Primary path: Google Gemini (REST ``generateContent`` with a strict JSON
-response schema). Fallback path: deterministic keyword rules. Report
+response schema). If it does not answer, Groq is asked the same question.
+Fallback path: deterministic keyword rules. Report
 submission MUST NEVER fail because the AI provider is slow, down or
 misconfigured, so every network/parsing error here is swallowed and the
 deterministic rules take over.
@@ -28,6 +29,7 @@ from typing import Any
 from app.core.config import Settings, get_settings
 from app.core.enums import ReportCategory, ReportPriority
 from app.core.logging import get_logger
+from app.services import groq_service
 
 logger = get_logger(__name__)
 
@@ -57,7 +59,7 @@ class AiClassification:
     category: ReportCategory
     priority: ReportPriority
     confidence: float
-    source: str  # "gemini" or "deterministic"
+    source: str  # "gemini", "groq" or "deterministic"
 
 
 # ---------------------------------------------------------------------------
@@ -114,6 +116,9 @@ _PRIORITY_ORDER = {
 
 _ALLOWED_CATEGORIES = {c.value for c in ReportCategory}
 _ALLOWED_PRIORITIES = {p.value for p in ReportPriority}
+
+#: Sources that read the whole text, as opposed to the keyword rules.
+_AI_SOURCES = frozenset({"gemini", "groq"})
 
 
 def _max_priority(a: ReportPriority, b: ReportPriority) -> ReportPriority:
@@ -176,32 +181,33 @@ _GEMINI_SYSTEM_PROMPT = (
 )
 
 
-def _gemini_request_body(title: str, description: str) -> dict[str, Any]:
-    prompt = (
+_CLASSIFY_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "category": {"type": "string", "enum": sorted(_ALLOWED_CATEGORIES)},
+        "priority": {"type": "string", "enum": sorted(_ALLOWED_PRIORITIES)},
+        "confidence": {"type": "number"},
+    },
+    "required": ["category", "priority", "confidence"],
+}
+
+
+def _classify_prompt(title: str, description: str) -> str:
+    return (
         f"{_GEMINI_SYSTEM_PROMPT}\n\n"
         f"Title: {title}\n"
         f"Description: {description}\n"
     )
+
+
+def _gemini_request_body(title: str, description: str) -> dict[str, Any]:
+    prompt = _classify_prompt(title, description)
     return {
         "contents": [{"role": "user", "parts": [{"text": prompt}]}],
         "generationConfig": {
             "temperature": 0.1,
             "responseMimeType": "application/json",
-            "responseSchema": {
-                "type": "object",
-                "properties": {
-                    "category": {
-                        "type": "string",
-                        "enum": sorted(_ALLOWED_CATEGORIES),
-                    },
-                    "priority": {
-                        "type": "string",
-                        "enum": sorted(_ALLOWED_PRIORITIES),
-                    },
-                    "confidence": {"type": "number"},
-                },
-                "required": ["category", "priority", "confidence"],
-            },
+            "responseSchema": _CLASSIFY_SCHEMA,
         },
     }
 
@@ -218,12 +224,19 @@ def _parse_gemini_response(payload: dict[str, Any]) -> AiClassification | None:
     except json.JSONDecodeError:
         logger.warning("Gemini returned non-JSON payload")
         return None
+    return _to_classification(parsed, source="gemini")
 
+
+def _to_classification(
+    parsed: dict[str, Any], *, source: str
+) -> AiClassification | None:
+    """Check an AI answer; ``None`` when its values make no sense."""
     category = parsed.get("category")
     priority = parsed.get("priority")
     if category not in _ALLOWED_CATEGORIES or priority not in _ALLOWED_PRIORITIES:
         logger.warning(
-            "Gemini returned out-of-range values: category=%r priority=%r",
+            "%s returned out-of-range values: category=%r priority=%r",
+            source,
             category,
             priority,
         )
@@ -237,7 +250,7 @@ def _parse_gemini_response(payload: dict[str, Any]) -> AiClassification | None:
         category=ReportCategory(category),
         priority=ReportPriority(priority),
         confidence=confidence,
-        source="gemini",
+        source=source,
     )
 
 
@@ -278,28 +291,51 @@ def _call_gemini(
     return _parse_gemini_response(data)
 
 
+def _call_groq(
+    settings: Settings, *, title: str, description: str
+) -> AiClassification | None:
+    """The same question to the backup AI. ``None`` on any failure."""
+    try:
+        answer = groq_service.ask_json(
+            settings,
+            prompt=_classify_prompt(title, description),
+            schema=_CLASSIFY_SCHEMA,
+            timeout=settings.AI_TIMEOUT_SECONDS,
+        )
+    except (groq_service.GroqUnavailable, groq_service.GroqRejectedInput):
+        return None
+    return _to_classification(answer, source="groq")
+
+
 # ---------------------------------------------------------------------------
 # Cached classification
 # ---------------------------------------------------------------------------
 @lru_cache(maxsize=256)
 def _classify_cached(title: str, description: str) -> AiClassification:
-    """Classify once per unique input. Tries Gemini first; falls back."""
+    """Classify once per unique input: Gemini, then Groq, then keywords."""
     text = f"{title}\n{description}".strip()
     settings = get_settings()
 
-    if settings.gemini_configured:
+    providers = (
+        (settings.gemini_configured, _call_gemini),
+        (settings.groq_configured, _call_groq),
+    )
+    for configured, call in providers:
+        if not configured:
+            continue
         try:
-            result = _call_gemini(settings, title=title, description=description)
+            result = call(settings, title=title, description=description)
             if result is not None:
                 logger.info(
-                    "Gemini classified: category=%s priority=%s confidence=%.2f",
+                    "%s classified: category=%s priority=%s confidence=%.2f",
+                    result.source,
                     result.category.value,
                     result.priority.value,
                     result.confidence,
                 )
                 return result
         except Exception as exc:  # noqa: BLE001 - sanitised log, no re-raise
-            logger.warning("Gemini call raised: %s", type(exc).__name__)
+            logger.warning("AI call raised: %s", type(exc).__name__)
 
     # Deterministic fallback.
     cat_sug = _deterministic_category(text) if text else None
@@ -339,7 +375,7 @@ def suggest_category(
     return CategorySuggestion(
         category=classification.category,
         confidence=classification.confidence,
-        source="ai" if classification.source == "gemini" else "deterministic",
+        source="ai" if classification.source in _AI_SOURCES else "deterministic",
     )
 
 
@@ -352,7 +388,7 @@ def suggest_priority(
 ) -> ReportPriority:
     """AI-first priority. Vote-count escalation is layered on the base.
 
-    When Gemini is unavailable or returns something invalid, the deterministic
+    When no AI is available or it returns something invalid, the deterministic
     rule (per-category baseline + urgent/high keywords) decides. In both
     cases, enough votes can push the final value up but never pull it down.
     """
@@ -362,7 +398,7 @@ def suggest_priority(
     else:
         classification = None
 
-    if classification is not None and classification.source == "gemini":
+    if classification is not None and classification.source in _AI_SOURCES:
         base = classification.priority
     else:
         base = _deterministic_priority(category=category, text=text)

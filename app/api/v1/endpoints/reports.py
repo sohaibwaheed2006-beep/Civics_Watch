@@ -16,8 +16,11 @@ from app.api.deps import (
     CurrentUser,
     DbSession,
     PaginationDep,
+    SettingsDep,
     require_roles,
 )
+from app.api.v1.endpoints.report_photos import public_photo_url
+from app.core.config import Settings
 from app.core.enums import (
     ReportCategory,
     ReportPriority,
@@ -25,6 +28,7 @@ from app.core.enums import (
     UserRole,
 )
 from app.core.exceptions import PermissionDeniedError
+from app.models.user import User
 from app.schemas.common import ErrorResponse, MessageResponse, Page
 from app.schemas.report import (
     DuplicateCandidate,
@@ -59,6 +63,15 @@ Bbox = Annotated[
 ]
 
 
+StatusFilter = Annotated[
+    list[ReportStatus] | None,
+    Query(
+        alias="status",
+        description="Repeat it to match several, e.g. 'status=submitted&status=reopened'.",
+    ),
+]
+
+
 def _parse_bbox(bbox: str | None) -> tuple[float, float, float, float] | None:
     if bbox is None:
         return None
@@ -71,7 +84,9 @@ def _parse_bbox(bbox: str | None) -> tuple[float, float, float, float] | None:
     return (parts[0], parts[1], parts[2], parts[3])
 
 
-def _to_summary(report, vote_count: int) -> ReportSummary:
+def _to_summary(
+    report, vote_count: int, cover_photo_url: str | None = None, photo_count: int = 0
+) -> ReportSummary:
     return ReportSummary(
         id=report.id,
         title=report.title,
@@ -92,10 +107,29 @@ def _to_summary(report, vote_count: int) -> ReportSummary:
         deadline_at=report.deadline_at,
         resolved_at=report.resolved_at,
         vote_count=vote_count,
+        description=report.description,
+        location_text=report.location_text,
+        cover_photo_url=cover_photo_url,
+        photo_count=photo_count,
     )
 
 
-def _to_read(report, vote_count: int) -> ReportRead:
+def to_summaries(db, reports, votes, settings: Settings) -> list[ReportSummary]:
+    covers = report_service.list_photo_covers(db, [r.id for r in reports])
+    summaries = []
+    for report in reports:
+        cover, count = covers.get(report.id, (None, 0))
+        url = public_photo_url(cover, settings) if cover else None
+        summaries.append(
+            _to_summary(report, votes.get(report.id, 0), url, count)
+        )
+    return summaries
+
+
+def _to_read(report, vote_count: int, viewer: User) -> ReportRead:
+    # Why the automatic check closed a report helps staff judge it. Shown to
+    # the person who sent it in, it is only an accusation.
+    is_staff = UserRole(viewer.role) != UserRole.CITIZEN
     return ReportRead(
         id=report.id,
         title=report.title,
@@ -130,9 +164,9 @@ def _to_read(report, vote_count: int) -> ReportRead:
         resolution_photo_match_score=report.resolution_photo_match_score,
         resolution_flagged_for_review=report.resolution_flagged_for_review,
         resolution_review_reason=report.resolution_review_reason,
-        spam_score=report.spam_score,
-        spam_flagged=report.spam_flagged,
-        spam_reason=report.spam_reason,
+        spam_score=report.spam_score if is_staff else None,
+        spam_flagged=report.spam_flagged if is_staff else False,
+        spam_reason=report.spam_reason if is_staff else None,
         vote_count=vote_count,
     )
 
@@ -151,7 +185,7 @@ def create_report(
     db: DbSession, current_user: CurrentUser, payload: ReportCreate
 ) -> ReportRead:
     report = report_service.create_report(db, actor=current_user, payload=payload)
-    return _to_read(report, vote_count=0)
+    return _to_read(report, vote_count=0, viewer=current_user)
 
 
 @router.get(
@@ -163,9 +197,10 @@ def create_report(
 )
 def list_reports(
     db: DbSession,
+    settings: SettingsDep,
     current_user: CurrentUser,
     pagination: PaginationDep,
-    status_filter: Annotated[ReportStatus | None, Query(alias="status")] = None,
+    status_filter: StatusFilter = None,
     category: Annotated[ReportCategory | None, Query()] = None,
     priority: Annotated[ReportPriority | None, Query()] = None,
     department_id: Annotated[int | None, Query(ge=1)] = None,
@@ -181,6 +216,12 @@ def list_reports(
             description="Case-insensitive match on title, description or location.",
         ),
     ] = None,
+    unassigned: Annotated[
+        bool, Query(description="Only reports that no worker has been given.")
+    ] = False,
+    overdue: Annotated[
+        bool, Query(description="Only open reports past their deadline.")
+    ] = False,
 ) -> Page[ReportSummary]:
     role = UserRole(current_user.role)
     # Workers see their own queue by default; admins see everything.
@@ -204,11 +245,13 @@ def list_reports(
         date_to=date_to,
         bbox=_parse_bbox(bbox),
         search=search,
+        unassigned=unassigned,
+        overdue=overdue,
         sort_by=pagination.sort_by,
         descending=pagination.descending,
     )
     return Page[ReportSummary].create(
-        items=[_to_summary(r, votes.get(r.id, 0)) for r in items],
+        items=to_summaries(db, items, votes, settings),
         page=pagination.page,
         page_size=pagination.page_size,
         total_items=total,
@@ -224,6 +267,7 @@ def list_reports(
 )
 def list_my_reports(
     db: DbSession,
+    settings: SettingsDep,
     current_user: CurrentUser,
     pagination: PaginationDep,
 ) -> Page[ReportSummary]:
@@ -236,7 +280,7 @@ def list_my_reports(
         descending=pagination.descending,
     )
     return Page[ReportSummary].create(
-        items=[_to_summary(r, votes.get(r.id, 0)) for r in items],
+        items=to_summaries(db, items, votes, settings),
         page=pagination.page,
         page_size=pagination.page_size,
         total_items=total,
@@ -253,7 +297,7 @@ def list_my_reports(
 def list_map(
     db: DbSession,
     current_user: CurrentUser,
-    status_filter: Annotated[ReportStatus | None, Query(alias="status")] = None,
+    status_filter: StatusFilter = None,
     category: Annotated[ReportCategory | None, Query()] = None,
     bbox: Bbox = None,
     limit: Annotated[int, Query(ge=1, le=1000)] = 500,
@@ -311,7 +355,11 @@ def get_report(
             raise PermissionDeniedError(
                 "You cannot view reports outside your assignments or department."
             )
-    return _to_read(report, vote_count=report_service.vote_count(db, report_id=report.id))
+    return _to_read(
+        report,
+        vote_count=report_service.vote_count(db, report_id=report.id),
+        viewer=current_user,
+    )
 
 
 @router.get(
@@ -389,7 +437,11 @@ def update_report(
     report = report_service.update_report(
         db, actor=current_user, report_id=report_id, payload=payload
     )
-    return _to_read(report, vote_count=report_service.vote_count(db, report_id=report.id))
+    return _to_read(
+        report,
+        vote_count=report_service.vote_count(db, report_id=report.id),
+        viewer=current_user,
+    )
 
 
 @router.post(
@@ -412,7 +464,11 @@ def moderate_report(
     report = report_service.moderate_report(
         db, admin=admin, report_id=report_id, payload=payload
     )
-    return _to_read(report, vote_count=report_service.vote_count(db, report_id=report.id))
+    return _to_read(
+        report,
+        vote_count=report_service.vote_count(db, report_id=report.id),
+        viewer=admin,
+    )
 
 
 @router.delete(
@@ -467,4 +523,8 @@ def change_status(
     )
     db.commit()
     db.refresh(report)
-    return _to_read(report, vote_count=report_service.vote_count(db, report_id=report.id))
+    return _to_read(
+        report,
+        vote_count=report_service.vote_count(db, report_id=report.id),
+        viewer=current_user,
+    )

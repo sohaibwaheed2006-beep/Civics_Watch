@@ -44,8 +44,8 @@ def test_registration_succeeds_and_returns_the_user(
     assert response.status_code == 201, response.text
     body = response.json()
     assert body["id"] >= 1
-    assert body["full_name"] == "Ada Lovelace"
-    assert body["email"] == "ada@example.com"
+    assert body["full_name"] == "Alan Turing"
+    assert body["email"] == "alan@example.com"
     assert body["phone"] == "+1 555 0142"
     assert body["created_at"]
     assert body["updated_at"]
@@ -80,7 +80,7 @@ def test_duplicate_email_is_rejected_with_409(
 
 
 @pytest.mark.parametrize(
-    "variant", ["ADA@EXAMPLE.COM", "Ada@Example.Com", "  ada@example.com  "]
+    "variant", ["ALAN@EXAMPLE.COM", "Alan@Example.Com", "  alan@example.com  "]
 )
 def test_duplicate_detection_is_case_and_whitespace_insensitive(
     client: TestClient,
@@ -99,11 +99,11 @@ def test_duplicate_detection_is_case_and_whitespace_insensitive(
 def test_email_is_normalized_to_lower_case(
     client: TestClient, api_prefix: str, citizen_payload: dict[str, str]
 ) -> None:
-    payload = dict(citizen_payload, email="Grace.Hopper@Example.COM")
+    payload = dict(citizen_payload, email="George.Boole@Example.COM")
 
     body = client.post(f"{api_prefix}/auth/register", json=payload).json()
 
-    assert body["email"] == "grace.hopper@example.com"
+    assert body["email"] == "george.boole@example.com"
 
 
 def test_phone_is_optional(
@@ -197,7 +197,7 @@ def test_the_same_password_hashes_differently_for_two_users(
     client.post(f"{api_prefix}/auth/register", json=citizen_payload)
     client.post(
         f"{api_prefix}/auth/register",
-        json=dict(citizen_payload, email="grace@example.com"),
+        json=dict(citizen_payload, email="george@example.com"),
     )
 
     hashes = {user.password_hash for user in db.query(User).all()}
@@ -249,7 +249,7 @@ def test_login_accepts_a_differently_cased_email(
 ) -> None:
     response = client.post(
         f"{api_prefix}/auth/login",
-        json={"email": "ADA@EXAMPLE.COM", "password": citizen_payload["password"]},
+        json={"email": "ALAN@EXAMPLE.COM", "password": citizen_payload["password"]},
     )
 
     assert response.status_code == 200
@@ -338,7 +338,7 @@ def test_me_returns_the_profile_for_a_valid_token(
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["id"] == registered_citizen["id"]
-    assert body["email"] == "ada@example.com"
+    assert body["email"] == "alan@example.com"
     assert body["role"] == "citizen"
     assert "password" not in body
 
@@ -474,12 +474,12 @@ def test_profile_update_changes_name_and_phone(
     response = client.patch(
         f"{api_prefix}/auth/me",
         headers=auth_headers,
-        json={"full_name": "Ada King", "phone": "+44 20 7946 0958"},
+        json={"full_name": "Alan King", "phone": "+44 20 7946 0958"},
     )
 
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["full_name"] == "Ada King"
+    assert body["full_name"] == "Alan King"
     assert body["phone"] == "+44 20 7946 0958"
 
 
@@ -489,18 +489,18 @@ def test_profile_update_persists(
     client.patch(
         f"{api_prefix}/auth/me",
         headers=auth_headers,
-        json={"full_name": "Ada King"},
+        json={"full_name": "Alan King"},
     )
 
     body = client.get(f"{api_prefix}/auth/me", headers=auth_headers).json()
-    assert body["full_name"] == "Ada King"
+    assert body["full_name"] == "Alan King"
 
 
 def test_partial_update_leaves_other_fields_untouched(
     client: TestClient, api_prefix: str, auth_headers: dict[str, str]
 ) -> None:
     response = client.patch(
-        f"{api_prefix}/auth/me", headers=auth_headers, json={"full_name": "Ada K."}
+        f"{api_prefix}/auth/me", headers=auth_headers, json={"full_name": "Alan K."}
     )
 
     assert response.json()["phone"] == "+1 555 0142"
@@ -524,7 +524,7 @@ def test_profile_update_refreshes_updated_at(
     registered_citizen: dict[str, object],
 ) -> None:
     response = client.patch(
-        f"{api_prefix}/auth/me", headers=auth_headers, json={"full_name": "Ada King"}
+        f"{api_prefix}/auth/me", headers=auth_headers, json={"full_name": "Alan King"}
     )
 
     assert response.json()["updated_at"] >= str(registered_citizen["updated_at"])
@@ -585,13 +585,13 @@ def test_role_survives_an_escalation_attempt(
     client.patch(
         f"{api_prefix}/auth/me",
         headers=auth_headers,
-        json={"full_name": "Ada King", "role": "admin"},
+        json={"full_name": "Alan King", "role": "admin"},
     )
 
     stored = db.get(User, int(registered_citizen["id"]))
     assert stored is not None
     assert stored.role == "citizen"
-    assert stored.full_name == "Ada Lovelace", "the rejected body must not apply"
+    assert stored.full_name == "Alan Turing", "the rejected body must not apply"
 
 
 # ---------------------------------------------------------------------------
@@ -777,7 +777,7 @@ def test_users_only_see_and_edit_their_own_profile(
     client: TestClient, api_prefix: str, citizen_payload: dict[str, str]
 ) -> None:
     client.post(f"{api_prefix}/auth/register", json=citizen_payload)
-    second = dict(citizen_payload, email="grace@example.com", full_name="Grace Hopper")
+    second = dict(citizen_payload, email="george@example.com", full_name="George Boole")
     client.post(f"{api_prefix}/auth/register", json=second)
 
     def token_for(email: str) -> str:
@@ -788,20 +788,20 @@ def test_users_only_see_and_edit_their_own_profile(
         assert response.status_code == 200, response.text
         return response.json()["access_token"]
 
-    ada_headers = {"Authorization": f"Bearer {token_for('ada@example.com')}"}
-    grace_headers = {"Authorization": f"Bearer {token_for('grace@example.com')}"}
+    alan_headers = {"Authorization": f"Bearer {token_for('alan@example.com')}"}
+    george_headers = {"Authorization": f"Bearer {token_for('george@example.com')}"}
 
     client.patch(
-        f"{api_prefix}/auth/me", headers=grace_headers, json={"full_name": "Grace M. H."}
+        f"{api_prefix}/auth/me", headers=george_headers, json={"full_name": "George B."}
     )
 
-    ada = client.get(f"{api_prefix}/auth/me", headers=ada_headers).json()
-    grace = client.get(f"{api_prefix}/auth/me", headers=grace_headers).json()
+    alan = client.get(f"{api_prefix}/auth/me", headers=alan_headers).json()
+    george = client.get(f"{api_prefix}/auth/me", headers=george_headers).json()
 
-    assert ada["email"] == "ada@example.com"
-    assert ada["full_name"] == "Ada Lovelace", "Grace's edit must not touch Ada"
-    assert grace["full_name"] == "Grace M. H."
-    assert ada["id"] != grace["id"]
+    assert alan["email"] == "alan@example.com"
+    assert alan["full_name"] == "Alan Turing", "George's edit must not touch Alan"
+    assert george["full_name"] == "George B."
+    assert alan["id"] != george["id"]
 
 
 def test_auth_endpoints_are_documented_in_openapi(

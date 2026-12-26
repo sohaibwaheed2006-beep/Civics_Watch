@@ -44,8 +44,8 @@ DEFAULT_SORT_FIELD = "id"
 def normalize_email(email: str) -> str:
     """Canonical form used for both storage and lookup.
 
-    Lower-cased and trimmed, so ``" Ada@Example.COM "`` and
-    ``"ada@example.com"`` resolve to the same account and cannot both be
+    Lower-cased and trimmed, so ``" Alan@Example.COM "`` and
+    ``"alan@example.com"`` resolve to the same account and cannot both be
     registered.
     """
     return email.strip().lower()

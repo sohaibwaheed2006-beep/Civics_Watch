@@ -11,7 +11,7 @@ from typing import Sequence
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from app.core.enums import NotificationType
+from app.core.enums import NotificationType, UserRole
 from app.core.exceptions import NotFoundError, PermissionDeniedError
 from app.core.logging import get_logger
 from app.db.base import utcnow
@@ -22,6 +22,7 @@ logger = get_logger(__name__)
 
 __all__ = [
     "create_notification",
+    "notify_admins",
     "list_for_user",
     "count_unread",
     "mark_read",
@@ -51,6 +52,40 @@ def create_notification(
     if flush:
         db.flush()
     return notification
+
+
+def notify_admins(
+    db: Session,
+    *,
+    notification_type: NotificationType,
+    title: str,
+    message: str,
+    report_id: int | None = None,
+    exclude_user_id: int | None = None,
+) -> int:
+    """Tell every active admin. Returns how many were told.
+
+    Everyone who can act is told, not just the first admin on record: that one
+    may be on leave. ``exclude_user_id`` leaves out the admin who caused it.
+    """
+    stmt = select(User.id).where(
+        User.role == UserRole.ADMIN, User.is_active.is_(True)
+    )
+    if exclude_user_id is not None:
+        stmt = stmt.where(User.id != exclude_user_id)
+    admin_ids = db.execute(stmt).scalars().all()
+    for admin_id in admin_ids:
+        create_notification(
+            db,
+            user_id=admin_id,
+            notification_type=notification_type,
+            title=title,
+            message=message,
+            report_id=report_id,
+            flush=False,
+        )
+    db.flush()
+    return len(admin_ids)
 
 
 def list_for_user(

@@ -48,7 +48,7 @@ FullName = Annotated[
         min_length=2,
         max_length=255,
         description="The user's display name.",
-        examples=["Ada Lovelace"],
+        examples=["Alan Turing"],
     ),
 ]
 

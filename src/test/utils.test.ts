@@ -10,10 +10,13 @@ import {
 import {
   canCreateReport,
   canEditReport,
+  canReopenReport,
+  canUpvoteReport,
   canWithdrawReport,
   getPermittedStatusTransitions,
 } from '@/lib/permissions';
 import { parseApiError } from '@/lib/api-errors';
+import { fillDays } from '@/services/analytics-service';
 import { User } from '@/types/auth';
 import { Report } from '@/types/report';
 
@@ -104,6 +107,18 @@ describe('Permission and Access Rules', () => {
     expect(canWithdrawReport(citizenUser, inProgressReport)).toBe(false);
   });
 
+  it('lets citizens back other reports, and reopen only their own finished ones', () => {
+    const otherCitizen: User = { ...citizenUser, id: 'user-c2' };
+    expect(canUpvoteReport(citizenUser, sampleReport)).toBe(false);
+    expect(canUpvoteReport(otherCitizen, sampleReport)).toBe(true);
+    expect(canUpvoteReport(adminUser, sampleReport)).toBe(false);
+
+    const resolved: Report = { ...sampleReport, status: 'resolved' };
+    expect(canReopenReport(citizenUser, resolved)).toBe(true);
+    expect(canReopenReport(citizenUser, sampleReport)).toBe(false);
+    expect(canReopenReport(otherCitizen, resolved)).toBe(false);
+  });
+
   it('computes permitted status transitions per role', () => {
     const adminTransitions = getPermittedStatusTransitions(adminUser, 'submitted');
     expect(adminTransitions).toContain('under_review');
@@ -133,6 +148,25 @@ describe('API Error Parser', () => {
     };
     const parsed = parseApiError(axiosNetworkErr);
     expect(parsed.isNetworkError).toBe(true);
-    expect(parsed.message).toContain('Cannot reach the server');
+    expect(parsed.message).toContain('could not be reached');
+  });
+});
+
+describe('Chart days', () => {
+  it('puts quiet days back as zeros', () => {
+    const points = [
+      { date: '2026-03-01', submitted: 2, resolved: 0 },
+      { date: '2026-03-04', submitted: 1, resolved: 3 },
+    ];
+    const days = fillDays(points, '2026-02-28', '2026-03-05');
+    expect(days.map((d) => d.date)).toEqual([
+      '2026-02-28', '2026-03-01', '2026-03-02', '2026-03-03', '2026-03-04', '2026-03-05',
+    ]);
+    expect(days[2]).toEqual({ date: '2026-03-02', submitted: 0, resolved: 0 });
+    expect(days[4]).toEqual(points[1]);
+  });
+
+  it('stays empty when there is nothing to show', () => {
+    expect(fillDays([])).toEqual([]);
   });
 });

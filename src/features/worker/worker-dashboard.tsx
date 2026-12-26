@@ -1,276 +1,114 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { useAuth } from '@/hooks/use-auth';
 import { useQuery } from '@tanstack/react-query';
-import { assignmentService } from '@/services/assignment-service';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { StatusBadge } from '@/components/data-display/status-badge';
-import { PriorityBadge } from '@/components/data-display/priority-badge';
-import { CardSkeleton } from '@/components/ui/skeleton';
+import { AlertTriangle, ArrowRight, CheckCircle2, ClipboardList, Clock, Map, Wrench } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
+import { reportService } from '@/services/report-service';
+import { isOpenStatus, matchesStatus } from '@/lib/constants';
+import { reportPath } from '@/lib/navigation';
+import { StatusFilter } from '@/types/report';
+import { HERO_PRIMARY, HERO_SECONDARY, HeroBanner } from '@/components/layout/hero-banner';
+import { Reveal } from '@/components/motion/reveal';
+import { ReportCard } from '@/components/reports/report-card';
+import { buttonClasses } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorPanel } from '@/components/ui/error-panel';
-import { formatCategory, formatDate } from '@/lib/formatters';
-import { getCategoryCoverImage, handleImageFallback } from '@/lib/category-images';
-import {
-  ClipboardList,
-  Clock,
-  Wrench,
-  CheckCircle2,
-  AlertTriangle,
-  MapPin,
-  Map,
-  ArrowRight,
-  Navigation,
-} from 'lucide-react';
+import { Magnetic } from '@/components/ui/magnetic';
+import { CardGridSkeleton, SkeletonHandoff, StatCardsSkeleton } from '@/components/ui/skeleton';
+import { StatCard } from '@/components/ui/stat-card';
+
+const STATS_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5';
+const JOBS_GRID = 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3';
 
 export const WorkerDashboard: React.FC = () => {
   const { user } = useAuth();
-
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['worker-dashboard-assignments', user?.id],
-    queryFn: () => (user ? assignmentService.getWorkerAssignments(user.id, { limit: 20 }) : Promise.reject()),
+    queryKey: ['worker-jobs', user?.id, 'dashboard'],
+    queryFn: () => reportService.getReports({ limit: 100, sortBy: 'urgency' }),
     enabled: Boolean(user?.id),
   });
 
-  const assignments = data?.data || [];
-
-  const totalAssigned = assignments.length;
-  const awaitingAction = assignments.filter((a) => a.status === 'assigned').length;
-  const inProgress = assignments.filter((a) => a.status === 'in_progress').length;
-  const completed = assignments.filter((a) => a.status === 'resolved').length;
-  const overdue = assignments.filter((a) => a.isOverdue && a.status !== 'resolved').length;
-
-  const urgentTasks = assignments
-    .filter((a) => a.status !== 'resolved')
-    .slice(0, 3);
+  const jobs = data?.data ?? [];
+  const open = jobs.filter((r) => isOpenStatus(r.status));
+  const count = (filter: StatusFilter) => jobs.filter((r) => matchesStatus(r.status, filter)).length;
+  const overdue = open.filter((r) => r.deadline && new Date(r.deadline).getTime() < Date.now()).length;
 
   return (
     <div className="space-y-6">
-      {/* Worker Greeting Banner with Field Operations Photo */}
-      <div className="rounded-2xl bg-gradient-to-r from-amber-900 via-amber-950 to-ink-900 p-6 sm:p-8 text-white shadow-xl relative overflow-hidden border border-amber-800/40">
-        <img
-          src="/images/hero/worker-hero.jpg"
-          alt="Field operations crew at work"
-          loading="lazy"
-          onError={(e) => {
-            (e.currentTarget as HTMLImageElement).style.display = 'none';
-          }}
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-25 mix-blend-screen pointer-events-none"
-        />
-        <div className="absolute inset-0 bg-gradient-to-r from-amber-950/80 via-amber-900/60 to-transparent pointer-events-none" />
-        <div className="relative z-10 max-w-2xl space-y-3">
-          <span className="inline-block rounded-full bg-amber-500/20 px-3 py-1 text-xs font-semibold text-amber-200 border border-amber-400/30">
-            Field Technician Portal &bull; {user?.departmentName || 'Public Works'}
-          </span>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Welcome, {user?.fullName || 'Technician'}!
-          </h1>
-          <p className="text-sm text-amber-100 leading-relaxed">
-            Here are your dispatched maintenance orders. Inspect details, view navigation directions,
-            and log your repair resolutions directly from the field.
-          </p>
-          <div className="pt-2 flex flex-wrap gap-3">
-            <Link to="/worker/assignments">
-              <Button
-                variant="outline"
-                size="lg"
-                className="border-transparent bg-white text-amber-900 hover:bg-amber-50 hover:border-transparent hover:text-amber-900 font-semibold shadow-md"
-                leftIcon={<ClipboardList className="h-5 w-5 text-amber-700" />}
-              >
-                View All Work Orders ({totalAssigned})
-              </Button>
+      <HeroBanner
+        tone="amber"
+        image="/images/hero/worker-hero.webp"
+        eyebrow={`Field Technician Portal • ${user?.departmentName || 'Public Works'}`}
+        title={`Welcome, ${user?.fullName ?? 'technician'}!`}
+        text="These are the repairs assigned to you. Open one for the details and directions, and record the result while you are on site."
+        actions={
+          <>
+            <Magnetic>
+              <Link to="/worker/assignments" className={buttonClasses('outline', 'lg', HERO_PRIMARY)}>
+                <ClipboardList className="h-5 w-5" aria-hidden="true" />
+                View Work Orders{isLoading || isError ? '' : ` (${open.length})`}
+              </Link>
+            </Magnetic>
+            <Link to="/worker/map" className={buttonClasses('outline', 'lg', HERO_SECONDARY)}>
+              <Map className="h-5 w-5" aria-hidden="true" />
+              Open Field Map
             </Link>
-            <Link to="/worker/map">
-              <Button
-                variant="outline"
-                size="lg"
-                className="border-amber-400/50 bg-amber-800/40 text-white hover:bg-amber-700/50"
-                leftIcon={<Map className="h-5 w-5" />}
-              >
-                Open Field Map
-              </Button>
-            </Link>
-          </div>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <Card className="border-slate-200/90">
-          <CardContent className="pt-0 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">Total Work Orders</p>
-              <h3 className="text-2xl font-bold text-slate-900 mt-1">{totalAssigned}</h3>
+      {isError ? (
+        <ErrorPanel onRetry={refetch} message="Your work orders did not load. Check your connection and try again." />
+      ) : (
+        <SkeletonHandoff
+          loading={isLoading}
+          label="Loading your work orders"
+          skeleton={
+            <div className="space-y-6">
+              <StatCardsSkeleton count={5} className={STATS_GRID} />
+              <CardGridSkeleton count={3} className={JOBS_GRID} />
             </div>
-            <div className="h-10 w-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center">
-              <ClipboardList className="h-5 w-5" />
+          }
+        >
+          <div className="space-y-6">
+            <div className={STATS_GRID}>
+              <StatCard label="Total Work Orders" value={data?.total ?? jobs.length} icon={ClipboardList} href="/worker/assignments?status=all" />
+              <StatCard label="Awaiting Action" value={count('to_start')} icon={Clock} tone="amber" href="/worker/assignments?status=to_start" />
+              <StatCard label="In Progress" value={count('in_progress')} icon={Wrench} tone="teal" href="/worker/assignments?status=in_progress" />
+              <StatCard label="Completed" value={count('resolved')} icon={CheckCircle2} tone="emerald" href="/worker/assignments?status=resolved" />
+              <StatCard label="Overdue" value={overdue} icon={AlertTriangle} tone="rose" href="/worker/assignments?attention=overdue" className="max-md:col-span-2" />
             </div>
-          </CardContent>
-        </Card>
 
-        <Card className="border-slate-200/90">
-          <CardContent className="pt-0 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-amber-700">Awaiting Action</p>
-              <h3 className="text-2xl font-bold text-amber-900 mt-1">{awaitingAction}</h3>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Clock className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200/90">
-          <CardContent className="pt-0 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-teal-700">In Progress</p>
-              <h3 className="text-2xl font-bold text-teal-900 mt-1">{inProgress}</h3>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
-              <Wrench className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200/90">
-          <CardContent className="pt-0 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-emerald-700">Completed</p>
-              <h3 className="text-2xl font-bold text-emerald-900 mt-1">{completed}</h3>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <CheckCircle2 className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border-slate-200/90">
-          <CardContent className="pt-0 flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-rose-700">Overdue SLA</p>
-              <h3 className="text-2xl font-bold text-rose-900 mt-1">{overdue}</h3>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Immediate Attention Tasks */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900">
-            Immediate Action Orders
-          </h2>
-          {assignments.length > 0 && (
-            <Link
-              to="/worker/assignments"
-              className="text-xs font-semibold text-teal-600 hover:text-teal-800 flex items-center gap-1"
-            >
-              <span>All work orders</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          )}
-        </div>
-
-        {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <CardSkeleton />
-            <CardSkeleton />
-            <CardSkeleton />
-          </div>
-        ) : isError ? (
-          <ErrorPanel onRetry={refetch} message="Failed to load your work orders." />
-        ) : urgentTasks.length === 0 ? (
-          <EmptyState
-            title="All tasks completed!"
-            description="You currently have no pending tasks awaiting inspection or repair."
-          />
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {urgentTasks.map((assignment) => {
-              const photoUrl =
-                assignment.report.photos && assignment.report.photos.length > 0
-                  ? assignment.report.photos[0].url
-                  : getCategoryCoverImage(assignment.report.category);
-
-              return (
-                <Card
-                  key={assignment.id}
-                  hoverEffect
-                  className="flex flex-col justify-between group overflow-hidden border-slate-200/90 hover:border-amber-400"
-                >
-                  <div>
-                    {/* Card photo header */}
-                    <div className="relative aspect-[16/9] -mx-5 -mt-5 mb-3 bg-slate-100 overflow-hidden border-b border-slate-100">
-                      <img
-                        src={photoUrl}
-                        alt={assignment.report.title}
-                        onError={(e) => {
-                          const target = e.currentTarget as HTMLImageElement;
-                          const catCover = getCategoryCoverImage(assignment.report.category);
-                          if (target.src !== catCover) {
-                            target.src = catCover;
-                          } else {
-                            handleImageFallback(e, assignment.report.category);
-                          }
-                        }}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        loading="lazy"
-                      />
-                      <div className="absolute top-2.5 left-2.5">
-                        <StatusBadge status={assignment.report.status} size="sm" />
-                      </div>
-                      <div className="absolute top-2.5 right-2.5">
-                        <PriorityBadge priority={assignment.report.priority} size="sm" />
-                      </div>
-                    </div>
-
-                    <h3 className="text-sm font-semibold text-slate-900 group-hover:text-amber-700 transition-colors line-clamp-1">
-                      {assignment.report.title}
-                    </h3>
-
-                    <p className="text-xs text-slate-600 mt-1 line-clamp-2">
-                      {assignment.report.description}
-                    </p>
-
-                  <div className="mt-3 space-y-1.5 text-xs text-slate-500 border-t border-slate-100 pt-2.5">
-                    <div className="flex items-center gap-1.5">
-                      <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                      <span className="truncate">{assignment.report.address}</span>
-                    </div>
-                    <div className="flex items-center justify-between text-[11px]">
-                      <span>{formatCategory(assignment.report.category)}</span>
-                      <span>Assigned {formatDate(assignment.assignedAt)}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between">
-                  <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${assignment.report.latitude},${assignment.report.longitude}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900"
+            <section aria-labelledby="action-orders" className="space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="action-orders" className="text-lg font-bold text-slate-900">Immediate Action Orders</h2>
+                {open.length > 0 && (
+                  <Link
+                    to="/worker/assignments"
+                    className="-my-2 flex items-center gap-1 rounded-lg py-2 text-xs font-semibold text-teal-700 hover:text-teal-800"
                   >
-                    <Navigation className="h-3.5 w-3.5 text-teal-600" />
-                    <span>Navigate</span>
-                  </a>
-
-                  <Link to={`/worker/assignments/${assignment.report.id}`}>
-                    <Button size="sm" rightIcon={<ArrowRight className="h-3.5 w-3.5" />}>
-                      Open Order
-                    </Button>
+                    All work orders
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-        )}
-      </div>
+                )}
+              </div>
+              {open.length === 0 ? (
+                <EmptyState
+                  icon={CheckCircle2}
+                  title="All work orders are done"
+                  description="New jobs will appear here as soon as an administrator assigns them to you."
+                />
+              ) : (
+                <Reveal className={JOBS_GRID}>
+                  {open.slice(0, 6).map((report) => (
+                    <ReportCard key={report.id} report={report} detailUrl={reportPath('worker', report.id)} job />
+                  ))}
+                </Reveal>
+              )}
+            </section>
+          </div>
+        </SkeletonHandoff>
+      )}
     </div>
   );
 };

@@ -42,7 +42,7 @@ PRIORITY_SLA_MULTIPLIER: dict[ReportPriority, float] = {
 
 
 #: Statuses that still count as "open" when identifying overdue reports.
-_OPEN_STATUSES: tuple[ReportStatus, ...] = (
+OPEN_STATUSES: tuple[ReportStatus, ...] = (
     ReportStatus.SUBMITTED,
     ReportStatus.UNDER_REVIEW,
     ReportStatus.ASSIGNED,
@@ -89,7 +89,7 @@ def list_overdue_reports(
             and_(
                 Report.deadline_at.is_not(None),
                 Report.deadline_at < now,
-                Report.status.in_(_OPEN_STATUSES),
+                Report.status.in_(OPEN_STATUSES),
             )
         )
         .order_by(Report.deadline_at.asc())

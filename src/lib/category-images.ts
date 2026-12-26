@@ -1,56 +1,22 @@
 import { ReportCategory } from '@/types/report';
 
-// Every cover image is now self-hosted from `public/images/categories/`.
-// External hotlinks (previously Unsplash) were removed: they can rate-limit,
-// go down, or silently drift to an unrelated photo in production — which had
-// already happened to several IDs. `url` and `fallback` point at the same
-// bundled asset; `handleImageFallback` degrades to an inline SVG if even that
-// fails to load (e.g. the file is missing from the deploy).
-export const CATEGORY_IMAGES: Record<ReportCategory, { url: string; fallback: string; alt: string }> = {
-  road_damage: {
-    url: '/images/categories/road_damage.jpg',
-    fallback: '/images/categories/road_damage.jpg',
-    alt: 'Road surface damage and asphalt maintenance',
-  },
-  streetlight: {
-    url: '/images/categories/streetlight.jpg',
-    fallback: '/images/categories/streetlight.jpg',
-    alt: 'Streetlight and municipal electrical infrastructure',
-  },
-  garbage_waste: {
-    url: '/images/categories/garbage_waste.jpg',
-    fallback: '/images/categories/garbage_waste.jpg',
-    alt: 'Sanitation, municipal waste, and litter containment',
-  },
-  water_leak: {
-    url: '/images/categories/water_leak.jpg',
-    fallback: '/images/categories/water_leak.jpg',
-    alt: 'Water gushing from a leaking metal water pipe',
-  },
-  drainage: {
-    url: '/images/categories/drainage.jpg',
-    fallback: '/images/categories/drainage.jpg',
-    alt: 'A curbside storm drain blocked with standing water and debris',
-  },
-  public_property: {
-    url: '/images/categories/public_property.jpg',
-    fallback: '/images/categories/public_property.jpg',
-    alt: 'Public property, parks, railings, and civic assets',
-  },
-  other: {
-    url: '/images/categories/other.jpg',
-    fallback: '/images/categories/other.jpg',
-    alt: 'Neighborhood civic infrastructure',
-  },
+// One photo per category, kept in public/images so nothing depends on another
+// website. Sources and licences: docs/PHOTO_CREDITS.md.
+export const CATEGORY_IMAGES: Record<ReportCategory, { url: string; alt: string }> = {
+  road_damage: { url: '/images/categories/road_damage.webp', alt: 'A pothole at the edge of a cracked road' },
+  streetlight: { url: '/images/categories/streetlight.webp', alt: 'Streetlights that are not lit' },
+  garbage_waste: { url: '/images/categories/garbage_waste.webp', alt: 'Rubbish bags piled around a full street bin' },
+  water_leak: { url: '/images/categories/water_leak.webp', alt: 'Water spraying from a broken pipe joint' },
+  drainage: { url: '/images/categories/drainage.webp', alt: 'Water standing around a roadside storm drain' },
+  public_property: { url: '/images/categories/public_property.webp', alt: 'A public walkway with missing boards' },
+  other: { url: '/images/categories/other.webp', alt: 'A fallen tree that has torn up the sidewalk' },
 };
 
-// Department banners, keyed to the three canonical seeded departments
-// (see mock-data.ts). All self-hosted — the previous Unsplash IDs had drifted
-// to unrelated or dead images (clouds / a blank grey / an engineering workshop).
+/** Keyed by the demo ids; real departments are matched by name below. */
 export const DEPARTMENT_IMAGES: Record<string, string> = {
-  'dept-1': '/images/departments/electrical.jpg', // Electrical
-  'dept-2': '/images/categories/water_leak.jpg', // Plumbing / Water
-  'dept-3': '/images/departments/general_works.jpg', // General Works (default)
+  'dept-1': '/images/departments/electrical.webp',
+  'dept-2': '/images/departments/plumbing.webp',
+  'dept-3': '/images/departments/general_works.webp',
 };
 
 export const USER_AVATARS: Record<string, string> = {};

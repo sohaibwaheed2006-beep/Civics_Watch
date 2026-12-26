@@ -22,7 +22,7 @@ import plugin from 'tailwindcss/plugin';
 // ---------------------------------------------------------------------------
 const ACCENTS = [
   'teal', 'emerald', 'amber', 'rose', 'indigo',
-  'blue', 'sky', 'purple', 'red', 'yellow',
+  'blue', 'sky', 'purple', 'red', 'yellow', 'orange',
 ];
 const TINT_DARK = { 50: 950, 100: 900, 200: 800, 300: 700 };
 const INK_DARK = { 600: 400, 700: 300, 800: 200, 900: 100, 950: 50 };
@@ -60,18 +60,9 @@ const accentVariables = (dark) => {
   return vars;
 };
 
-// Elevation helpers. `shade(a)` is a shadow layer whose colour and strength
-// follow the theme; `buttonShadow` builds the gloss + glow for solid buttons.
+// Elevation helper: a shadow layer whose colour and strength follow the theme.
 const shade = (alpha) =>
   `rgb(var(--shadow-color) / calc(${alpha} * var(--shadow-strength)))`;
-const buttonShadow = (rgb, hover) =>
-  [
-    'inset 0 1px 0 0 rgb(255 255 255 / 0.2)',
-    `0 1px 2px 0 ${shade(0.18)}`,
-    hover
-      ? `0 8px 18px -6px rgb(${rgb} / 0.5)`
-      : `0 4px 10px -4px rgb(${rgb} / 0.4)`,
-  ].join(', ');
 
 /** @type {import('tailwindcss').Config} */
 export default {
@@ -85,10 +76,10 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        // Inter is loaded in index.html but was never wired into Tailwind, so
-        // the app fell back to the system font. Make Inter the default sans
-        // stack (with graceful system fallbacks) so typography is consistent.
+        // Inter is bundled with the app (see src/main.tsx), so it also loads
+        // on networks that block font CDNs.
         sans: [
+          '"Inter Variable"',
           'Inter',
           'ui-sans-serif',
           'system-ui',
@@ -99,6 +90,10 @@ export default {
           'Arial',
           'sans-serif',
         ],
+      },
+      // 11px is the smallest size used anywhere in the interface.
+      fontSize: {
+        '2xs': ['0.6875rem', { lineHeight: '1rem' }],
       },
       colors: {
         brand: {
@@ -134,14 +129,23 @@ export default {
         // dark in BOTH themes: photo/image overlays, map badges, modal scrims,
         // and the auth hero panels. These sit over imagery or act as scrims, so
         // inverting them would put light text on a light wash.
+        // The ramp is built around the brand's deep forest green (#002018).
         ink: {
-          200: '#e2e8f0',
-          500: '#64748b',
-          600: '#475569',
-          700: '#334155',
-          800: '#1e293b',
-          900: '#0f172a',
-          950: '#020617',
+          200: '#dbe6e2',
+          500: '#61746e',
+          600: '#425750',
+          700: '#17443a',
+          800: '#0a3028',
+          900: '#002018',
+          950: '#00140f',
+        },
+        // The brand's deep forest green as a named, never-inverting colour
+        // (sidebar, footers, dark fills).
+        forest: {
+          DEFAULT: '#002018',
+          800: '#0a3028',
+          900: '#002018',
+          950: '#00140f',
         },
       },
       // `bg-white` is the primary surface color across the app (cards, header,
@@ -161,9 +165,9 @@ export default {
       ringOffsetColor: {
         white: 'rgb(var(--surface) / <alpha-value>)',
       },
-      // Slate-tinted, multi-layer elevation. Pure-black shadows read muddy on
-      // the cool slate canvas; tinting them with slate (15 23 42) and keeping
-      // them soft gives surfaces a lighter, more premium lift.
+      // Forest-tinted, multi-layer elevation. Pure-black shadows read muddy on
+      // the pale canvas; tinting them with the brand green (0 32 24) and
+      // keeping them soft gives surfaces a lighter, more premium lift.
       //
       // The colour and strength come from CSS variables (src/styles/index.css)
       // so the same utilities stay visible in dark mode: slate-tinted and
@@ -176,14 +180,9 @@ export default {
         lg: `0 4px 8px -4px ${shade(0.06)}, 0 16px 28px -8px ${shade(0.12)}`,
         xl: `0 8px 12px -6px ${shade(0.08)}, 0 24px 40px -10px ${shade(0.16)}`,
         '2xl': `0 36px 64px -14px ${shade(0.24)}`,
-        // Solid buttons: a 1px top gloss, a tight contact shadow and a soft
-        // colour-matched glow that widens on hover.
-        'btn-primary': buttonShadow('13 148 136', false),
-        'btn-primary-hover': buttonShadow('13 148 136', true),
-        'btn-danger': buttonShadow('225 29 72', false),
-        'btn-danger-hover': buttonShadow('225 29 72', true),
-        'btn-success': buttonShadow('5 150 105', false),
-        'btn-success-hover': buttonShadow('5 150 105', true),
+        // Solid buttons sit just above the page and lift slightly on hover.
+        btn: `0 1px 2px 0 ${shade(0.16)}`,
+        'btn-hover': `0 2px 4px -1px ${shade(0.14)}, 0 6px 12px -6px ${shade(0.2)}`,
       },
       // Composable enter animations (dropdowns, popovers, toasts). These stand
       // in for `tailwindcss-animate`, which the project does not install; the

@@ -1,6 +1,7 @@
 import React from 'react';
-import { cn } from '@/lib/utils';
 import { ChevronDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { describedBy, Field, FIELD_CLASS, FIELD_ERROR_CLASS } from './field';
 
 export interface SelectOption {
   value: string;
@@ -21,22 +22,16 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     const selectId = id || generatedId;
 
     return (
-      <div className="w-full space-y-1.5">
-        {label && (
-          <label htmlFor={selectId} className="block text-sm font-medium text-slate-700">
-            {label}
-            {props.required && <span className="text-rose-500 ml-1">*</span>}
-          </label>
-        )}
-        <div className="relative rounded-xl shadow-xs">
+      <Field id={selectId} label={label} error={error} helperText={helperText} required={props.required}>
+        <div className="relative">
           <select
             ref={ref}
             id={selectId}
+            {...describedBy(selectId, error, helperText)}
             className={cn(
-              'block w-full appearance-none rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-9 text-sm text-slate-900 transition-colors hover:border-slate-400 cursor-pointer',
-              'focus:border-teal-500 focus:outline-none focus:ring-4 focus:ring-teal-500/15',
-              'disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed',
-              error && 'border-rose-400 focus:border-rose-500 focus:ring-rose-500/20 text-rose-900',
+              FIELD_CLASS,
+              'h-11 cursor-pointer appearance-none px-3.5 pr-10',
+              error && FIELD_ERROR_CLASS,
               className
             )}
             {...props}
@@ -49,18 +44,13 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
                 ))
               : children}
           </select>
-          <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none text-slate-400">
-            <ChevronDown className="h-4 w-4" />
-          </div>
+          <ChevronDown
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
+            aria-hidden="true"
+          />
         </div>
-        {error ? (
-          <p className="text-xs text-rose-600 font-medium">{error}</p>
-        ) : helperText ? (
-          <p className="text-xs text-slate-500">{helperText}</p>
-        ) : null}
-      </div>
+      </Field>
     );
   }
 );
-
 Select.displayName = 'Select';

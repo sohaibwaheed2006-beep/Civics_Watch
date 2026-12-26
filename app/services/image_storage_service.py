@@ -15,6 +15,7 @@ import secrets
 import uuid
 from pathlib import Path
 from typing import Final, Protocol
+from urllib.parse import quote
 
 from app.core.config import Settings, get_settings
 from app.core.exceptions import BadRequestError
@@ -235,14 +236,10 @@ class SupabaseImageStorage:
         return self._api().download(key)
 
     def url(self, key: str) -> str | None:
-        result = self._api().get_public_url(key)
-        # supabase-py returns a plain string; stay defensive across versions.
-        if isinstance(result, str):
-            return result or None
-        if isinstance(result, dict):  # pragma: no cover - older SDKs
-            candidate = result.get("publicUrl") or result.get("public_url")
-            return str(candidate) if candidate else None
-        return None
+        # A public file has a fixed address. Asking the SDK for it would load
+        # the whole library, which takes seconds, for the first list of reports.
+        base = get_settings().SUPABASE_URL.rstrip("/")
+        return f"{base}/storage/v1/object/public/{self._bucket}/{quote(key)}"
 
     def path(self, key: str) -> Path:
         raise BadRequestError("Supabase storage has no local filesystem path.")

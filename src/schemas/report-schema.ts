@@ -23,9 +23,9 @@ export const reportStatuses = [
 export const reportPriorities = ['low', 'medium', 'high', 'urgent'] as const;
 
 export const createReportSchema = z.object({
-  // Title and description are optional: the AI fills them from the photo, and
-  // if it can't, sensible defaults are applied on submit. Only an upper bound
-  // is enforced so a manual entry stays within the backend's limits.
+  // Title and description are optional: they are suggested from the photo, and
+  // left blank they get plain defaults on submit. Only an upper bound is
+  // enforced so a typed entry stays within the backend's limits.
   title: z
     .string()
     .max(100, 'Title cannot exceed 100 characters')

@@ -67,6 +67,8 @@ URL, and the service-role key.
    | `DATABASE_URL` | the `postgresql+psycopg2://…` pooler URL from Step 1 |
    | `SUPABASE_URL` | `https://<project-id>.supabase.co` |
    | `SUPABASE_SECRET_KEY` | the service-role secret key |
+   | `GEMINI_API_KEY` | the main AI that reads photos |
+   | `GROQ_API_KEY` | the backup AI, asked only when Gemini does not answer. On a service that already exists, add it under **Environment**; Render does not ask again |
    | `CORS_ORIGINS` | *leave blank for now — set in Step 4* (e.g. `https://your-app.vercel.app`) |
    | `FRONTEND_BASE_URL` | *same as above, set in Step 4* |
 
@@ -85,7 +87,7 @@ URL, and the service-role key.
    - open `https://nir-backend.onrender.com/docs` → interactive API docs
 
 > **Free-tier note:** the service sleeps after ~15 min idle; the first request
-> after that cold-starts in a few seconds. Normal for the free plan.
+> after that takes up to a minute. Normal for the free plan.
 
 ---
 
@@ -127,8 +129,8 @@ The backend must allow the browser origin that Vercel gave you.
 ## Step 5 — First login & creating an admin
 
 After `alembic upgrade head`, these **worker** accounts exist immediately
-(password `Password123!` for all): `worker@example.com`, `elena.worker@example.com`,
-`amara.worker@example.com`, … (nine total).
+(password `Password123!` for all): `worker@example.com`, `adrian.worker@example.com`,
+`emeka.worker@example.com`, … (nine total).
 
 There is **no admin or citizen seeded**. To create them:
 

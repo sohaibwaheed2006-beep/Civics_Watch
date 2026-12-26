@@ -29,7 +29,7 @@ export const registerSchema = z
     confirmPassword: z.string().min(8, 'Please confirm your password'),
     agreeToTerms: z
       .boolean()
-      .refine((val) => val === true, 'You must agree to the civic terms & guidelines'),
+      .refine((val) => val === true, 'Please confirm this before creating your account'),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match',
@@ -38,11 +38,22 @@ export const registerSchema = z
 
 export type RegisterFormData = z.infer<typeof registerSchema>;
 
+export const profileSchema = z.object({
+  fullName: z.string().trim().min(2, 'Full name must be at least 2 characters').max(100, 'Full name is too long'),
+  phone: z
+    .string()
+    .regex(/^$|^[+]?[(]?[0-9]{1,4}[)]?[-\s./0-9]*$/, 'Invalid phone number format')
+    .optional(),
+});
+
+export type ProfileFormData = z.infer<typeof profileSchema>;
+
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, 'Current password is required'),
-    newPassword: z.string().min(6, 'New password must be at least 6 characters'),
-    confirmPassword: z.string().min(6, 'Please confirm your new password'),
+    // Matches the backend minimum (MIN_PASSWORD_LENGTH = 8).
+    newPassword: z.string().min(8, 'New password must be at least 8 characters').max(128, 'Password is too long'),
+    confirmPassword: z.string().min(1, 'Repeat the new password'),
   })
   .refine((data) => data.newPassword === data.confirmPassword, {
     message: 'Passwords do not match',

@@ -19,8 +19,8 @@ describe('Auth Schemas Validation', () => {
 
   it('validates citizen registration form constraints', () => {
     const mismatchedPasswords = registerSchema.safeParse({
-      fullName: 'Sarah Jenkins',
-      email: 'sarah@example.com',
+      fullName: 'Samuel Jenkins',
+      email: 'samuel@example.com',
       password: 'password123',
       confirmPassword: 'differentpassword',
       agreeToTerms: true,
@@ -28,8 +28,8 @@ describe('Auth Schemas Validation', () => {
     expect(mismatchedPasswords.success).toBe(false);
 
     const validRegister = registerSchema.safeParse({
-      fullName: 'Sarah Jenkins',
-      email: 'sarah@example.com',
+      fullName: 'Samuel Jenkins',
+      email: 'samuel@example.com',
       password: 'password123',
       confirmPassword: 'password123',
       agreeToTerms: true,

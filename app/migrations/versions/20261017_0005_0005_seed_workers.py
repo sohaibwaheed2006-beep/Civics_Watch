@@ -42,17 +42,17 @@ _DEFAULT_PASSWORD = "Password123!"
 #: (full_name, email, phone, department_name) for each seeded worker.
 _WORKERS: tuple[tuple[str, str, str, str], ...] = (
     # Electrical
-    ("Elena Rostova", "elena.worker@example.com", "+1 (555) 456-7890", "Electrical"),
+    ("Adrian Rostov", "adrian.worker@example.com", "+1 (555) 456-7890", "Electrical"),
     ("Liam O'Connor", "liam.worker@example.com", "+1 (555) 789-0123", "Electrical"),
-    ("Priya Nair", "priya.worker@example.com", "+1 (555) 890-1234", "Electrical"),
+    ("Rohan Nair", "rohan.worker@example.com", "+1 (555) 890-1234", "Electrical"),
     # Plumbing
-    ("Amara Okafor", "amara.worker@example.com", "+1 (555) 678-9012", "Plumbing"),
+    ("Emeka Okafor", "emeka.worker@example.com", "+1 (555) 678-9012", "Plumbing"),
     ("Tomas Varga", "tomas.worker@example.com", "+1 (555) 901-2345", "Plumbing"),
-    ("Fatima Zahra", "fatima.worker@example.com", "+1 (555) 012-3456", "Plumbing"),
+    ("Bilal Ahmed", "bilal.worker@example.com", "+1 (555) 012-3456", "Plumbing"),
     # General Works
     ("Dave Miller", "worker@example.com", "+1 (555) 345-6789", "General Works"),
     ("Carlos Mendes", "carlos.worker@example.com", "+1 (555) 567-8901", "General Works"),
-    ("Grace Kim", "grace.worker@example.com", "+1 (555) 123-4567", "General Works"),
+    ("Daniel Kim", "daniel.worker@example.com", "+1 (555) 123-4567", "General Works"),
 )
 
 #: Emails of the workers this migration owns, used by downgrade.

@@ -46,6 +46,11 @@ Object.defineProperty(window, 'matchMedia', {
   }),
 });
 
+// jsdom has no PointerEvent, so pointer events would arrive without a button.
+if (!window.PointerEvent) {
+  (window as any).PointerEvent = class PointerEvent extends MouseEvent {};
+}
+
 // Mock ResizeObserver
 (globalThis as any).ResizeObserver = class ResizeObserver {
   observe() {}

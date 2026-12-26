@@ -7,7 +7,9 @@ storage (e.g. photo attachments), and authentication services.
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING
+
+import httpx
 
 from app.core.config import get_settings
 from app.core.logging import get_logger
@@ -27,6 +29,25 @@ __all__ = [
 
 class SupabaseConfigError(RuntimeError):
     """Raised when Supabase is invoked without necessary URL or credentials."""
+
+
+def _create_client(url: str, key: str) -> "Client":
+    """Build a client that request threads can safely share.
+
+    The SDK's own HTTP client speaks HTTP/2 and sends every thread's request
+    down one connection. Used from several threads at once, that connection gets
+    dropped and photo uploads fail at random. Over HTTP/1.1 each request has a
+    pooled connection to itself.
+    """
+    try:
+        from supabase import ClientOptions, create_client
+    except ImportError as exc:
+        raise RuntimeError(
+            "The 'supabase' package is not installed. Run 'pip install supabase'."
+        ) from exc
+
+    http = httpx.Client(http2=False, timeout=30.0, follow_redirects=True)
+    return create_client(url, key, options=ClientOptions(httpx_client=http))
 
 
 @lru_cache(maxsize=1)
@@ -49,15 +70,8 @@ def get_supabase_client() -> "Client":
             "Neither SUPABASE_PUBLISHABLE_KEY nor SUPABASE_SECRET_KEY is configured."
         )
 
-    try:
-        from supabase import create_client
-    except ImportError as exc:
-        raise RuntimeError(
-            "The 'supabase' package is not installed. Run 'pip install supabase'."
-        ) from exc
-
     logger.info("Initializing Supabase client for %s", settings.SUPABASE_URL)
-    return create_client(settings.SUPABASE_URL, key)
+    return _create_client(settings.SUPABASE_URL, key)
 
 
 @lru_cache(maxsize=1)
@@ -79,15 +93,8 @@ def get_supabase_admin_client() -> "Client":
             "SUPABASE_SECRET_KEY is not configured in settings / .env."
         )
 
-    try:
-        from supabase import create_client
-    except ImportError as exc:
-        raise RuntimeError(
-            "The 'supabase' package is not installed. Run 'pip install supabase'."
-        ) from exc
-
     logger.info("Initializing Supabase Admin client for %s", settings.SUPABASE_URL)
-    return create_client(settings.SUPABASE_URL, settings.SUPABASE_SECRET_KEY)
+    return _create_client(settings.SUPABASE_URL, settings.SUPABASE_SECRET_KEY)
 
 
 def get_supabase() -> "Client":

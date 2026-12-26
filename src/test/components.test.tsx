@@ -10,8 +10,9 @@ import { Input } from '@/components/ui/input';
 
 describe('UI & Data Display Components', () => {
   it('renders StatusBadge with accessible label and text', () => {
-    render(<StatusBadge status="in_progress" />);
-    expect(screen.getByRole('status')).toHaveAttribute('aria-label', 'Status: In Progress');
+    const { container } = render(<StatusBadge status="in_progress" />);
+    // The visible text is the status alone; screen readers also hear what it is.
+    expect(container).toHaveTextContent(/^Status:\s*In Progress$/);
     expect(screen.getByText('In Progress')).toBeInTheDocument();
   });
 

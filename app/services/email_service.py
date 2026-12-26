@@ -127,7 +127,9 @@ def send_password_reset_email(
 ) -> bool:
     """Send the "reset your password" message with a one-time link."""
     settings = settings or get_settings()
-    app_name = settings.APP_NAME
+    # The user-facing product name (SMTP_FROM_NAME, falling back to APP_NAME),
+    # so emails don't say "... API" when APP_NAME names the backend.
+    app_name = settings.smtp_from_name
     minutes = settings.PASSWORD_RESET_TOKEN_EXPIRE_MINUTES
     greeting = full_name.strip() or "there"
 

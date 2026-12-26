@@ -24,16 +24,22 @@ export function canWithdrawReport(user: User | null, report: Report): boolean {
   if (!user) return false;
   if (user.role === 'admin') return true;
   if (user.role === 'citizen') {
-    return (
-      user.id === report.citizenId &&
-      (report.status === 'submitted' || report.status === 'under_review')
-    );
+    // The API refuses once review has started, so do not offer it after that.
+    return user.id === report.citizenId && report.status === 'submitted';
   }
   return false;
 }
 
-export function canUpvoteReport(user: User | null): boolean {
-  return Boolean(user && user.role === 'citizen');
+/** Citizens can back other people's reports, never their own. */
+export function canUpvoteReport(user: User | null, report: Report): boolean {
+  return Boolean(user && user.role === 'citizen' && user.id !== report.citizenId);
+}
+
+/** The person who reported a problem can say it was not really fixed. */
+export function canReopenReport(user: User | null, report: Report): boolean {
+  return Boolean(
+    user && user.role === 'citizen' && user.id === report.citizenId && report.status === 'resolved'
+  );
 }
 
 export function canAssignReport(user: User | null): boolean {
@@ -91,6 +97,7 @@ export function getPermittedStatusTransitions(
   if (user.role === 'worker') {
     switch (currentStatus) {
       case 'assigned':
+      case 'reopened':
         return ['in_progress'];
       case 'in_progress':
         return ['resolved'];

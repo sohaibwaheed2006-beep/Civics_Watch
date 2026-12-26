@@ -236,25 +236,17 @@ def _run_resolution_quality_check(db: Session, *, report: Report) -> None:
         report.resolution_review_reason = verdict.reason
         if verdict.match_score < settings.RESOLUTION_MATCH_MIN_SCORE or not verdict.looks_fixed:
             report.resolution_flagged_for_review = True
-            # Notify admins via the ADMIN role. Pick the first active admin.
-            admin = db.execute(
-                select(User).where(
-                    User.role == UserRole.ADMIN, User.is_active.is_(True)
-                ).limit(1)
-            ).scalar_one_or_none()
-            if admin is not None:
-                notification_service.create_notification(
-                    db,
-                    user_id=admin.id,
-                    notification_type=NotificationType.STATUS_CHANGED,
-                    title="Low-confidence resolution flagged",
-                    message=(
-                        f"Report #{report.id} was closed but the fix photo "
-                        f"scored {verdict.match_score:.2f}. Reason: "
-                        f"{verdict.reason}"
-                    ),
-                    report_id=report.id,
-                )
+            notification_service.notify_admins(
+                db,
+                notification_type=NotificationType.STATUS_CHANGED,
+                title="Check this repair",
+                message=(
+                    f'Report #{report.id}, "{report.title}", was marked as '
+                    f"fixed, but the photo does not clearly show it. "
+                    f"{verdict.reason}"
+                ),
+                report_id=report.id,
+            )
         else:
             report.resolution_flagged_for_review = False
     except Exception as exc:  # noqa: BLE001 - never block closure
@@ -288,6 +280,26 @@ def _cascade_cluster_resolve(db: Session, *, report: Report) -> None:
         )
 
 
+# Written for the person who reads the notification, so no status codes.
+_STATUS_MESSAGES: dict[ReportStatus, str] = {
+    ReportStatus.SUBMITTED: 'Report #{id}, "{title}", is back in the queue.',
+    ReportStatus.UNDER_REVIEW: 'City staff are checking report #{id}, "{title}".',
+    ReportStatus.ASSIGNED: 'Report #{id}, "{title}", has been given to a worker.',
+    ReportStatus.IN_PROGRESS: 'Work has started on report #{id}, "{title}".',
+    ReportStatus.RESOLVED: (
+        'Report #{id}, "{title}", is marked as fixed. '
+        "If it is not, open the report and tell us."
+    ),
+    ReportStatus.REJECTED: (
+        'Report #{id}, "{title}", was closed without a repair. '
+        "Open the report to see why."
+    ),
+    ReportStatus.REOPENED: (
+        'The person who sent in report #{id}, "{title}", says it is not fixed yet.'
+    ),
+}
+
+
 def _notify_status_change(
     db: Session,
     *,
@@ -296,10 +308,7 @@ def _notify_status_change(
     old_status: ReportStatus,
     new_status: ReportStatus,
 ) -> None:
-    message = (
-        f"Report #{report.id} ({report.title!r}) moved from "
-        f"{old_status.value} to {new_status.value}."
-    )
+    message = _STATUS_MESSAGES[new_status].format(title=report.title, id=report.id)
 
     if new_status == ReportStatus.RESOLVED:
         notification_service.create_notification(
@@ -315,7 +324,7 @@ def _notify_status_change(
             db,
             user_id=report.citizen_id,
             notification_type=NotificationType.REJECTED,
-            title="Your report has been rejected",
+            title="Your report was closed",
             message=message,
             report_id=report.id,
         )
@@ -329,6 +338,15 @@ def _notify_status_change(
                 message=message,
                 report_id=report.id,
             )
+        # A repair that did not hold needs a decision, not only a second visit.
+        notification_service.notify_admins(
+            db,
+            notification_type=NotificationType.REOPENED,
+            title="Report reopened",
+            message=message,
+            report_id=report.id,
+            exclude_user_id=actor.id,
+        )
     else:
         notification_service.create_notification(
             db,

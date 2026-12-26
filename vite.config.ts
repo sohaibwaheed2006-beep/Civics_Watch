@@ -14,17 +14,14 @@ export default defineConfig({
   server: {
     port: 5173,
     host: true,
-    // Allow arbitrary hostnames so public tunnels (trycloudflare, loca.lt,
-    // ngrok, serveo, LAN IP) can reach the dev server without a 403.
-    allowedHosts: true,
+    // Only the website's own files: watching the phone app, Python packages and
+    // the local database costs memory and reloads the page for nothing.
+    watch: { ignored: ['mobile*', 'app', '.venv', '.local', 'uploads', 'dist'].map((dir) => path.resolve(__dirname, dir) + '/**').map((p) => p.replaceAll('\\', '/')) },
     // Proxy /api/v1 to the FastAPI backend so the browser only ever talks to
-    // the Vite origin. Tunneling just port 5173 is then sufficient.
-    proxy: {
-      '/api/v1': {
-        target: 'http://127.0.0.1:8000',
-        changeOrigin: true,
-      },
-    },
+    // the Vite origin.
+    proxy: Object.fromEntries(
+      ['/api/v1', '/health'].map((path) => [path, { target: 'http://127.0.0.1:8000', changeOrigin: true }])
+    ),
   },
   test: {
     globals: true,

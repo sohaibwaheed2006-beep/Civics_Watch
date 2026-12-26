@@ -111,6 +111,12 @@ class ReportSummary(APIModel):
     deadline_at: datetime | None = None
     resolved_at: datetime | None = None
     vote_count: int = 0
+    # What a list card shows. Optional so older clients and lean callers
+    # (such as the department queue) can leave them out.
+    description: str | None = None
+    location_text: str | None = None
+    cover_photo_url: str | None = None
+    photo_count: int = 0
 
 
 class ReportRead(ReportSummary):

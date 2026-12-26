@@ -22,10 +22,10 @@ export interface VisionAutoFill {
  * Outcome of analysing a citizen photo. The wizard must only advance on
  * `detected`; the other two keep the citizen on the photo step.
  *
- * - `detected`     the AI found a reportable issue; `data` pre-fills the form.
+ * - `detected`     a reportable issue was found; `data` pre-fills the form.
  * - `retake`       the photo is the problem (unreadable, too dark/blurry, or
  *                  not a public issue). Ask for a different photo.
- * - `unavailable`  the AI service is the problem (outage, quota, network).
+ * - `unavailable`  the photo service is the problem (outage, quota, network).
  *                  The same photo can be retried.
  */
 export type PhotoAnalysis =
@@ -66,7 +66,7 @@ export const aiService = {
   /**
    * Analyze a photo. Never throws: every failure is mapped onto a
    * {@link PhotoAnalysis} status so the caller can decide between "retake the
-   * photo" and "try again", instead of silently continuing without AI.
+   * photo" and "try again", instead of silently continuing without a check.
    */
   async analyzePhoto(file: File): Promise<PhotoAnalysis> {
     const form = new FormData();
@@ -110,12 +110,12 @@ export const aiService = {
           ? 'The server took too long to respond. It may still be starting up, so tap "Try again" in a few seconds. If it keeps happening, check your internet connection.'
           : parsed.code === 'vision_unavailable'
             ? parsed.message
-            : 'Photo analysis is temporarily unavailable. Please try again in a moment.',
+            : 'The photo could not be checked just now. Please try again in a moment.',
       };
     }
   },
 
-  /** Admin: ask the AI to suggest a department + worker for triage. */
+  /** Admin: a suggested department and worker for a report. */
   async autoRoute(reportId: number | string): Promise<AutoRouteSuggestion> {
     try {
       const response = await apiClient.get<AutoRouteSuggestion>(
