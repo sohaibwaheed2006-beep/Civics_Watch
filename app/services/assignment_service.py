@@ -86,6 +86,10 @@ def assign_worker(
         raise UnprocessableEntityError(
             "Only accounts with the 'worker' role can be assigned reports."
         )
+    if worker.hospital_id is not None:
+        raise UnprocessableEntityError(
+            "This person works for a hospital and only answers calls for help."
+        )
 
     actor_is_admin = UserRole(actor.role) == UserRole.ADMIN
     if report.department_id is not None and worker.department_id is not None:

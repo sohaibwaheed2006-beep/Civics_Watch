@@ -52,7 +52,7 @@ export const RegisterPage: React.FC = () => {
     try {
       const user = await login({ email: data.email, password: data.password });
       toast.success(`Welcome to CivicWatch, ${user.fullName}!`, 'Your account is ready');
-      navigate(afterSignIn(user.role, state), { replace: true });
+      navigate(afterSignIn(user, state), { replace: true });
     } catch {
       // The account exists; only the sign-in failed, so let them try that.
       toast.success('Your account is ready. Please sign in.');

@@ -16,6 +16,13 @@ from app.db.base import Base
 # Imported for their side effect of registering mappers on Base.metadata.
 from app.models.assignment import Assignment  # noqa: F401
 from app.models.department import Department  # noqa: F401
+from app.models.emergency import (  # noqa: F401
+    EmergencyAlert,
+    EmergencySettings,
+    Hospital,
+    SosEvent,
+    SosRequest,
+)
 from app.models.notification import Notification  # noqa: F401
 from app.models.report import Report  # noqa: F401
 from app.models.report_photo import ReportPhoto  # noqa: F401
@@ -29,10 +36,15 @@ __all__ = [
     "Base",
     "Assignment",
     "Department",
+    "EmergencyAlert",
+    "EmergencySettings",
+    "Hospital",
     "Notification",
     "Report",
     "ReportPhoto",
     "Review",
+    "SosEvent",
+    "SosRequest",
     "StatusHistory",
     "User",
     "Vote",

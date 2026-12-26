@@ -150,13 +150,14 @@ like `https://<project>.supabase.co/storage/v1/object/public/report-photos/…`)
 
 ---
 
-## Step 6 — Forgot-password emails through Gmail (optional)
+## Step 6 — Emails through Gmail (optional)
 
-The only email CivicWatch sends is the code for a forgotten password. It has no
-link on purpose: Gmail filed the version with a link under spam. The API
-asks the website to send it (`api/password-reset-email.ts`), because Render's
-free plan blocks Gmail's ports. Without these settings the page says that email
-is unavailable.
+CivicWatch sends two emails: the code for a forgotten password, and flood and
+earthquake alerts. They have no link on purpose: Gmail filed the version with a
+link under spam. The API asks the website to send them (the functions in `api/`),
+because Render's free plan blocks Gmail's ports. Without these settings the
+forgot-password page says that email is unavailable, and alerts only show up in
+the app.
 
 1. Make a Gmail account just for the app. Turn on **2-Step Verification**, then
    create an app password at https://myaccount.google.com/apppasswords.
@@ -176,7 +177,24 @@ is unavailable.
 5. Deploy both again. New settings only count from the next deploy.
 
 A personal Gmail account can send about 500 emails a day. One account gets at
-most three reset emails an hour.
+most three reset emails an hour. An alert for more accounts than that goes on the
+next day; the notice in the app reaches everybody at once.
+
+---
+
+## Step 7 — Floods and earthquakes
+
+The watch starts with the API in production. There is nothing to switch on.
+
+1. **Change the administrator's password** if it is still the example one. Until
+   then the server keeps an administrator out of the calls for help, manual
+   alerts and hospital accounts. Automatic alerts work anyway.
+2. **Add hospital staff:** User Directory -> **Add Worker** -> **A hospital (SOS
+   calls)**. A hospital only gets calls once somebody there has an account.
+   Without one nearby, callers are told to phone 1122.
+3. **Keep the API awake.** Render's free plan stops it after 15 minutes without a
+   visitor, and the watch stops with it. Let something open
+   `https://<render>/health` every 10 minutes, or use a paid plan.
 
 ---
 
@@ -199,6 +217,7 @@ most three reset emails an hour.
 | Backend deploy fails on `alembic upgrade head` | `DATABASE_URL` wrong. It must start with `postgresql+psycopg2://` and use the **pooler** host on port 6543. |
 | Uploaded photos don't appear | Bucket not **public**, or its name ≠ `SUPABASE_STORAGE_BUCKET` (`report-photos`), or `SUPABASE_SECRET_KEY`/`SUPABASE_URL` not set on Render. |
 | Reset emails do not arrive | Look in spam first. Then Render -> Logs, "Password reset email ... failed": 401 means the two secrets differ, 502 means Gmail refused the login (see Vercel -> Logs), 503 means a setting is missing on Vercel. |
+| A flood or an earthquake gave no alert | Admin -> Emergency Control shows when each source last answered. "Not asked yet" long after a start means the API sleeps (Step 7). A yellow card at the top of that page is an alert that waits for your decision. |
 | First request after idle is slow | Render free-tier cold start — expected. Upgrade the plan to keep it warm. |
 | Can't log in as admin | No admin is seeded; register, then run the promote-to-admin SQL above. |
 

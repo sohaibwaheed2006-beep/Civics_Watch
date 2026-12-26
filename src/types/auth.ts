@@ -9,6 +9,9 @@ export interface User {
   phone?: string;
   departmentId?: string;
   departmentName?: string;
+  /** Set for hospital staff, who answer calls for help instead of reports. */
+  hospitalId?: number | null;
+  hospitalName?: string | null;
   isActive: boolean;
   createdAt: string;
   updatedAt?: string;

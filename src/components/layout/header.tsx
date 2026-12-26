@@ -5,10 +5,10 @@ import { ArrowRight, Bell, CheckCheck, LogOut, Menu, ShieldCheck, User, UserCog 
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { notificationService } from '@/services/notification-service';
-import { ROLE_DETAILS } from '@/lib/constants';
+import { isHospitalStaff, roleDetails, ROLE_DETAILS } from '@/lib/constants';
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, SHOW_DEMO_ACCOUNTS } from '@/lib/demo-accounts';
-import { formatRelativeTime, formatRole } from '@/lib/formatters';
-import { homePath, notificationsPath, profilePath, reportPath, reportsPath } from '@/lib/navigation';
+import { formatRelativeTime } from '@/lib/formatters';
+import { homePath, notificationLink, notificationsPath, profilePath, reportsPath } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
 import { MenuItem, Popover } from '@/components/ui/menu';
@@ -47,9 +47,10 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
   const markOne = useMutation({ mutationFn: notificationService.markAsRead, onSuccess: refresh });
 
   if (!user) return null;
-  const role = ROLE_DETAILS[user.role];
-  // The list pages have a search field of their own.
-  const hasOwnSearch = pathname === reportsPath(user.role) || pathname === '/admin/users';
+  const role = roleDetails(user);
+  // The list pages have a search field of their own, and a hospital has no reports.
+  const hasNoSearch =
+    pathname === reportsPath(user.role) || pathname === '/admin/users' || isHospitalStaff(user);
 
   const signOut = async () => {
     await logout();
@@ -60,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
     try {
       const next = await login({ email: account.email, password: DEMO_PASSWORD });
       toast.success(`Switched to ${next.fullName}.`);
-      navigate(homePath(next.role));
+      navigate(homePath(next));
     } catch {
       toast.error(`The ${account.label.toLowerCase()} demo account is not set up here. Sign in to continue.`);
       await logout();
@@ -96,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
       </div>
 
       <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-        {!hasOwnSearch && (
+        {!hasNoSearch && (
           <SearchExpand
             value={search}
             onChange={setSearch}
@@ -168,7 +169,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
                         onClick={() => {
                           if (!n.isRead) markOne.mutate(n.id);
                           close();
-                          navigate(n.reportId ? reportPath(user.role, n.reportId) : notificationsPath(user.role));
+                          navigate(notificationLink(user.role, n) ?? notificationsPath(user.role));
                         }}
                         className={cn(
                           'block w-full px-4 py-3 text-left text-xs transition-colors hover:bg-slate-50 focus-visible:ring-inset focus-visible:ring-offset-0',
@@ -230,7 +231,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
                   <p className="truncate text-2xs text-slate-500">{user.email}</p>
                   <p className="mt-0.5 flex items-center gap-1 text-2xs font-medium text-teal-700">
                     <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                    {formatRole(user.role)}
+                    {role.label}
                   </p>
                 </div>
               </div>
@@ -251,10 +252,10 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
                     Switch account
                   </p>
                   {DEMO_ACCOUNTS.map((account) => {
-                    const current = account.role === user.role;
+                    const current = account.email === user.email;
                     return (
                       <MenuItem
-                        key={account.role}
+                        key={account.email}
                         disabled={current}
                         className={cn(
                           'h-9 min-h-0 justify-between px-2.5 text-xs hover:bg-white',

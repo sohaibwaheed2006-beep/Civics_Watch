@@ -145,6 +145,15 @@ def test_production_accepts_a_real_secret() -> None:
     assert config.is_production is True
 
 
+def test_the_emergency_watch_is_on_in_production_unless_switched_off() -> None:
+    online = {"APP_ENV": "production", "SECRET_KEY": "a-genuinely-random-secret"}
+
+    assert _settings(**online, EMERGENCY_WATCH_ENABLED=None).watches_emergencies is True
+    assert _settings(**online, EMERGENCY_WATCH_ENABLED=False).watches_emergencies is False
+    assert _settings(APP_ENV="local", EMERGENCY_WATCH_ENABLED=None).watches_emergencies is False
+    assert _settings(APP_ENV="local", EMERGENCY_WATCH_ENABLED=True).watches_emergencies is True
+
+
 # ---------------------------------------------------------------------------
 # Derived values
 # ---------------------------------------------------------------------------

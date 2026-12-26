@@ -1,9 +1,10 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
+import { useEmergencyNow } from '@/hooks/use-emergency';
 import { useGlide } from '@/hooks/use-glide';
-import { activeHref, homePath, NAV } from '@/lib/navigation';
-import { formatRole } from '@/lib/formatters';
+import { roleDetails } from '@/lib/constants';
+import { activeHref, homePath, navFor } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
 import { Logo } from '@/components/ui/logo';
@@ -21,17 +22,25 @@ const FOCUS = 'focus-visible:ring-teal-300 focus-visible:ring-offset-0';
 export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed = false, onNavigate }) => {
   const { user } = useAuth();
   const { pathname } = useLocation();
-  const items = user ? NAV[user.role] : [];
+  const { data: now } = useEmergencyNow();
+  const items = user ? navFor(user) : [];
   const active = activeHref(items, pathname);
   const { containerRef, indicatorStyle } = useGlide<HTMLUListElement>(`${active}|${isCollapsed}`);
 
   if (!user) return null;
+  const role = roleDetails(user);
+  // What waits on the emergency page: calls, decisions, or the user's own SOS.
+  const waiting = now
+    ? user.role === 'citizen'
+      ? now.alerts.length + (now.mySos ? 1 : 0)
+      : now.openCalls + now.waitingAlerts
+    : 0;
 
   return (
     <div className="flex h-full flex-col border-r border-white/10 bg-forest">
       <div className={cn('flex h-16 shrink-0 items-center border-b border-white/10', isCollapsed ? 'justify-center' : 'px-5')}>
         <Link
-          to={homePath(user.role)}
+          to={homePath(user)}
           onClick={onNavigate}
           aria-label="CivicWatch, go to dashboard"
           className={cn('rounded-lg', FOCUS)}
@@ -63,24 +72,41 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed = false, onNavigat
                   aria-label={isCollapsed ? item.label : undefined}
                   title={isCollapsed ? item.label : undefined}
                   className={cn(
-                    'group flex h-11 items-center gap-3 rounded-xl text-[13px] font-medium transition-colors lg:h-10',
+                    'group relative flex h-11 items-center gap-3 rounded-xl text-[13px] font-medium transition-colors lg:h-10',
                     FOCUS,
                     isCollapsed ? 'justify-center' : 'px-3',
                     current
                       ? 'font-semibold text-white'
                       : item.isSpecial
                         ? 'bg-teal-400/10 font-semibold text-teal-300 ring-1 ring-inset ring-teal-400/20 hover:bg-teal-400/20'
-                        : 'text-ink-200/85 hover:bg-teal-400/10 hover:text-white'
+                        : item.isEmergency
+                          ? 'font-semibold text-rose-300 hover:bg-rose-400/10'
+                          : 'text-ink-200/85 hover:bg-teal-400/10 hover:text-white'
                   )}
                 >
                   <item.icon
                     aria-hidden="true"
                     className={cn(
                       'h-4 w-4 shrink-0 transition-colors',
-                      current || item.isSpecial ? 'text-teal-300' : 'text-ink-200/60 group-hover:text-ink-200'
+                      item.isEmergency
+                        ? 'text-rose-300'
+                        : current || item.isSpecial
+                          ? 'text-teal-300'
+                          : 'text-ink-200/60 group-hover:text-ink-200'
                     )}
                   />
                   {!isCollapsed && <span className="truncate">{item.label}</span>}
+                  {item.isEmergency && waiting > 0 && (
+                    <span
+                      className={cn(
+                        'flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-2xs font-bold tabular-nums text-white',
+                        isCollapsed ? 'absolute right-1 top-0' : 'ml-auto'
+                      )}
+                    >
+                      {waiting}
+                      <span className="sr-only"> open</span>
+                    </span>
+                  )}
                 </Link>
               </li>
             );
@@ -94,14 +120,14 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed = false, onNavigat
             'flex items-center gap-2.5 rounded-xl border border-white/10 bg-black/25',
             isCollapsed ? 'justify-center p-2' : 'p-2.5'
           )}
-          title={isCollapsed ? `${user.fullName} (${formatRole(user.role)})` : undefined}
+          title={isCollapsed ? `${user.fullName} (${role.label})` : undefined}
         >
           <Avatar name={user.fullName} src={user.avatarUrl} role={user.role} size="sm" />
           {!isCollapsed && (
             <div className="min-w-0 leading-tight">
               <p className="truncate text-xs font-semibold text-white">{user.fullName}</p>
               <p className="mt-0.5 truncate text-2xs text-ink-200/80">
-                {user.departmentName ?? formatRole(user.role)}
+                {user.hospitalName ?? user.departmentName ?? role.label}
               </p>
             </div>
           )}

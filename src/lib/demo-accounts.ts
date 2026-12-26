@@ -1,3 +1,4 @@
+import { Hospital, Key, LucideIcon, User, Wrench } from 'lucide-react';
 import { Role } from '@/types/auth';
 
 /**
@@ -10,8 +11,9 @@ export const SHOW_DEMO_ACCOUNTS =
 
 export const DEMO_PASSWORD = 'Password123!';
 
-export const DEMO_ACCOUNTS: { role: Role; label: string; email: string }[] = [
-  { role: 'citizen', label: 'Citizen', email: 'citizen@example.com' },
-  { role: 'worker', label: 'Worker', email: 'worker@example.com' },
-  { role: 'admin', label: 'Admin', email: 'admin@example.com' },
+export const DEMO_ACCOUNTS: { role: Role; label: string; email: string; icon: LucideIcon }[] = [
+  { role: 'citizen', label: 'Citizen', email: 'citizen@example.com', icon: User },
+  { role: 'worker', label: 'Worker', email: 'worker@example.com', icon: Wrench },
+  { role: 'worker', label: 'Hospital', email: 'hospital@example.com', icon: Hospital },
+  { role: 'admin', label: 'Admin', email: 'admin@example.com', icon: Key },
 ];

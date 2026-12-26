@@ -11,6 +11,7 @@ from typing import Sequence
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.config import Settings, get_settings
 from app.core.enums import UserRole
 from app.core.exceptions import ConflictError, NotFoundError, PermissionDeniedError
 from app.core.logging import get_logger
@@ -18,6 +19,7 @@ from app.core.security import hash_password
 from app.models.user import User
 from app.repositories import department_repository, user_repository
 from app.schemas.user import AdminUserUpdate, UserRoleUpdate, WorkerCreate
+from app.services import emergency_service, hospital_service
 
 logger = get_logger(__name__)
 
@@ -122,6 +124,8 @@ def update_user_role(
 
     new_role = payload.role
     role_changed = target.role != new_role
+    if role_changed:
+        _guard_new_admin(actor, new_role)
 
     # Guard 2: would this leave nobody able to administer the system?
     if role_changed and target.role == UserRole.ADMIN:
@@ -154,6 +158,8 @@ def update_user_role(
 
     target.role = new_role
     target.department_id = department_id
+    if new_role != UserRole.WORKER or department_id is not None:
+        target.hospital_id = None
     db.commit()
 
     logger.info(
@@ -166,6 +172,16 @@ def update_user_role(
     return target
 
 
+def _guard_new_admin(actor: User, new_role: UserRole) -> None:
+    """Whoever still has the public example password makes no administrators.
+
+    Otherwise a stranger could make one, and get past every other check that
+    asks for a password of one's own.
+    """
+    if new_role == UserRole.ADMIN:
+        emergency_service.require_own_password(get_settings(), actor)
+
+
 def _require_active_department(db: Session, department_id: int) -> None:
     """Raise unless the department exists and is active."""
     department = department_repository.get_by_id(db, department_id)
@@ -175,8 +191,20 @@ def _require_active_department(db: Session, department_id: int) -> None:
         raise ConflictError("Cannot assign a worker to an inactive department.")
 
 
+def _require_hospital(
+    db: Session, *, actor: User, hospital_id: int, settings: Settings
+) -> None:
+    """Raise unless ``actor`` may put somebody in this hospital.
+
+    Its staff can read where people who called for help are, so the public
+    example password is not enough for this.
+    """
+    emergency_service.require_own_password(settings, actor)
+    hospital_service.require_active_hospital(db, hospital_id)
+
+
 def create_worker(db: Session, *, actor: User, payload: WorkerCreate) -> User:
-    """Create a field-worker account attached to a department. Admin only.
+    """Create a worker account for a department or a hospital. Admin only.
 
     Raises
     ------
@@ -190,7 +218,12 @@ def create_worker(db: Session, *, actor: User, payload: WorkerCreate) -> User:
     if user_repository.email_exists(db, payload.email):
         raise ConflictError("An account with this email already exists.")
 
-    _require_active_department(db, payload.department_id)
+    if payload.hospital_id is not None:
+        _require_hospital(
+            db, actor=actor, hospital_id=payload.hospital_id, settings=get_settings()
+        )
+    else:
+        _require_active_department(db, payload.department_id)
 
     try:
         worker = user_repository.create(
@@ -203,6 +236,7 @@ def create_worker(db: Session, *, actor: User, payload: WorkerCreate) -> User:
             is_active=True,
             is_verified=True,
             department_id=payload.department_id,
+            hospital_id=payload.hospital_id,
         )
         db.commit()
     except IntegrityError:
@@ -258,6 +292,8 @@ def admin_update_user(
         raise PermissionDeniedError(
             "You cannot change your own role. Ask another administrator."
         )
+    if role_changed:
+        _guard_new_admin(actor, new_role)
     if role_changed and target.role == UserRole.ADMIN:
         if user_repository.count_active_admins(db, exclude_user_id=target.id) == 0:
             raise ConflictError(
@@ -270,14 +306,24 @@ def admin_update_user(
     if "department_id" in fields:
         department_id = payload.department_id
 
-    if new_role == UserRole.WORKER:
-        if department_id is not None:
-            _require_active_department(db, department_id)
-    else:
+    hospital_id = target.hospital_id
+    if "hospital_id" in fields:
+        hospital_id = payload.hospital_id
+
+    if new_role != UserRole.WORKER:
+        department_id = hospital_id = None
+    elif payload.hospital_id is not None:
+        _require_hospital(
+            db, actor=actor, hospital_id=hospital_id, settings=get_settings()
+        )
         department_id = None
+    elif department_id is not None:
+        _require_active_department(db, department_id)
+        hospital_id = None
 
     target.role = new_role
     target.department_id = department_id
+    target.hospital_id = hospital_id
 
     # --- Active status ------------------------------------------------------
     if "is_active" in fields and payload.is_active is not None:

@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AlertOctagon, ArrowRight, Building, CheckCircle2, ClipboardList, Clock, FileText, UserPlus, Wrench,
+  AlertOctagon, ArrowRight, Building, CheckCircle2, ClipboardList, Clock, FileText, Siren, UserPlus, Wrench,
 } from 'lucide-react';
 import { analyticsService } from '@/services/analytics-service';
 import { reportService } from '@/services/report-service';
@@ -56,6 +56,10 @@ export const AdminDashboard: React.FC = () => {
             <Link to="/admin/departments" className={buttonClasses('outline', 'sm')}>
               <Building className="h-4 w-4 text-teal-600" aria-hidden="true" />
               Departments
+            </Link>
+            <Link to="/admin/emergency" className={buttonClasses('outline', 'sm')}>
+              <Siren className="h-4 w-4 text-rose-600" aria-hidden="true" />
+              Emergency Control
             </Link>
           </>
         }

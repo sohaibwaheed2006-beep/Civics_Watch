@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { MapContainer, Marker, useMap, useMapEvents } from 'react-leaflet';
 import { AlertCircle, MapPin, Navigation } from 'lucide-react';
+import { useMyLocation } from '@/hooks/use-my-location';
 import { DEFAULT_MAP_CONFIG } from '@/lib/constants';
 import { formatCoordinates } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
@@ -32,33 +33,8 @@ const FollowPin: React.FC<{ lat: number; lng: number }> = ({ lat, lng }) => {
 };
 
 export const LocationPicker: React.FC<LocationPickerProps> = ({ latitude, longitude, onChange, error }) => {
-  const [locating, setLocating] = useState(false);
-  const [geoError, setGeoError] = useState<string | null>(null);
+  const { locate, locating, error: geoError } = useMyLocation(onChange);
   const picked = latitude !== undefined && longitude !== undefined;
-
-  const locate = () => {
-    if (!navigator.geolocation) {
-      setGeoError('This browser cannot share your location. Tap the map to place the pin.');
-      return;
-    }
-    setLocating(true);
-    setGeoError(null);
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setLocating(false);
-        onChange(round(coords.latitude), round(coords.longitude));
-      },
-      (err) => {
-        setLocating(false);
-        setGeoError(
-          err.code === err.PERMISSION_DENIED
-            ? 'Location access is blocked for this site. Tap the map to place the pin.'
-            : 'Your location could not be found. Tap the map to place the pin.'
-        );
-      },
-      { timeout: 10000, enableHighAccuracy: true }
-    );
-  };
 
   return (
     <div className="space-y-2">

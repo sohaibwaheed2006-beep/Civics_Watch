@@ -5,7 +5,8 @@ export const createWorkerSchema = z.object({
   email: z.string().email('Valid email address required'),
   password: z.string().min(8, 'Temporary password must be at least 8 characters').max(128, 'Password is too long'),
   phone: z.string().optional().or(z.literal('')),
-  departmentId: z.string().min(1, 'Choose a department'),
+  // Empty for hospital staff; the form checks that one of the two is chosen.
+  departmentId: z.string(),
 });
 
 export type CreateWorkerFormData = z.infer<typeof createWorkerSchema>;

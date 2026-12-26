@@ -20,7 +20,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import computed_field, field_validator, model_validator
+from pydantic import Field, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # ``backend/`` - config.py lives at backend/app/core/config.py, so two parents
@@ -199,10 +199,10 @@ class Settings(BaseSettings):
     #: Human-readable From name; falls back to APP_NAME when blank.
     SMTP_FROM_NAME: str = ""
 
-    #: Set this to send the password-reset email through Gmail instead of SMTP.
-    #: It is the password for the website's own /api/password-reset-email
-    #: function, which does the sending because Render's free plan blocks
-    #: Gmail's ports. The website needs the same value.
+    #: Set this to send email through Gmail instead of SMTP. It is the password
+    #: for the website's own email functions (/api/password-reset-email and
+    #: /api/emergency-alert-email), which do the sending because Render's free
+    #: plan blocks Gmail's ports. The website needs the same value.
     PASSWORD_RESET_EMAIL_SECRET: str = ""
 
     #: Base URL of the frontend, used to build links inside emails
@@ -214,6 +214,14 @@ class Settings(BaseSettings):
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30
     #: Lifetime of an email-verification link. Longer, since it is low-risk.
     EMAIL_VERIFICATION_TOKEN_EXPIRE_HOURS: int = 48
+
+    # --- Emergencies (flood and earthquake) -------------------------------
+    #: Watch the official sources, email everybody and pass unanswered calls
+    #: for help on. Unset means: only in production. It belongs on for exactly
+    #: one running server per database.
+    EMERGENCY_WATCH_ENABLED: bool | None = None
+    #: How long a hospital has to answer before a call goes to the next one.
+    SOS_ANSWER_MINUTES: int = Field(default=5, ge=1, le=60)
 
     # ------------------------------------------------------------------
     # Validators
@@ -451,7 +459,7 @@ class Settings(BaseSettings):
 
     @property
     def gmail_configured(self) -> bool:
-        """True when the website sends the password-reset email through Gmail."""
+        """True when the website sends the emails through Gmail."""
         return bool(self.PASSWORD_RESET_EMAIL_SECRET.strip() and self.FRONTEND_BASE_URL)
 
     @property
@@ -468,6 +476,18 @@ class Settings(BaseSettings):
     def smtp_from_name(self) -> str:
         """Display name for the From header, defaulting to the app name."""
         return self.SMTP_FROM_NAME.strip() or self.APP_NAME
+
+    @property
+    def watches_emergencies(self) -> bool:
+        """Whether this server runs the flood and earthquake watch."""
+        if self.EMERGENCY_WATCH_ENABLED is None:
+            return self.is_production
+        return self.EMERGENCY_WATCH_ENABLED
+
+    @property
+    def practice_alerts_allowed(self) -> bool:
+        """Made-up alerts only where no real person can receive them."""
+        return self.is_sqlite and not self.is_production
 
     @property
     def docs_enabled(self) -> bool:

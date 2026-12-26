@@ -1,7 +1,7 @@
 import {
   ReportCategory, ReportPriority, ReportStatus, StatusFilter, StatusGroup,
 } from '@/types/report';
-import { Role } from '@/types/auth';
+import { Role, User } from '@/types/auth';
 
 export const APP_NAME = import.meta.env.VITE_APP_NAME || 'Neighborhood Issue Reporter';
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
@@ -215,3 +215,12 @@ export const ROLE_DETAILS: Record<
     badgeClass: 'bg-amber-100 text-amber-800 border-amber-200',
   },
 };
+
+export const isHospitalStaff = (user: Pick<User, 'role' | 'hospitalId'>) =>
+  user.role === 'worker' && Boolean(user.hospitalId);
+
+/** What to call this person. Hospital staff are workers to the server. */
+export const roleDetails = (user: Pick<User, 'role' | 'hospitalId'>) =>
+  isHospitalStaff(user)
+    ? { label: 'Hospital Staff', badgeClass: 'bg-sky-100 text-sky-800 border-sky-200' }
+    : ROLE_DETAILS[user.role];

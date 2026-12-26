@@ -185,6 +185,7 @@ def create(
     is_active: bool = True,
     is_verified: bool = False,
     department_id: int | None = None,
+    hospital_id: int | None = None,
 ) -> User:
     """Add a user to the session and flush it.
 
@@ -201,6 +202,7 @@ def create(
         is_active=is_active,
         is_verified=is_verified,
         department_id=department_id,
+        hospital_id=hospital_id,
     )
     db.add(user)
     db.flush()

@@ -17,6 +17,13 @@ from app.core.enums import (
 )
 from app.models.assignment import Assignment
 from app.models.department import DEFAULT_SLA_HOURS, Department
+from app.models.emergency import (
+    EmergencyAlert,
+    EmergencySettings,
+    Hospital,
+    SosEvent,
+    SosRequest,
+)
 from app.models.notification import Notification
 from app.models.report import Report
 from app.models.report_photo import ReportPhoto
@@ -30,6 +37,9 @@ __all__ = [
     "Assignment",
     "DEFAULT_SLA_HOURS",
     "Department",
+    "EmergencyAlert",
+    "EmergencySettings",
+    "Hospital",
     "Notification",
     "NotificationType",
     "Report",
@@ -38,6 +48,8 @@ __all__ = [
     "ReportPriority",
     "ReportStatus",
     "Review",
+    "SosEvent",
+    "SosRequest",
     "StatusHistory",
     "User",
     "UserRole",

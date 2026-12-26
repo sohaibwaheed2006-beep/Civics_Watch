@@ -3,6 +3,7 @@ import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { X } from 'lucide-react';
 import { Header } from './header';
 import { Sidebar } from './sidebar';
+import { EmergencyBanner } from '@/components/emergency/emergency-banner';
 import { SmoothScroll } from '@/components/motion/smooth-scroll';
 import { ToastContainer } from '@/components/ui/toast';
 import { CardGridSkeleton, Skeleton } from '@/components/ui/skeleton';
@@ -110,6 +111,7 @@ export const AppLayout: React.FC = () => {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onToggleSidebar={toggleCollapsed} onOpenMobileMenu={() => setDrawerOpen(true)} />
+        <EmergencyBanner />
         <main
           ref={mainRef}
           id="main"

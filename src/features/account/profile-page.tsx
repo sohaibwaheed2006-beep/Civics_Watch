@@ -1,6 +1,7 @@
 import React from 'react';
 import { SunMoon } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
+import { isHospitalStaff } from '@/lib/constants';
 import { ThemeToggle } from '@/components/theme/theme-toggle';
 import { PageHeader } from '@/components/ui/page-header';
 import { SectionCard } from '@/components/ui/section-card';
@@ -13,16 +14,20 @@ import { SignOutButton } from './sign-out-button';
 export const ProfilePage: React.FC = () => {
   const { user } = useAuth();
   if (!user) return null;
-  const worker = user.role === 'worker';
+  const { portal, title } = isHospitalStaff(user)
+    ? { portal: 'Hospital Portal', title: 'My Profile' }
+    : user.role === 'worker'
+      ? { portal: 'Worker Portal', title: 'Technician Profile' }
+      : { portal: 'Citizen Portal', title: 'Account & Settings' };
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader
         breadcrumbs={[
-          { label: worker ? 'Worker Portal' : 'Citizen Portal', href: `/${user.role}/dashboard` },
-          { label: worker ? 'Technician Profile' : 'Profile & Settings' },
+          { label: portal, href: `/${user.role}/dashboard` },
+          { label: title },
         ]}
-        title={worker ? 'Technician Profile' : 'Account & Settings'}
+        title={title}
         description="Your details, how the site looks and your password."
         actions={<SignOutButton />}
       />

@@ -1,7 +1,8 @@
 """Fill an empty local database with example accounts and reports.
 
 Run through ``run-local.bat``, which points the app at ``.local/civicwatch.db``.
-Refuses to touch anything but SQLite, and does nothing if reports already exist.
+Refuses to touch anything but SQLite. The hospital accounts are added when they
+are missing; the rest only when there are no reports yet.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from sqlalchemy import func, select  # noqa: E402
+from sqlalchemy.orm import Session  # noqa: E402
 
 import app.db.registry  # noqa: E402,F401  (loads every model)
 from app.core.config import get_settings  # noqa: E402
@@ -29,6 +31,7 @@ from app.core.security import hash_password  # noqa: E402
 from app.db.session import get_session_factory  # noqa: E402
 from app.models.assignment import Assignment  # noqa: E402
 from app.models.department import Department  # noqa: E402
+from app.models.emergency import Hospital  # noqa: E402
 from app.models.notification import Notification  # noqa: E402
 from app.models.report import Report  # noqa: E402
 from app.models.report_photo import ReportPhoto  # noqa: E402
@@ -102,6 +105,24 @@ MESSAGES = {
     S.RESOLVED: (NotificationType.RESOLVED, "Your report has been resolved", 'Report #{id}, "{title}", is marked as fixed. If it is not, open the report and tell us.'),
 }
 
+# Two hospitals near the demo location, so a call can be passed from one to the other.
+HOSPITAL_STAFF = [
+    ("Dr. Kamran Yousaf", "hospital@example.com", "osm:node/5254181765"),
+    ("Dr. Faisal Qureshi", "hospital2@example.com", "osm:way/1564503959"),
+]
+
+
+def add_hospital_staff(db: Session) -> None:
+    for name, email, source_ref in HOSPITAL_STAFF:
+        if db.scalar(select(User.id).where(User.email == email)):
+            continue
+        hospital_id = db.scalar(select(Hospital.id).where(Hospital.source_ref == source_ref))
+        db.add(User(
+            full_name=name, email=email, role=UserRole.WORKER, is_active=True, is_verified=True,
+            password_hash=hash_password(PASSWORD), phone="+92 300 0000000", hospital_id=hospital_id,
+        ))
+        print(f"Added hospital account {email}")
+
 
 def main() -> None:
     settings = get_settings()
@@ -110,6 +131,7 @@ def main() -> None:
 
     rng = random.Random(7)
     with get_session_factory().begin() as db:
+        add_hospital_staff(db)
         if db.scalar(select(func.count(Report.id))):
             print("Example data is already there.")
             return
@@ -233,7 +255,7 @@ def main() -> None:
                     rating=rng.choice([3, 4, 4, 5, 5]),
                 ))
 
-    print(f"Example data added. Sign in with citizen@, worker@ or admin@example.com and {PASSWORD}")
+    print(f"Example data added. Sign in with citizen@, worker@, hospital@ or admin@example.com and {PASSWORD}")
 
 
 if __name__ == "__main__":

@@ -77,6 +77,10 @@ class UserRead(APIModel):
     department_id: int | None = Field(
         default=None, description="Department a worker belongs to, if any."
     )
+    hospital_id: int | None = Field(
+        default=None, description="Hospital a worker answers calls for, if any."
+    )
+    hospital_name: str | None = None
     created_at: datetime = Field(description="Creation timestamp (UTC).")
     updated_at: datetime = Field(description="Last modification timestamp (UTC).")
 
@@ -143,7 +147,8 @@ class UserRoleUpdate(APIModel):
 class WorkerCreate(APIModel):
     """Body for ``POST /users/workers``. Admin only.
 
-    Creates a field-worker account directly, with a department attached.
+    Creates a worker account directly: for a department, which fixes reports,
+    or for a hospital, which answers calls for help.
     Unlike public registration, the role is fixed to ``worker`` and the
     account is created already verified so the person can sign in immediately.
     """
@@ -155,9 +160,20 @@ class WorkerCreate(APIModel):
     )
     password: Password
     phone: Phone | None = Field(default=None, description="Optional contact number.")
-    department_id: int = Field(
-        ge=1, description="Department the worker belongs to. Must exist and be active."
+    department_id: int | None = Field(
+        default=None,
+        ge=1,
+        description="Department the worker belongs to. Must exist and be active.",
     )
+    hospital_id: int | None = Field(
+        default=None, ge=1, description="Hospital the worker belongs to instead."
+    )
+
+    @model_validator(mode="after")
+    def _require_one_place(self) -> Self:
+        if (self.department_id is None) == (self.hospital_id is None):
+            raise ValueError("choose a department or a hospital")
+        return self
 
 
 class AdminUserUpdate(APIModel):
@@ -189,6 +205,14 @@ class AdminUserUpdate(APIModel):
             "clear it, omit to leave unchanged."
         ),
     )
+    hospital_id: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "Hospital to assign instead of a department. Send null to clear it, "
+            "omit to leave unchanged."
+        ),
+    )
 
     @field_validator("full_name")
     @classmethod
@@ -201,4 +225,6 @@ class AdminUserUpdate(APIModel):
     def _require_at_least_one_field(self) -> Self:
         if not self.model_fields_set:
             raise ValueError("provide at least one field to update")
+        if self.department_id is not None and self.hospital_id is not None:
+            raise ValueError("choose a department or a hospital, not both")
         return self

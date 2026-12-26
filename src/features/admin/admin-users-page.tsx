@@ -1,22 +1,22 @@
 import React, { useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Pencil, Search, UserPlus, XCircle } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useDebounce } from '@/hooks/use-debounce';
+import { EMERGENCY_KEY } from '@/hooks/use-emergency';
 import { useToast } from '@/hooks/use-toast';
 import { departmentService } from '@/services/department-service';
 import { userService } from '@/services/user-service';
 import { parseApiError } from '@/lib/api-errors';
-import { ROLE_DETAILS } from '@/lib/constants';
+import { roleDetails, ROLE_DETAILS } from '@/lib/constants';
 import { formatDate } from '@/lib/formatters';
 import { scrollToTop } from '@/lib/scroll-engine';
 import { cn } from '@/lib/utils';
-import { createWorkerSchema, CreateWorkerFormData } from '@/schemas/user-schema';
 import { Role } from '@/types/auth';
+import { Hospital } from '@/types/emergency';
 import { UpdateUserPayload, UserListItem } from '@/types/user';
 import { Pagination } from '@/components/data-display/pagination';
+import { HospitalPicker } from '@/components/emergency/hospital-picker';
 import { TABLE_HEAD, TableCard, TH } from '@/components/reports/report-table';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -24,14 +24,13 @@ import { Button } from '@/components/ui/button';
 import { FIELD_CLASS } from '@/components/ui/field';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorPanel } from '@/components/ui/error-panel';
-import { Input } from '@/components/ui/input';
 import { ConfirmationDialog, Modal } from '@/components/ui/modal';
 import { PageHeader } from '@/components/ui/page-header';
-import { PasswordInput } from '@/components/ui/password-input';
 import { Select } from '@/components/ui/select';
 import { RowsSkeleton, SkeletonHandoff } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Tabs } from '@/components/ui/tabs';
+import { AddWorkerDialog, Workplace, WorkplaceTabs } from './add-worker-dialog';
 
 const PAGE_SIZE = 12;
 
@@ -57,8 +56,8 @@ export const AdminUsersPage: React.FC = () => {
   });
   const users = data?.data ?? [];
   const { data: departments = [] } = useDepartments();
-  const departmentOf = (u: UserListItem) =>
-    u.departmentName ?? departments.find((d) => String(d.id) === String(u.departmentId))?.name;
+  const workplaceOf = (u: UserListItem) =>
+    u.hospitalName ?? u.departmentName ?? departments.find((d) => String(d.id) === String(u.departmentId))?.name;
 
   const setActive = useMutation({
     mutationFn: (u: UserListItem) => userService.updateUser(u.id, { isActive: !u.isActive }),
@@ -111,7 +110,7 @@ export const AdminUsersPage: React.FC = () => {
     </Badge>
   );
   const roleBadge = (u: UserListItem) => (
-    <Badge size="sm" className={ROLE_DETAILS[u.role].badgeClass}>{ROLE_DETAILS[u.role].label}</Badge>
+    <Badge size="sm" className={roleDetails(u).badgeClass}>{roleDetails(u).label}</Badge>
   );
 
   return (
@@ -119,10 +118,10 @@ export const AdminUsersPage: React.FC = () => {
       <PageHeader
         breadcrumbs={[{ label: 'Admin Portal', href: '/admin/dashboard' }, { label: 'User Directory' }]}
         title="User Directory"
-        description="Citizens, field workers and administrators, and who is allowed to sign in."
+        description="Citizens, field workers, hospital staff and administrators, and who is allowed to sign in."
         actions={
           <Button onClick={() => setAdding(true)} leftIcon={<UserPlus className="h-4 w-4" aria-hidden="true" />}>
-            Add Field Worker
+            Add Worker
           </Button>
         }
       />
@@ -175,7 +174,7 @@ export const AdminUsersPage: React.FC = () => {
                     <tr>
                       <TH>User</TH>
                       <TH>Role</TH>
-                      <TH className="hidden xl:table-cell">Department</TH>
+                      <TH className="hidden xl:table-cell">Works for</TH>
                       <TH className="hidden xl:table-cell">Phone</TH>
                       <TH>Status</TH>
                       <TH className="hidden lg:table-cell">Joined</TH>
@@ -195,7 +194,7 @@ export const AdminUsersPage: React.FC = () => {
                           </div>
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">{roleBadge(u)}</td>
-                        <td className="hidden whitespace-nowrap px-4 py-3 xl:table-cell">{departmentOf(u) ?? '\u2013'}</td>
+                        <td className="hidden max-w-[14rem] truncate px-4 py-3 xl:table-cell">{workplaceOf(u) ?? '\u2013'}</td>
                         <td className="hidden whitespace-nowrap px-4 py-3 xl:table-cell">{u.phone || '\u2013'}</td>
                         <td className="whitespace-nowrap px-4 py-3">{status(u)}</td>
                         <td className="hidden whitespace-nowrap px-4 py-3 text-slate-500 lg:table-cell">{formatDate(u.createdAt)}</td>
@@ -262,79 +261,28 @@ export const AdminUsersPage: React.FC = () => {
   );
 };
 
-const AddWorkerDialog: React.FC<{ isOpen: boolean; onClose: () => void }> = ({ isOpen, onClose }) => {
-  const { toast } = useToast();
-  const queryClient = useQueryClient();
-  const { data: departments = [] } = useDepartments();
-  const {
-    register, handleSubmit, reset, setError,
-    formState: { errors, isSubmitting },
-  } = useForm<CreateWorkerFormData>({ resolver: zodResolver(createWorkerSchema) });
-
-  useEffect(() => {
-    if (isOpen) reset({ fullName: '', email: '', password: '', phone: '', departmentId: '' });
-  }, [isOpen, reset]);
-
-  const onSubmit = async (data: CreateWorkerFormData) => {
-    try {
-      const worker = await userService.createWorker({ ...data, phone: data.phone || undefined });
-      toast.success(`${worker.fullName} can sign in with the password you set.`, 'Worker added');
-      for (const key of ['users', 'workers', 'departments']) queryClient.invalidateQueries({ queryKey: [key] });
-      onClose();
-    } catch (err) {
-      setError('email', { message: parseApiError(err).message });
-    }
-  };
-
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Add Field Worker" description="Give them the email and password so they can sign in.">
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-        <Input label="Full Name" required autoComplete="off" error={errors.fullName?.message} {...register('fullName')} />
-        <Input label="Email Address" required type="email" autoComplete="off" error={errors.email?.message} {...register('email')} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <PasswordInput
-            label="Temporary Password"
-            required
-            autoComplete="new-password"
-            helperText="At least 8 characters"
-            error={errors.password?.message}
-            {...register('password')}
-          />
-          <Input label="Contact Phone" type="tel" optional autoComplete="off" error={errors.phone?.message} {...register('phone')} />
-        </div>
-        <Select label="Department" required error={errors.departmentId?.message} {...register('departmentId')}>
-          <option value="">Choose a department</option>
-          {departments.filter((d) => d.isActive).map((d) => (
-            <option key={d.id} value={String(d.id)}>{d.name}</option>
-          ))}
-        </Select>
-        <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-          <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" isLoading={isSubmitting}>Add Worker</Button>
-        </div>
-      </form>
-    </Modal>
-  );
-};
-
 const EditUserDialog: React.FC<{ target: UserListItem | null; onClose: () => void }> = ({ target, onClose }) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const { data: departments = [] } = useDepartments();
   const [role, setRole] = useState<Role>('citizen');
+  const [workplace, setWorkplace] = useState<Workplace>('department');
   const [departmentId, setDepartmentId] = useState('');
+  const [hospital, setHospital] = useState<Pick<Hospital, 'id' | 'name' | 'city'> | null>(null);
 
   useEffect(() => {
     if (!target) return;
     setRole(target.role);
     setDepartmentId(target.departmentId ? String(target.departmentId) : '');
+    setWorkplace(target.hospitalId ? 'hospital' : 'department');
+    setHospital(target.hospitalId ? { id: target.hospitalId, name: target.hospitalName ?? 'Hospital', city: null } : null);
   }, [target]);
 
   const save = useMutation({
     mutationFn: (payload: UpdateUserPayload) => userService.updateUser(target!.id, payload),
     onSuccess: (u) => {
       toast.success(`${u.fullName} has been updated.`);
-      for (const key of ['users', 'workers', 'departments']) queryClient.invalidateQueries({ queryKey: [key] });
+      for (const key of ['users', 'workers', 'departments', EMERGENCY_KEY]) queryClient.invalidateQueries({ queryKey: [key] });
       onClose();
     },
     onError: (err) => toast.error(parseApiError(err).message),
@@ -346,7 +294,10 @@ const EditUserDialog: React.FC<{ target: UserListItem | null; onClose: () => voi
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
-          save.mutate({ role, departmentId: role === 'worker' ? departmentId : undefined });
+          save.mutate({
+            role,
+            ...(role === 'worker' && (workplace === 'hospital' ? { hospitalId: hospital?.id } : { departmentId })),
+          });
         }}
       >
         <Select label="Role" value={role} onChange={(e) => setRole(e.target.value as Role)}>
@@ -354,7 +305,9 @@ const EditUserDialog: React.FC<{ target: UserListItem | null; onClose: () => voi
             <option key={r} value={r}>{ROLE_DETAILS[r].label}</option>
           ))}
         </Select>
-        {role === 'worker' && (
+        {role === 'worker' && <WorkplaceTabs value={workplace} onChange={setWorkplace} />}
+        {role === 'worker' && workplace === 'hospital' && <HospitalPicker value={hospital} onChange={setHospital} />}
+        {role === 'worker' && workplace === 'department' && (
           <Select label="Department" value={departmentId} onChange={(e) => setDepartmentId(e.target.value)}>
             <option value="">Choose a department</option>
             {departments.filter((d) => d.isActive || String(d.id) === departmentId).map((d) => (
@@ -369,7 +322,7 @@ const EditUserDialog: React.FC<{ target: UserListItem | null; onClose: () => voi
         )}
         <div className="flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button type="submit" isLoading={save.isPending} disabled={role === 'worker' && !departmentId}>Save Changes</Button>
+          <Button type="submit" isLoading={save.isPending} disabled={role === 'worker' && (workplace === 'hospital' ? !hospital : !departmentId)}>Save Changes</Button>
         </div>
       </form>
     </Modal>

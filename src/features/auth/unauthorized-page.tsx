@@ -2,7 +2,7 @@ import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Home, LogOut, ShieldAlert } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { ROLE_DETAILS } from '@/lib/constants';
+import { roleDetails } from '@/lib/constants';
 import { homePath } from '@/lib/navigation';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -29,11 +29,11 @@ export const UnauthorizedPage: React.FC = () => {
               <p className="truncate text-xs font-bold text-slate-900">{user.fullName}</p>
               <p className="truncate text-2xs text-slate-500">{user.email}</p>
             </div>
-            <Badge size="sm" className={ROLE_DETAILS[user.role].badgeClass}>{ROLE_DETAILS[user.role].label}</Badge>
+            <Badge size="sm" className={roleDetails(user).badgeClass}>{roleDetails(user).label}</Badge>
           </div>
         )}
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Link to={user ? homePath(user.role) : '/login'} className={buttonClasses('primary')}>
+          <Link to={user ? homePath(user) : '/login'} className={buttonClasses('primary')}>
             <Home className="h-4 w-4" aria-hidden="true" />
             {user ? 'Back to My Dashboard' : 'Sign In'}
           </Link>

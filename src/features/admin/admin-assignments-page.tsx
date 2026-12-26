@@ -61,6 +61,8 @@ export const AdminAssignmentsPage: React.FC = () => {
   const workers = useMemo(
     () =>
       (people.data?.data ?? [])
+        // Hospital staff are workers too, but they do not repair anything.
+        .filter((w) => !w.hospitalId)
         .map((w) => {
           const open = all.filter((r) => String(r.assignedWorkerId) === String(w.id) && isOpenStatus(r.status));
           return {

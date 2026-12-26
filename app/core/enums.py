@@ -14,6 +14,13 @@ __all__ = [
     "ReportPriority",
     "ReportStatus",
     "NotificationType",
+    "EmergencyKind",
+    "AlertSource",
+    "AlertEmailStatus",
+    "SosNeed",
+    "SosUrgency",
+    "SosStatus",
+    "SosEventKind",
 ]
 
 
@@ -81,3 +88,72 @@ class NotificationType(StrEnum):
     REOPENED = "reopened"
     DEADLINE_WARNING = "deadline_warning"
     OVERDUE = "overdue"
+    EMERGENCY_ALERT = "emergency_alert"
+    SOS = "sos"
+
+
+# ---------------------------------------------------------------------------
+# Emergencies: flood and earthquake alerts, and calls for medical help
+# ---------------------------------------------------------------------------
+class EmergencyKind(StrEnum):
+    """Disasters the application warns about."""
+
+    FLOOD = "flood"
+    EARTHQUAKE = "earthquake"
+
+
+class AlertSource(StrEnum):
+    """Who said it is happening. The AI is never a source."""
+
+    USGS = "usgs"
+    PMD = "pmd"
+    GDACS = "gdacs"
+    ADMIN = "admin"
+    PRACTICE = "practice"
+
+
+class AlertEmailStatus(StrEnum):
+    """How far the email to everybody has got."""
+
+    OFF = "off"
+    SENDING = "sending"
+    DONE = "done"
+    STOPPED = "stopped"
+
+
+class SosNeed(StrEnum):
+    """What a person calling for help needs."""
+
+    INJURED = "injured"
+    ILL = "ill"
+    TRAPPED = "trapped"
+    OTHER = "other"
+
+
+class SosUrgency(StrEnum):
+    """How fast a call must be answered."""
+
+    CRITICAL = "critical"
+    HIGH = "high"
+    NORMAL = "normal"
+
+
+class SosStatus(StrEnum):
+    """Where a call for help stands."""
+
+    SENT = "sent"
+    ACCEPTED = "accepted"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+
+
+class SosEventKind(StrEnum):
+    """One line in the history of a call."""
+
+    SENT = "sent"
+    GIVEN = "given"
+    UNANSWERED = "unanswered"
+    ACCEPTED = "accepted"
+    MESSAGE = "message"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"

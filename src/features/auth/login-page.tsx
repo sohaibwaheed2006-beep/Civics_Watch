@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Key, Lock, Mail, User, Wrench } from 'lucide-react';
+import { Lock, Mail } from 'lucide-react';
 import { loginSchema, LoginFormData } from '@/schemas/auth-schema';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
@@ -14,8 +14,6 @@ import { Input } from '@/components/ui/input';
 import { Magnetic } from '@/components/ui/magnetic';
 import { PasswordInput } from '@/components/ui/password-input';
 import { AUTH_CARD, AUTH_LINK, AuthPanel, FormError } from './auth-panel';
-
-const DEMO_ICONS = { citizen: User, worker: Wrench, admin: Key };
 
 export const LoginPage: React.FC = () => {
   const { login, isAuthenticated, sessionVerified } = useAuth();
@@ -56,7 +54,7 @@ export const LoginPage: React.FC = () => {
     try {
       const user = await login(data);
       toast.success(`Welcome back, ${user.fullName}!`);
-      navigate(afterSignIn(user.role, state), { replace: true });
+      navigate(afterSignIn(user, state), { replace: true });
     } catch (err) {
       leaving.current = false;
       const parsed = parseApiError(err);
@@ -126,25 +124,22 @@ export const LoginPage: React.FC = () => {
         {SHOW_DEMO_ACCOUNTS && (
           <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:bg-black/20">
             <p className="mb-2.5 font-semibold text-slate-800">Demo accounts: pick one to fill in the form</p>
-            <div className="grid grid-cols-3 gap-2">
-              {DEMO_ACCOUNTS.map(({ role, label, email }) => {
-                const Icon = DEMO_ICONS[role];
-                return (
-                  <button
-                    key={role}
-                    type="button"
-                    onClick={() => {
-                      setServerError(null);
-                      setValue('email', email, { shouldValidate: true });
-                      setValue('password', DEMO_PASSWORD, { shouldValidate: true });
-                    }}
-                    className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 font-medium text-slate-800 transition-colors hover:border-teal-500 hover:text-teal-700 sm:h-9"
-                  >
-                    <Icon className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
-                    {label}
-                  </button>
-                );
-              })}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {DEMO_ACCOUNTS.map(({ icon: Icon, label, email }) => (
+                <button
+                  key={email}
+                  type="button"
+                  onClick={() => {
+                    setServerError(null);
+                    setValue('email', email, { shouldValidate: true });
+                    setValue('password', DEMO_PASSWORD, { shouldValidate: true });
+                  }}
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2 font-medium text-slate-800 transition-colors hover:border-teal-500 hover:text-teal-700 sm:h-9"
+                >
+                  <Icon className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
         )}

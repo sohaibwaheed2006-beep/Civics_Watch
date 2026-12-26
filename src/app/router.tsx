@@ -19,11 +19,13 @@ const ResetPasswordPage = page(() => import('@/features/auth/reset-password-page
 const UnauthorizedPage = page(() => import('@/features/auth/unauthorized-page'), 'UnauthorizedPage');
 
 const CitizenDashboard = page(() => import('@/features/citizen/citizen-dashboard'), 'CitizenDashboard');
+const CitizenEmergencyPage = page(() => import('@/features/citizen/citizen-emergency-page'), 'CitizenEmergencyPage');
 const CreateReportPage = page(() => import('@/features/citizen/create-report-page'), 'CreateReportPage');
 const CitizenReportsPage = page(() => import('@/features/citizen/citizen-reports-page'), 'CitizenReportsPage');
 const CitizenReportDetailPage = page(() => import('@/features/citizen/citizen-report-detail-page'), 'CitizenReportDetailPage');
 
 const AdminDashboard = page(() => import('@/features/admin/admin-dashboard'), 'AdminDashboard');
+const AdminEmergencyPage = page(() => import('@/features/admin/admin-emergency-page'), 'AdminEmergencyPage');
 const AdminReportsPage = page(() => import('@/features/admin/admin-reports-page'), 'AdminReportsPage');
 const AdminReportDetailPage = page(() => import('@/features/admin/admin-report-detail-page'), 'AdminReportDetailPage');
 const AdminAssignmentsPage = page(() => import('@/features/admin/admin-assignments-page'), 'AdminAssignmentsPage');
@@ -33,6 +35,7 @@ const AdminAnalyticsPage = page(() => import('@/features/admin/admin-analytics-p
 const AdminSettingsPage = page(() => import('@/features/admin/admin-settings-page'), 'AdminSettingsPage');
 
 const WorkerDashboard = page(() => import('@/features/worker/worker-dashboard'), 'WorkerDashboard');
+const WorkerEmergencyPage = page(() => import('@/features/worker/worker-emergency-page'), 'WorkerEmergencyPage');
 const WorkerAssignmentsPage = page(() => import('@/features/worker/worker-assignments-page'), 'WorkerAssignmentsPage');
 const WorkerAssignmentDetailPage = page(() => import('@/features/worker/worker-assignment-detail-page'), 'WorkerAssignmentDetailPage');
 
@@ -72,7 +75,7 @@ const DashboardRedirect: React.FC = () => {
   const { user, isAuthenticated, isLoading } = useAuth();
   if (isLoading) return <Splash />;
   if (!isAuthenticated || !user) return <Navigate to="/login" replace />;
-  return <Navigate to={homePath(user.role)} replace />;
+  return <Navigate to={homePath(user)} replace />;
 };
 
 export const AppRouter: React.FC = () => {
@@ -103,6 +106,7 @@ export const AppRouter: React.FC = () => {
         }
       >
         <Route path="dashboard" element={<CitizenDashboard />} />
+        <Route path="emergency" element={<CitizenEmergencyPage />} />
         <Route path="reports" element={<CitizenReportsPage />} />
         <Route path="reports/new" element={<CreateReportPage />} />
         <Route path="reports/:id" element={<CitizenReportDetailPage />} />
@@ -123,6 +127,7 @@ export const AppRouter: React.FC = () => {
         }
       >
         <Route path="dashboard" element={<AdminDashboard />} />
+        <Route path="emergency" element={<AdminEmergencyPage />} />
         <Route path="reports" element={<AdminReportsPage />} />
         <Route path="reports/:id" element={<AdminReportDetailPage />} />
         <Route path="map" element={<MapPage />} />
@@ -146,6 +151,7 @@ export const AppRouter: React.FC = () => {
         }
       >
         <Route path="dashboard" element={<WorkerDashboard />} />
+        <Route path="emergency" element={<WorkerEmergencyPage />} />
         <Route path="assignments" element={<WorkerAssignmentsPage />} />
         <Route path="assignments/:id" element={<WorkerAssignmentDetailPage />} />
         <Route path="map" element={<MapPage />} />

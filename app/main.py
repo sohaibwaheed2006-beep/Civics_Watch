@@ -34,6 +34,7 @@ from app.core.observability import init_sentry
 from app.db import registry  # noqa: F401  (registers models on Base.metadata)
 from app.db.session import check_database_connection, dispose_engine
 from app.schemas.common import ErrorResponse, HealthResponse
+from app.services.emergency_watch import Watcher
 
 logger = get_logger(__name__)
 
@@ -127,8 +128,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             "that need data will fail until the connection works."
         )
 
+    watcher = Watcher(settings) if settings.watches_emergencies else None
+    if watcher is not None:
+        watcher.start()
+
     yield
 
+    if watcher is not None:
+        watcher.stop()
     dispose_engine()
     logger.info("Shutting down %s", settings.APP_NAME)
 

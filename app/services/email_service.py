@@ -1,4 +1,7 @@
-"""Outbound email: the password-reset message, and nothing else.
+"""Outbound email: how a message leaves, and the password-reset message.
+
+The only other email is the flood and earthquake warning
+(:mod:`app.services.emergency_email`).
 
 It goes through Gmail by way of the website when ``PASSWORD_RESET_EMAIL_SECRET``
 is set (see ``api/password-reset-email.ts``), otherwise over SMTP.

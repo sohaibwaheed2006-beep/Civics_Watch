@@ -54,6 +54,8 @@ os.environ["SUPABASE_SECRET_KEY"] = ""
 # And no test may send a real email.
 os.environ["EMAIL_ENABLED"] = "false"
 os.environ["PASSWORD_RESET_EMAIL_SECRET"] = ""
+# Nor watch the real earthquake and flood sources in the background.
+os.environ["EMERGENCY_WATCH_ENABLED"] = "false"
 # Pin both AIs off for the suite. A developer may have a real key in `.env`,
 # and we don't want tests to make outbound HTTP calls or depend on the
 # model's output.

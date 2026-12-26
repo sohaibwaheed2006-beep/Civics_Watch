@@ -12,7 +12,7 @@ export interface HoldButtonProps {
   holdingLabel?: string;
   /** How long to hold, in milliseconds. */
   duration?: number;
-  tone?: 'danger' | 'primary' | 'success';
+  tone?: 'danger' | 'primary' | 'success' | 'sos';
   size?: ButtonSize;
   icon?: React.ReactNode;
   isLoading?: boolean;
@@ -32,6 +32,10 @@ const TONES = {
   success: {
     base: 'bg-emerald-600 text-white shadow-btn hover:bg-emerald-700',
     fill: 'bg-emerald-800',
+  },
+  sos: {
+    base: 'bg-rose-600 text-white shadow-btn hover:bg-rose-700',
+    fill: 'bg-rose-900',
   },
 };
 

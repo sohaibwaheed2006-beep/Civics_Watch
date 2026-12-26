@@ -36,6 +36,43 @@ export function reportPin({ status = 'submitted', mine = false, selected = false
   return icon;
 }
 
+/** Round marker with a hospital cross: teal where an SOS is answered, grey elsewhere. */
+export function hospitalPin({ answers = false, selected = false } = {}): L.DivIcon {
+  const key = `hospital|${answers}|${selected}`;
+  const known = cache.get(key);
+  if (known) return known;
+
+  const size = selected ? 36 : answers ? 30 : 24;
+  const icon = L.divIcon({
+    className: '',
+    html: `<svg width="${size}" height="${size}" viewBox="0 0 30 30" style="display:block;overflow:visible;filter:drop-shadow(0 2px 2px rgb(0 20 15 / .4))">
+      <circle cx="15" cy="15" r="13.5" fill="${answers ? '#0d9488' : '#61746e'}" stroke="#ffffff" stroke-width="2.5"/>
+      <path d="M12.6 8h4.8v4.6H22v4.8h-4.6V22h-4.8v-4.6H8v-4.8h4.6z" fill="#ffffff"/>
+    </svg>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+  });
+  cache.set(key, icon);
+  return icon;
+}
+
+let person: L.DivIcon | undefined;
+
+/** Where the person who needs help is. */
+export function personPin(): L.DivIcon {
+  person ??= L.divIcon({
+    className: '',
+    html: `<svg width="36" height="49" viewBox="0 0 28 38" style="display:block;overflow:visible;filter:drop-shadow(0 2px 2px rgb(0 20 15 / .4))">
+      <path d="${PIN_PATH}" fill="#e11d48" stroke="#ffffff" stroke-width="2"/>
+      <circle cx="14" cy="10.5" r="3.6" fill="#ffffff"/>
+      <path d="M7.5 21c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6z" fill="#ffffff"/>
+    </svg>`,
+    iconSize: [36, 49],
+    iconAnchor: [18, 49],
+  });
+  return person;
+}
+
 /** Round count marker for several reports too close together to tell apart. */
 export function clusterPin(count: number): L.DivIcon {
   const size = count < 10 ? 36 : count < 50 ? 42 : 50;

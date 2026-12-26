@@ -2,7 +2,7 @@ import React, { Suspense } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, LogOut } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { ROLE_DETAILS } from '@/lib/constants';
+import { roleDetails } from '@/lib/constants';
 import { homePath } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
@@ -43,13 +43,13 @@ export const PublicLayout: React.FC = () => {
                   <span
                     className={cn(
                       'rounded-full border px-1.5 py-0.5 text-2xs font-semibold',
-                      ROLE_DETAILS[shownUser.role].badgeClass
+                      roleDetails(shownUser).badgeClass
                     )}
                   >
-                    {ROLE_DETAILS[shownUser.role].label}
+                    {roleDetails(shownUser).label}
                   </span>
                 </span>
-                <Link to={homePath(shownUser.role)} className={buttonClasses('primary', 'md')}>
+                <Link to={homePath(shownUser)} className={buttonClasses('primary', 'md')}>
                   <LayoutDashboard className="h-4 w-4" aria-hidden="true" />
                   Dashboard
                 </Link>

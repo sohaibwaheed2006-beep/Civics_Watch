@@ -50,7 +50,8 @@ export const AssignDialog: React.FC<{
     queryFn: () => userService.getUsers({ role: 'worker', departmentId: departmentId || undefined, isActive: true, limit: 100 }),
     enabled: isOpen,
   });
-  const people = workers.data?.data ?? [];
+  // Hospital staff are workers too, but they do not repair anything.
+  const people = (workers.data?.data ?? []).filter((w) => !w.hospitalId);
   const chosen = people.some((w) => String(w.id) === workerId);
 
   return (

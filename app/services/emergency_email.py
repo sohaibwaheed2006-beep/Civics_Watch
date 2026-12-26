@@ -1,0 +1,309 @@
+"""The email about a flood or earthquake, to every account.
+
+It goes out in small batches from a background loop, not from a request. How
+far it got is stored with the alert, so a restart, a failed try or Gmail's
+daily limit only delays the rest. Nobody is skipped, and at most a few people
+get it twice.
+
+Gmail lets a normal account send to about 500 people a day.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import timedelta
+from urllib.parse import urlsplit
+
+from sqlalchemy import or_, select, update
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.core.enums import AlertEmailStatus, AlertSource, EmergencyKind, NotificationType
+from app.core.logging import get_logger
+from app.db.base import utcnow
+from app.models.emergency import EmergencyAlert
+from app.models.user import User
+from app.services import notification_service
+from app.services.emergency_ai import ADVICE
+from app.services.email_service import send_email
+
+logger = get_logger(__name__)
+
+__all__ = ["count_recipients", "send_next_batch"]
+
+BATCH_SIZE = 20
+#: How long one batch may take before another server may try it.
+_CLAIM = timedelta(minutes=3)
+_LIMIT_WAIT = timedelta(hours=1)
+_MAX_TRIES = 10
+
+_LIMIT_REACHED = "Gmail's daily limit is reached. The rest is sent when it opens again."
+
+
+
+@dataclass(frozen=True, slots=True)
+class _Outcome:
+    """What happened to one batch."""
+
+    #: How many people, counted from the first, need no second try.
+    handled: int
+    #: How many of those could not be reached (a wrong address).
+    failed: int = 0
+    problem: str | None = None
+    at_limit: bool = False
+
+
+# ---------------------------------------------------------------------------
+# Who gets it
+# ---------------------------------------------------------------------------
+_RESERVED = ("example.com", "example.org", "example.net")
+_RESERVED_ENDINGS = (".example", ".test", ".invalid", ".localhost", ".local")
+
+
+def _can_receive(email: str, settings: Settings) -> bool:
+    """False for the example accounts: their addresses exist nowhere, and
+    emails that bounce make Gmail distrust the sender.
+
+    On a computer of one's own nothing leaves it, so there they count.
+    """
+    if urlsplit(settings.FRONTEND_BASE_URL).hostname in ("localhost", "127.0.0.1"):
+        return True
+    domain = email.rpartition("@")[2].lower()
+    return domain not in _RESERVED and not domain.endswith(_RESERVED_ENDINGS)
+
+
+def count_recipients(db: Session, settings: Settings) -> int:
+    emails = db.scalars(select(User.email).where(User.is_active.is_(True)))
+    return sum(_can_receive(email, settings) for email in emails)
+
+
+# ---------------------------------------------------------------------------
+# Sending
+# ---------------------------------------------------------------------------
+def send_next_batch(db: Session, settings: Settings) -> bool:
+    """Send one batch of the oldest unfinished alert.
+
+    Returns ``True`` if it is worth calling again right away.
+    """
+    now = utcnow()
+    due = or_(
+        EmergencyAlert.email_next_at.is_(None), EmergencyAlert.email_next_at <= now
+    )
+    alert = db.scalars(
+        select(EmergencyAlert)
+        .where(EmergencyAlert.email_status == AlertEmailStatus.SENDING, due)
+        .order_by(EmergencyAlert.id)
+        .limit(1)
+    ).first()
+    if alert is None:
+        return False
+
+    # Whoever changes this row first has the batch.
+    claimed = db.execute(
+        update(EmergencyAlert)
+        .where(
+            EmergencyAlert.id == alert.id,
+            EmergencyAlert.email_status == AlertEmailStatus.SENDING,
+            due,
+        )
+        .values(email_next_at=now + _CLAIM)
+        .execution_options(synchronize_session=False)
+    ).rowcount
+    db.commit()
+    if not claimed:
+        return False
+    db.refresh(alert)
+
+    expires = alert.expires_at
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=now.tzinfo)
+    if expires <= now:
+        alert.email_status = AlertEmailStatus.STOPPED
+        alert.email_problem = "The alert ended before every email was sent."
+        db.commit()
+        return True
+
+    batch = db.execute(
+        select(User.id, User.email)
+        .where(User.is_active.is_(True), User.id > alert.email_last_user_id)
+        .order_by(User.id)
+        .limit(BATCH_SIZE)
+    ).all()
+    if not batch:
+        alert.email_status = AlertEmailStatus.DONE
+        alert.email_next_at = None
+        alert.email_problem = None
+        db.commit()
+        logger.info("Alert id=%s: emails done, %s sent", alert.id, alert.email_sent)
+        return True
+
+    people = [(user_id, email) for user_id, email in batch if _can_receive(email, settings)]
+    outcome = (
+        _deliver(alert, [email for _, email in people], settings)
+        if people
+        else _Outcome(handled=0)
+    )
+
+    # The alert may have been ended or corrected while this batch was going out.
+    db.refresh(alert)
+    alert.email_sent += outcome.handled - outcome.failed
+    alert.email_failed += outcome.failed
+    if outcome.handled == len(people):
+        alert.email_last_user_id = batch[-1].id
+    elif outcome.handled:
+        alert.email_last_user_id = people[outcome.handled - 1][0]
+
+    if outcome.problem is None:
+        alert.email_tries = 0
+        alert.email_next_at = None
+        alert.email_problem = None
+        db.commit()
+        return True
+
+    logger.warning("Alert id=%s: emails wait: %s", alert.id, outcome.problem)
+    alert.email_problem = outcome.problem
+    if outcome.at_limit:
+        alert.email_next_at = utcnow() + _LIMIT_WAIT
+    else:
+        alert.email_tries = 1 if outcome.handled else alert.email_tries + 1
+        alert.email_next_at = utcnow() + timedelta(minutes=min(2**alert.email_tries, 15))
+        if alert.email_tries >= _MAX_TRIES:
+            alert.email_status = AlertEmailStatus.STOPPED
+            notification_service.notify_admins(
+                db,
+                notification_type=NotificationType.EMERGENCY_ALERT,
+                title="Emergency emails have stopped",
+                message=(
+                    f"{alert.title}: {alert.email_sent} of {alert.email_total} emails "
+                    f"were sent. {outcome.problem} Everybody got the notice in the app."
+                ),
+            )
+    db.commit()
+    return False
+
+
+def _deliver(alert: EmergencyAlert, emails: list[str], settings: Settings) -> _Outcome:
+    if settings.gmail_configured:
+        return _deliver_through_gmail(alert, emails, settings)
+    sent = failed = 0
+    for email in emails:
+        subject, text_body, html_body = _compose(alert)
+        if send_email(
+            to_email=email,
+            subject=subject,
+            text_body=text_body,
+            html_body=html_body,
+            settings=settings,
+        ):
+            sent += 1
+            continue
+        failed += 1
+        # One refused address is that address. Three and no success: the server.
+        if failed == 3 and not sent:
+            break
+    if not sent:
+        return _Outcome(0, problem="The mail server did not accept the emails.")
+    return _Outcome(len(emails), failed)
+
+def _deliver_through_gmail(
+    alert: EmergencyAlert, emails: list[str], settings: Settings
+) -> _Outcome:
+    """Ask the website's function (``api/emergency-alert-email.ts``) to send."""
+    import httpx  # local import, as in the AI services
+
+    try:
+        response = httpx.post(
+            f"{settings.FRONTEND_BASE_URL}/api/emergency-alert-email",
+            headers={
+                "Authorization": f"Bearer {settings.PASSWORD_RESET_EMAIL_SECRET.strip()}"
+            },
+            json={
+                "to": emails,
+                "title": _subject(alert),
+                "message": alert.message,
+                "advice": _advice(alert),
+                "source": _source_line(alert),
+            },
+            timeout=90,
+        )
+        response.raise_for_status()
+        answer = response.json()
+        handled, failed = int(answer["handled"]), int(answer["failed"])
+        at_limit = bool(answer["limit"])
+    except httpx.HTTPStatusError as exc:
+        return _Outcome(0, problem=f"The website answered {exc.response.status_code}.")
+    except httpx.HTTPError as exc:
+        return _Outcome(0, problem=f"The website did not answer ({type(exc).__name__}).")
+    except (ValueError, KeyError, TypeError):
+        return _Outcome(0, problem="The website gave an unexpected answer.")
+
+    handled = max(0, min(handled, len(emails)))
+    failed = max(0, min(failed, handled))
+    if handled == len(emails):
+        return _Outcome(handled, failed)
+    return _Outcome(
+        handled,
+        failed,
+        _LIMIT_REACHED if at_limit else "Gmail did not accept the email.",
+        at_limit,
+    )
+
+
+# ---------------------------------------------------------------------------
+# What it says (the SMTP way; the website's function has its own copy)
+# ---------------------------------------------------------------------------
+def _subject(alert: EmergencyAlert) -> str:
+    practice = "Practice: " if alert.source == AlertSource.PRACTICE else ""
+    return f"{practice}{alert.title}"[:160]
+
+
+def _advice(alert: EmergencyAlert) -> list[str]:
+    """What to do, without the lines the message already says."""
+    lines = ADVICE[EmergencyKind(alert.kind)]
+    said = alert.message.lower()
+    return [line for line in lines if line.lower() not in said] or list(lines)
+
+
+def _source_line(alert: EmergencyAlert) -> str:
+    return {
+        AlertSource.USGS: "Reported by the US Geological Survey.",
+        AlertSource.PMD: "Reported by the Pakistan Meteorological Department.",
+        AlertSource.GDACS: "Reported by GDACS (United Nations and European Commission).",
+        AlertSource.ADMIN: "Sent by the CivicWatch administrators.",
+        AlertSource.PRACTICE: "This is only practice. Nothing has happened.",
+    }[AlertSource(alert.source)]
+
+
+def _compose(alert: EmergencyAlert) -> tuple[str, str, str]:
+    from html import escape
+
+    advice = _advice(alert)
+    help_line = (
+        "If somebody is hurt, call 1122. You can also send an SOS to a nearby "
+        "hospital in the CivicWatch app or website, under Emergency."
+    )
+    text_body = "\n".join(
+        [
+            alert.message,
+            "",
+            "What to do:",
+            *(f"- {line}" for line in advice),
+            "",
+            help_line,
+            "",
+            _source_line(alert),
+            "You get this because you have a CivicWatch account.",
+        ]
+    )
+    items = "".join(f"<li>{escape(line)}</li>" for line in advice)
+    html_body = (
+        '<!DOCTYPE html><html lang="en"><body style="margin:0;padding:16px;'
+        "font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;"
+        'color:#1e293b;">'
+        f'<p style="font-size:18px;color:#b91c1c;"><strong>{escape(_subject(alert))}'
+        f"</strong></p><p>{escape(alert.message)}</p><p><strong>What to do</strong></p>"
+        f"<ul>{items}</ul><p>{escape(help_line)}</p>"
+        f'<p style="font-size:13px;color:#64748b;">{escape(_source_line(alert))} You get '
+        "this because you have a CivicWatch account.</p></body></html>"
+    )
+    return _subject(alert), text_body, html_body

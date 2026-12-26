@@ -3,6 +3,8 @@ export type NotificationType =
   | 'assignment'
   | 'comment'
   | 'resolution'
+  | 'emergency_alert'
+  | 'sos'
   | 'system';
 
 export interface Notification {

@@ -1,11 +1,11 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, CheckCircle2, ClipboardList, Clock, Map, Wrench } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { reportService } from '@/services/report-service';
-import { isOpenStatus, matchesStatus } from '@/lib/constants';
-import { reportPath } from '@/lib/navigation';
+import { isHospitalStaff, isOpenStatus, matchesStatus } from '@/lib/constants';
+import { homePath, reportPath } from '@/lib/navigation';
 import { StatusFilter } from '@/types/report';
 import { HERO_PRIMARY, HERO_SECONDARY, HeroBanner } from '@/components/layout/hero-banner';
 import { Reveal } from '@/components/motion/reveal';
@@ -25,8 +25,10 @@ export const WorkerDashboard: React.FC = () => {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['worker-jobs', user?.id, 'dashboard'],
     queryFn: () => reportService.getReports({ limit: 100, sortBy: 'urgency' }),
-    enabled: Boolean(user?.id),
+    enabled: Boolean(user?.id) && !user?.hospitalId,
   });
+
+  if (user && isHospitalStaff(user)) return <Navigate to={homePath(user)} replace />;
 
   const jobs = data?.data ?? [];
   const open = jobs.filter((r) => isOpenStatus(r.status));

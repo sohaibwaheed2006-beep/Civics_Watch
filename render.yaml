@@ -71,8 +71,17 @@ services:
       - key: GOOGLE_MAPS_API_KEY
         sync: false
 
-      # ---- Email: the forgot-password message, nothing else ----
-      # Sent through Gmail by the website (api/password-reset-email.ts), because
+      # ---- Emergencies ----
+      # Watches the official flood and earthquake sources, warns every account
+      # and gives calls for help to hospitals. On for one server per database.
+      - key: EMERGENCY_WATCH_ENABLED
+        value: "true"
+      # Minutes a hospital has to answer before the next one gets the call.
+      - key: SOS_ANSWER_MINUTES
+        value: "5"
+
+      # ---- Email: forgot-password codes, and flood and earthquake alerts ----
+      # Sent through Gmail by the website (the functions in api/), because
       # Render's free plan blocks Gmail's ports. Set this secret here and the
       # same value on Vercel; docs/DEPLOYMENT.md has the steps.
       - key: EMAIL_ENABLED

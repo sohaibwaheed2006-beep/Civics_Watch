@@ -1,6 +1,6 @@
 import React from 'react';
 import { User } from '@/types/auth';
-import { ROLE_DETAILS } from '@/lib/constants';
+import { roleDetails } from '@/lib/constants';
 import { formatDate } from '@/lib/formatters';
 import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -13,15 +13,15 @@ export const AccountSummary: React.FC<{ user: User }> = ({ user }) => (
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="break-words text-lg font-bold text-slate-900">{user.fullName}</h2>
-        <Badge size="sm" className={ROLE_DETAILS[user.role].badgeClass}>{ROLE_DETAILS[user.role].label}</Badge>
+        <Badge size="sm" className={roleDetails(user).badgeClass}>{roleDetails(user).label}</Badge>
       </div>
       <p className="mt-0.5 break-all text-xs text-slate-500">{user.email}</p>
     </div>
     <dl className="flex flex-wrap gap-x-8 gap-y-3 text-xs">
-      {user.departmentName && (
+      {(user.hospitalName || user.departmentName) && (
         <div>
-          <dt className="text-slate-500">Department</dt>
-          <dd className="mt-0.5 font-semibold text-slate-800">{user.departmentName}</dd>
+          <dt className="text-slate-500">{user.hospitalName ? 'Hospital' : 'Department'}</dt>
+          <dd className="mt-0.5 font-semibold text-slate-800">{user.hospitalName ?? user.departmentName}</dd>
         </div>
       )}
       <div>

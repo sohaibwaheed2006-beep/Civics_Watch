@@ -23,6 +23,7 @@ from app.db.base import Base, TimestampMixin
 
 if TYPE_CHECKING:  # avoids a circular import at runtime
     from app.models.department import Department
+    from app.models.emergency import Hospital
 
 __all__ = ["User"]
 
@@ -104,9 +105,23 @@ class User(TimestampMixin, Base):
         doc="Department a worker belongs to. Null for citizens and admins.",
     )
 
+    hospital_id: Mapped[int | None] = mapped_column(
+        ForeignKey("hospitals.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+        doc="Hospital a worker answers calls for. Such a worker has no department.",
+    )
+
     department: Mapped["Department | None"] = relationship(
         "Department", back_populates="workers", lazy="joined"
     )
+    hospital: Mapped["Hospital | None"] = relationship(
+        "Hospital", back_populates="staff", lazy="joined"
+    )
+
+    @property
+    def hospital_name(self) -> str | None:
+        return self.hospital.name if self.hospital else None
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         # Deliberately excludes email and password_hash so an accidental

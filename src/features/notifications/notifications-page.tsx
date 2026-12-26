@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Bell, Check, CheckCheck } from 'lucide-react';
+import { ArrowRight, Bell, Check, CheckCheck, Siren } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { notificationService } from '@/services/notification-service';
 import { parseApiError } from '@/lib/api-errors';
+import { isHospitalStaff } from '@/lib/constants';
 import { formatDateTime, formatRelativeTime } from '@/lib/formatters';
-import { reportPath } from '@/lib/navigation';
+import { notificationLink } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { Role } from '@/types/auth';
 import { Notification } from '@/types/notification';
@@ -21,10 +22,23 @@ import { Tabs } from '@/components/ui/tabs';
 const DAY = 86_400_000;
 const PAGE = 20;
 
-const EMPTY: Record<Role, string> = {
-  citizen: 'You will hear here when someone reviews, repairs or replies to a report of yours.',
-  worker: 'You will hear here when an administrator gives you a work order.',
-  admin: 'You will hear here about urgent new reports, reopened ones and repairs that need a check.',
+const COPY: Record<Role | 'hospital', { description: string; empty: string }> = {
+  citizen: {
+    description: 'What is happening with the problems you reported, and flood and earthquake alerts.',
+    empty: 'You will hear here when someone reviews, repairs or replies to a report of yours.',
+  },
+  worker: {
+    description: 'New work orders and changes to the ones you have.',
+    empty: 'You will hear here when an administrator gives you a work order.',
+  },
+  hospital: {
+    description: 'Calls for help that came to your hospital, and flood and earthquake alerts.',
+    empty: 'You will hear here when somebody near your hospital sends an SOS.',
+  },
+  admin: {
+    description: 'Reports that need an administrator, and what the emergency system did.',
+    empty: 'You will hear here about urgent new reports, reopened ones and repairs that need a check.',
+  },
 };
 
 /** Today, yesterday, or earlier, in the reader's own time zone. */
@@ -66,6 +80,7 @@ export const NotificationsPage: React.FC = () => {
   });
 
   if (!user) return null;
+  const copy = COPY[isHospitalStaff(user) ? 'hospital' : user.role];
   const unread = notifications.filter((n) => !n.isRead);
   const matching = filter === 'unread' ? unread : notifications;
   const groups = groupByDay(matching.slice(0, limit));
@@ -75,13 +90,7 @@ export const NotificationsPage: React.FC = () => {
       <PageHeader
         breadcrumbs={[{ label: 'Dashboard', href: `/${user.role}/dashboard` }, { label: 'Notifications' }]}
         title="Notifications & Alerts"
-        description={
-          user.role === 'citizen'
-            ? 'What is happening with the problems you reported.'
-            : user.role === 'worker'
-              ? 'New work orders and changes to the ones you have.'
-              : 'Reports that need an administrator.'
-        }
+        description={copy.description}
         actions={
           unread.length > 0 && (
             <Button
@@ -118,7 +127,7 @@ export const NotificationsPage: React.FC = () => {
             <EmptyState
               icon={Bell}
               title={filter === 'unread' ? 'No unread notifications' : 'No notifications yet'}
-              description={EMPTY[user.role]}
+              description={copy.empty}
             />
           ) : (
             <div className="space-y-6">
@@ -126,66 +135,75 @@ export const NotificationsPage: React.FC = () => {
                 <section key={group.label} aria-label={group.label}>
                   <h2 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{group.label}</h2>
                   <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-                    {group.items.map((n) => (
-                      <li
-                        key={n.id}
-                        className={cn(
-                          'relative flex items-start gap-3.5 p-4 transition-colors hover:bg-slate-50 sm:p-5',
-                          !n.isRead && 'bg-teal-50/40'
-                        )}
-                      >
-                        <span
-                          aria-hidden="true"
+                    {group.items.map((n) => {
+                      const link = notificationLink(user.role, n);
+                      const isEmergency = n.type === 'emergency_alert' || n.type === 'sos';
+                      const Icon = isEmergency ? Siren : Bell;
+                      return (
+                        <li
+                          key={n.id}
                           className={cn(
-                            'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
-                            n.isRead ? 'bg-slate-100 text-slate-500' : 'bg-teal-100 text-teal-700'
+                            'relative flex items-start gap-3.5 p-4 transition-colors hover:bg-slate-50 sm:p-5',
+                            !n.isRead && 'bg-teal-50/40'
                           )}
                         >
-                          <Bell className="h-4 w-4" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                            {n.reportId ? (
-                              <Link
-                                to={reportPath(user.role, n.reportId)}
-                                onClick={() => !n.isRead && markOne.mutate(n.id)}
-                                className="after:absolute after:inset-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-teal-500"
-                              >
-                                {n.title}
-                              </Link>
-                            ) : (
-                              n.title
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'flex h-9 w-9 shrink-0 items-center justify-center rounded-xl',
+                              n.isRead
+                                ? 'bg-slate-100 text-slate-500'
+                                : isEmergency
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : 'bg-teal-100 text-teal-700'
                             )}
-                            {!n.isRead && (
-                              <span className="h-2 w-2 shrink-0 rounded-full bg-teal-600">
-                                <span className="sr-only">Unread</span>
-                              </span>
-                            )}
-                          </p>
-                          <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">{n.message}</p>
-                          <p className="mt-2 flex items-center gap-3 text-2xs text-slate-500">
-                            <span title={formatDateTime(n.createdAt)}>{formatRelativeTime(n.createdAt)}</span>
-                            {n.reportId && (
-                              <span aria-hidden="true" className="flex items-center gap-0.5 font-medium text-teal-700">
-                                View report
-                                <ArrowRight className="h-3 w-3" />
-                              </span>
-                            )}
-                          </p>
-                        </div>
-                        {!n.isRead && (
-                          <button
-                            type="button"
-                            onClick={() => markOne.mutate(n.id)}
-                            aria-label={`Mark "${n.title}" as read`}
-                            title="Mark as read"
-                            className="relative z-10 -mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-teal-700"
                           >
-                            <Check className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        )}
-                      </li>
-                    ))}
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+                              {link ? (
+                                <Link
+                                  to={link}
+                                  onClick={() => !n.isRead && markOne.mutate(n.id)}
+                                  className="after:absolute after:inset-0 focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-teal-500"
+                                >
+                                  {n.title}
+                                </Link>
+                              ) : (
+                                n.title
+                              )}
+                              {!n.isRead && (
+                                <span className="h-2 w-2 shrink-0 rounded-full bg-teal-600">
+                                  <span className="sr-only">Unread</span>
+                                </span>
+                              )}
+                            </p>
+                            <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">{n.message}</p>
+                            <p className="mt-2 flex items-center gap-3 text-2xs text-slate-500">
+                              <span title={formatDateTime(n.createdAt)}>{formatRelativeTime(n.createdAt)}</span>
+                              {link && (
+                                <span aria-hidden="true" className="flex items-center gap-0.5 font-medium text-teal-700">
+                                  {n.reportId ? 'View report' : 'Open'}
+                                  <ArrowRight className="h-3 w-3" />
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                          {!n.isRead && (
+                            <button
+                              type="button"
+                              onClick={() => markOne.mutate(n.id)}
+                              aria-label={`Mark "${n.title}" as read`}
+                              title="Mark as read"
+                              className="relative z-10 -mr-2 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-teal-700"
+                            >
+                              <Check className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 </section>
               ))}
