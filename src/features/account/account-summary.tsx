@@ -6,10 +6,10 @@ import { Avatar } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 
-/** Who is signed in: picture, name, role and when they joined. */
+/** Who is signed in: initials, name, role and when they joined. */
 export const AccountSummary: React.FC<{ user: User }> = ({ user }) => (
   <Card className="flex flex-col gap-4 sm:flex-row sm:items-center">
-    <Avatar name={user.fullName} src={user.avatarUrl} role={user.role} size="xl" showBorder />
+    <Avatar name={user.fullName} role={user.role} size="xl" showBorder />
     <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="break-words text-lg font-bold text-slate-900">{user.fullName}</h2>

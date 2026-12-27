@@ -1,3 +1,7 @@
+/**
+ * The coloured label with the status of a report. Its words and colours come
+ * from lib/constants.
+ */
 import React from 'react';
 import { ReportStatus } from '@/types/report';
 import { STATUS_DETAILS } from '@/lib/constants';

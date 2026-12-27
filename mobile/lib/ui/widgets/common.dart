@@ -1,3 +1,6 @@
+// Small building blocks for every screen: labels, cards, banners, empty and
+// error pages, messages.
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/api_error.dart';

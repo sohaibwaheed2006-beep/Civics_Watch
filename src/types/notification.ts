@@ -1,12 +1,17 @@
+/** The same list as NotificationType on the server (app/core/enums.py). */
 export type NotificationType =
-  | 'status_change'
+  | 'report_submitted'
+  | 'status_changed'
   | 'assignment'
-  | 'comment'
-  | 'resolution'
+  | 'reassignment'
+  | 'resolved'
+  | 'rejected'
+  | 'reopened'
+  | 'deadline_warning'
+  | 'overdue'
   | 'emergency_alert'
   | 'sos'
-  | 'announcement'
-  | 'system';
+  | 'announcement';
 
 export interface Notification {
   id: string;

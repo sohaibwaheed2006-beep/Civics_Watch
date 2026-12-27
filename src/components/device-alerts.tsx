@@ -1,3 +1,8 @@
+/**
+ * The box "Pop-ups on this device" with its switch. The work behind it is in
+ * lib/device-alerts.ts. With `onlyWhileOff` it disappears once pop-ups are
+ * on.
+ */
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing } from 'lucide-react';

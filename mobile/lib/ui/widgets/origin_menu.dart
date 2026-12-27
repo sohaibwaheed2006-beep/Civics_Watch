@@ -1,3 +1,5 @@
+// A menu that grows out of the button that opened it.
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';

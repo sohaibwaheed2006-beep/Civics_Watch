@@ -1,3 +1,7 @@
+/**
+ * What the sign-in, register and password pages share: the photo panel, the
+ * error box and a few styles.
+ */
 import React from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { STATUS_DETAILS } from '@/lib/constants';

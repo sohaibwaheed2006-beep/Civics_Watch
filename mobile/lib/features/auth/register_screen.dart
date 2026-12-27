@@ -1,3 +1,6 @@
+// A new account. Always a citizen: administrators create the accounts of
+// workers and hospital staff.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

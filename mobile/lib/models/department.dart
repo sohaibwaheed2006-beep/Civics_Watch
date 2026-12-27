@@ -1,3 +1,5 @@
+// A city department, with the time it has for a repair.
+
 import 'json.dart';
 
 class Department {

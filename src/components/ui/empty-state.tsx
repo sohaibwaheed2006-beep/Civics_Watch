@@ -1,3 +1,7 @@
+/**
+ * What a list shows when there is nothing in it: a picture, a sentence and
+ * what to do next.
+ */
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { Button } from './button';

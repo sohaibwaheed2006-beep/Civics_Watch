@@ -1,3 +1,4 @@
+/** Announcements by the admin: send, list, take back. */
 import { apiClient } from '@/lib/api-client';
 import { AnnouncementFormData } from '@/schemas/announcement-schema';
 import { Announcement, AnnouncementSetup } from '@/types/announcement';

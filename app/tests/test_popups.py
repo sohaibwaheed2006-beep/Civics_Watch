@@ -20,7 +20,8 @@ from app.core.enums import AlertSource, NotificationType, UserRole
 from app.db.base import utcnow
 from app.models.device import Device, PushKey
 from app.models.notification import Notification
-from app.services import emergency_service, notification_service, popup_service
+from app.services.emergency import emergency_service
+from app.services.messages import notification_service, popup_service
 from app.tests.test_emergency_alerts import _event
 
 PUSH = "https://fcm.googleapis.com/fcm/send/abc"

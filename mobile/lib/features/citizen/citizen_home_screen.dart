@@ -1,3 +1,6 @@
+// The citizen's first page: report a problem, the numbers of their own
+// reports, the latest ones, and what is new.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

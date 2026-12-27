@@ -1,3 +1,8 @@
+/**
+ * A new report in two steps. First a photo: the server looks at it and
+ * suggests the category, a title and a description, and the device says where
+ * it is. Then the details: everything can be corrected before it is sent.
+ */
 import React, { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -50,6 +55,7 @@ const detectLocation = (): Promise<Coords | null> =>
     );
   });
 
+/** Fills in the pin and the address from where the device is. */
 async function describePlace(coords: Coords | null, hint?: string | null): Promise<Partial<CreateReportFormData>> {
   // Without a reading the pin stays unset, so nobody files a report in the
   // middle of the default map by accident.
@@ -95,6 +101,7 @@ export const CreateReportPage: React.FC = () => {
   const hasPin = typeof latitude === 'number' && typeof longitude === 'number';
 
   useEffect(() => () => {
+    // The preview takes memory until it is given back.
     if (preview) URL.revokeObjectURL(preview);
   }, [preview]);
 
@@ -115,6 +122,7 @@ export const CreateReportPage: React.FC = () => {
     scrollToTop();
   };
 
+  // Step 1. Only a photo that shows a problem leads on to the details.
   const checkPhoto = async (original: File) => {
     setPhotoError(null);
     setProblem(null);
@@ -156,6 +164,8 @@ export const CreateReportPage: React.FC = () => {
     showDetails({ category: picked ?? category, title, description, ...place }, true);
   };
 
+  // When the photo could not be checked, people can still write everything
+  // themselves.
   const fillInMyself = async () => {
     setProblem(null);
     setProgress('Finding your address…');
@@ -176,6 +186,7 @@ export const CreateReportPage: React.FC = () => {
     setStep('photo');
   };
 
+  // The pin was moved: look up the address of the new place.
   const movePin = async (lat: number, lng: number) => {
     setValue('latitude', lat, { shouldValidate: true });
     setValue('longitude', lng, { shouldValidate: true });
@@ -185,6 +196,7 @@ export const CreateReportPage: React.FC = () => {
     if (address && move === lastMove.current) setValue('address', address, { shouldValidate: true });
   };
 
+  // Step 2. Creates the report, then opens its page.
   const onSubmit = async (data: CreateReportFormData) => {
     if (!user) return;
     setSubmitError(null);
@@ -192,10 +204,9 @@ export const CreateReportPage: React.FC = () => {
     const title = data.title?.trim() || CATEGORY_DETAILS[data.category].label;
     const description = data.description?.trim() || 'See the attached photo.';
     try {
-      const { report, failedPhotos } = await reportService.createReport(
-        { ...data, title, description, photos: photo ? [photo] : [] },
-        user
-      );
+      const { report, failedPhotos } = await reportService.createReport({
+        ...data, title, description, photos: photo ? [photo] : [],
+      });
       queryClient.invalidateQueries({ queryKey: ['citizen-reports'] });
       queryClient.invalidateQueries({ queryKey: ['map-reports'] });
       if (failedPhotos > 0) {
@@ -333,6 +344,7 @@ export const CreateReportPage: React.FC = () => {
   );
 };
 
+/** Which of the two steps is open. */
 const Steps: React.FC<{ current: 'photo' | 'details' }> = ({ current }) => (
   <ol className="flex items-center gap-3 text-xs font-semibold">
     {(['photo', 'details'] as const).map((step, i) => {
@@ -359,6 +371,7 @@ const Steps: React.FC<{ current: 'photo' | 'details' }> = ({ current }) => (
   </ol>
 );
 
+/** One category to choose, with its explanation. */
 const CategoryOption: React.FC<{ category: ReportCategory; selected: boolean; onSelect: () => void }> = ({
   category, selected, onSelect,
 }) => {

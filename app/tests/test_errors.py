@@ -1,6 +1,6 @@
 """The shared error envelope.
 
-These tests pin the wire format that both developers' modules rely on, so a
+These tests pin the wire format that the website and the app rely on, so a
 change to error rendering cannot silently break clients.
 """
 

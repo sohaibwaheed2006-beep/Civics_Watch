@@ -1,11 +1,15 @@
+// One of the citizen's own reports: how far it is, and what they can do.
+// Withdraw it before anybody looked at it, reopen it when the repair did not
+// help, or rate the repair.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/permissions.dart';
-import '../../models/bonus.dart';
 import '../../models/report.dart';
+import '../../models/review.dart';
 import '../../services/services.dart';
 import '../../state/auth_controller.dart';
 import '../../ui/widgets/async_loader.dart';

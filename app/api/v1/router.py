@@ -13,12 +13,8 @@ configuration and appears exactly once in the final URL::
          /api/v1                 (here)       (endpoint module)
     = /api/v1/auth/login
 
-Integration note for Developer 2
---------------------------------
-Mount the report-domain routers in the block marked below, following the same
-pattern: pass the prefix and tags at this level and leave the endpoint modules
-prefix-free. Do not call ``app.include_router`` from ``main.py`` directly and
-do not add a second ``/api/v1`` prefix anywhere.
+To add a topic: write ``endpoints/<topic>.py`` with a ``router`` in it, and add
+it below with its prefix.
 """
 
 from __future__ import annotations
@@ -47,7 +43,7 @@ from app.api.v1.endpoints import (
 api_router = APIRouter()
 
 # ---------------------------------------------------------------------------
-# Core domain (Developer 1)
+# Accounts and departments
 # ---------------------------------------------------------------------------
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 api_router.include_router(users.router, prefix="/users", tags=["Users"])
@@ -56,7 +52,7 @@ api_router.include_router(
 )
 
 # ---------------------------------------------------------------------------
-# Report domain (Developer 2)
+# Reports, the work on them, notices and statistics
 # ---------------------------------------------------------------------------
 # Reports mount first so that /reports/{id}/* paths exist before the photo and
 # vote sub-routers attach their nested paths.

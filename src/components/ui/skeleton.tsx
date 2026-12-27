@@ -1,3 +1,7 @@
+/**
+ * Grey shapes that stand where content will appear, so the page does not
+ * jump. SkeletonHandoff fades from the shapes to the content.
+ */
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
@@ -54,7 +58,7 @@ export const SkeletonHandoff: React.FC<SkeletonHandoffProps> = ({
 };
 
 /** Same outline as <ReportCard>. */
-export const ReportCardSkeleton: React.FC = () => (
+const ReportCardSkeleton: React.FC = () => (
   <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
     <Skeleton className="aspect-[16/9] rounded-none" />
     <div className="space-y-3 p-5">

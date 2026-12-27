@@ -1,9 +1,10 @@
-import { ReportCategory, ReportPriority, ReportStatus } from '@/types/report';
-import { Role } from '@/types/auth';
+/**
+ * Turns data into text: dates, "2h ago", names of categories, deadlines,
+ * initials.
+ */
+import { ReportCategory, ReportStatus } from '@/types/report';
 import {
   CATEGORY_DETAILS,
-  PRIORITY_DETAILS,
-  ROLE_DETAILS,
   STATUS_DETAILS,
 } from './constants';
 
@@ -40,6 +41,7 @@ export function formatDateTime(dateString?: string | null): string {
   }
 }
 
+/** "5m ago", "3h ago"; after a week the date. */
 export function formatRelativeTime(dateString?: string | null): string {
   if (!dateString) return '—';
   try {
@@ -76,17 +78,8 @@ export function formatStatus(status?: ReportStatus | string): string {
   return found ? found.label : status.replace(/_/g, ' ');
 }
 
-export function formatPriority(priority?: ReportPriority | string): string {
-  if (!priority) return 'Unknown';
-  const found = PRIORITY_DETAILS[priority as ReportPriority];
-  return found ? found.label : priority;
-}
-
-export function formatRole(role?: Role | string): string {
-  if (!role) return 'Unknown';
-  const found = ROLE_DETAILS[role as Role];
-  return found ? found.label : role;
-}
+/** Five digits after the point: about one metre, and shorter than what a phone reports. */
+export const roundCoordinate = (degrees: number) => Number(degrees.toFixed(5));
 
 export function formatCoordinates(lat?: number, lng?: number): string {
   if (lat === undefined || lng === undefined || lat === null || lng === null) {

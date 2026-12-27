@@ -15,7 +15,7 @@ from app.core.exceptions import NotFoundError
 from app.db.base import utcnow
 from app.schemas.bonus import WorkerBonusRead, WorkerScoreRead
 from app.schemas.common import ErrorResponse
-from app.services import worker_performance_service
+from app.services.reports import worker_performance_service
 
 router = APIRouter()
 
@@ -28,6 +28,7 @@ _ERRORS: dict[int | str, dict[str, object]] = {
 
 
 def _to_bonus_read(bonus) -> WorkerBonusRead:
+    """One award as the website and the phone app get it."""
     return WorkerBonusRead(
         id=bonus.id,
         period_year=bonus.period_year,

@@ -1,3 +1,5 @@
+// The numbers for the administrator's home and analytics pages.
+
 import 'report.dart';
 import 'report_view.dart';
 

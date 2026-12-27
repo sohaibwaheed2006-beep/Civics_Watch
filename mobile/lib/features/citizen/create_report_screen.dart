@@ -1,3 +1,6 @@
+// Report a problem, in two steps: take a photo, which the server reads and
+// describes, then check the details and mark the place on the map.
+
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';

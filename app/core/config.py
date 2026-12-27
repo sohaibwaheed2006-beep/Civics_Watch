@@ -1,15 +1,13 @@
-"""Application configuration.
+"""All settings of the server.
 
-Settings are loaded from environment variables, falling back to the
-``backend/.env`` file and finally to the defaults declared below. The whole
-application reads configuration through :func:`get_settings`, which caches a
-single immutable ``Settings`` instance for the process lifetime.
+A value comes from the first of these places that has it:
 
-Phase 1 note
-------------
-There is deliberately **no** ``DATABASE_URL`` setting. The application must be
-able to boot with no database configured at all. The persistence settings are
-introduced in Phase 2 alongside SQLAlchemy.
+1. the environment (online: Render, Environment page),
+2. the ``.env`` file in the project folder,
+3. the default written below.
+
+``.env.example`` explains every setting. The code reads them through
+:func:`get_settings`, which loads them once and keeps them.
 """
 
 from __future__ import annotations
@@ -23,10 +21,9 @@ from typing import Literal
 from pydantic import Field, computed_field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-# ``backend/`` - config.py lives at backend/app/core/config.py, so two parents
-# up from the file's directory. Used to resolve relative paths (.env, uploads)
-# independently of the directory the process was started from.
-BACKEND_DIR: Path = Path(__file__).resolve().parents[2]
+#: The project folder. This file is ``app/core/config.py``, so it is two folders
+#: up. Files are found from here, wherever the server was started.
+PROJECT_DIR: Path = Path(__file__).resolve().parents[2]
 
 #: Sentinel value shipped in ``.env.example``. Refused in production.
 PLACEHOLDER_SECRET_KEY = "replace-with-a-long-random-secret-value"
@@ -40,7 +37,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         # NIR_ENV_FILE names a second file whose values win over .env. The
         # local demo uses it to switch off Supabase (see run-local.bat).
-        env_file=(BACKEND_DIR / ".env", os.environ.get("NIR_ENV_FILE") or BACKEND_DIR / ".env"),
+        env_file=(PROJECT_DIR / ".env", os.environ.get("NIR_ENV_FILE") or PROJECT_DIR / ".env"),
         env_file_encoding="utf-8",
         case_sensitive=True,
         extra="ignore",
@@ -85,13 +82,12 @@ class Settings(BaseSettings):
     # insist on strict JSON for a ``list[str]`` field.
     CORS_ORIGINS: str = "*"
 
-    # --- Uploads (used by the report-photo module in a later phase) -------
+    # --- Uploads (photos of reports) --------------------------------------
     UPLOAD_DIR: str = "uploads"
     MAX_UPLOAD_SIZE_MB: int = 5
 
     # --- Supabase ---------------------------------------------------------
     SUPABASE_URL: str = ""
-    SUPABASE_PUBLISHABLE_KEY: str = ""
     SUPABASE_SECRET_KEY: str = ""
 
     # --- Photo storage ----------------------------------------------------
@@ -120,14 +116,9 @@ class Settings(BaseSettings):
     #: Minimum duplicate score (0..1) for a candidate to be surfaced.
     DUPLICATE_MIN_SCORE: float = 0.55
 
-    # --- AI (optional) ----------------------------------------------------
-    AI_ENABLED: bool = False
-    AI_PROVIDER: str = "deterministic"
-    AI_API_KEY: str = ""
-    AI_MODEL: str = ""
+    # --- AI (optional): Google Gemini -------------------------------------
+    #: How long to wait for an answer about a text.
     AI_TIMEOUT_SECONDS: int = 10
-
-    # --- Google AI (Gemini) ----------------------------------------------
     GEMINI_API_KEY: str = ""
     GEMINI_MODEL: str = "gemini-flash-lite-latest"
     #: Per-attempt timeout for Gemini *vision* calls. Image requests are much
@@ -160,9 +151,6 @@ class Settings(BaseSettings):
     BONUS_WEIGHT_RATING: float = 0.5
     BONUS_WEIGHT_SPEED: float = 0.3
     BONUS_WEIGHT_VOLUME: float = 0.2
-
-    # --- Google Maps -----------------------------------------------------
-    GOOGLE_MAPS_API_KEY: str = ""
 
     # --- Error tracking (Sentry) -----------------------------------------
     #: Leave blank to disable Sentry entirely (the SDK is never initialised,
@@ -212,8 +200,6 @@ class Settings(BaseSettings):
     #: Lifetime of a password-reset link. Short on purpose: a reset link is a
     #: bearer credential for the account.
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = 30
-    #: Lifetime of an email-verification link. Longer, since it is low-risk.
-    EMAIL_VERIFICATION_TOKEN_EXPIRE_HOURS: int = 48
 
     # --- Emergencies (natural disasters) ----------------------------------
     #: Watch the official sources, email everybody and pass unanswered calls
@@ -261,6 +247,7 @@ class Settings(BaseSettings):
     @field_validator("DATABASE_URL")
     @classmethod
     def _validate_database_url(cls, value: str) -> str:
+        """Stops the start with a clear message when the address is not usable."""
         value = value.strip()
         if not value:
             raise ValueError("DATABASE_URL must not be empty")
@@ -320,6 +307,7 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _validate_bonus_weights(self) -> "Settings":
+        """The three weights of the worker of the month are shares of one whole."""
         total = (
             self.BONUS_WEIGHT_RATING
             + self.BONUS_WEIGHT_SPEED
@@ -375,7 +363,7 @@ class Settings(BaseSettings):
         """``UPLOAD_DIR`` resolved to an absolute path."""
         candidate = Path(self.UPLOAD_DIR)
         if not candidate.is_absolute():
-            candidate = BACKEND_DIR / candidate
+            candidate = PROJECT_DIR / candidate
         return candidate
 
     @property
@@ -390,11 +378,6 @@ class Settings(BaseSettings):
     def is_sqlite(self) -> bool:
         """True when pointed at SQLite, which needs different pool options."""
         return self.DATABASE_URL.lower().startswith("sqlite")
-
-    @property
-    def is_postgres(self) -> bool:
-        """True when pointed at Postgres / Supabase."""
-        return self.DATABASE_URL.lower().startswith("postgres")
 
     @property
     def database_url_safe(self) -> str:
@@ -420,14 +403,6 @@ class Settings(BaseSettings):
         return "CHANGE_ME" not in self.DATABASE_URL
 
     @property
-    def supabase_configured(self) -> bool:
-        """True when SUPABASE_URL and at least one Supabase key are configured."""
-        return bool(
-            self.SUPABASE_URL.strip()
-            and (self.SUPABASE_PUBLISHABLE_KEY.strip() or self.SUPABASE_SECRET_KEY.strip())
-        )
-
-    @property
     def photo_storage_is_supabase(self) -> bool:
         """True when report photos should be stored in Supabase Storage."""
         return self.PHOTO_STORAGE_BACKEND == "supabase"
@@ -441,11 +416,6 @@ class Settings(BaseSettings):
     def groq_configured(self) -> bool:
         """True when the backup AI has a key."""
         return bool(self.GROQ_API_KEY.strip())
-
-    @property
-    def google_maps_configured(self) -> bool:
-        """True when a Google Maps API key is set."""
-        return bool(self.GOOGLE_MAPS_API_KEY.strip())
 
     @property
     def sentry_configured(self) -> bool:

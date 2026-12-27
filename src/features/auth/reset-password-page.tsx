@@ -1,3 +1,4 @@
+/** Forgotten password, step 2: the code from the email and a new password. */
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';

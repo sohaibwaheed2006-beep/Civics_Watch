@@ -1,3 +1,4 @@
+/** The small map on the page of one report. */
 import React from 'react';
 import { MapContainer, Marker } from 'react-leaflet';
 import { ReportStatus } from '@/types/report';

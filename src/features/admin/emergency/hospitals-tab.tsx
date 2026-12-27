@@ -1,3 +1,4 @@
+/** The Hospitals tab of the admin's emergency section. */
 import React, { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -176,6 +177,7 @@ export const HospitalsTab: React.FC<{ locked: boolean }> = ({ locked }) => {
   );
 };
 
+/** The form for a new hospital and for changing one. */
 const HospitalDialog: React.FC<{ target: Hospital | 'new' | null; onClose: () => void }> = ({ target, onClose }) => {
   const { toast } = useToast();
   const refresh = useRefreshEmergency();

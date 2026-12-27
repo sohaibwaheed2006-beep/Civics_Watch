@@ -1,3 +1,6 @@
+/**
+ * What every answer of the server has in common: pages of a list, and errors.
+ */
 export interface PaginatedResponse<T> {
   data: T[];
   total: number;

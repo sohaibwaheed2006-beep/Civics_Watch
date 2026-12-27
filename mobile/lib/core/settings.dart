@@ -38,7 +38,6 @@ class AppSettings extends ChangeNotifier {
 
   /// The effective API base URL (override, else the build default).
   String get apiBaseUrl => _apiBaseUrl ?? AppConfig.defaultApiBaseUrl;
-  bool get hasCustomApiBaseUrl => _apiBaseUrl != null;
 
   ThemeMode get themeMode => _themeMode;
   double get mapLat => _mapLat;

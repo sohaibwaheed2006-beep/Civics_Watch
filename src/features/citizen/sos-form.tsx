@@ -1,3 +1,4 @@
+/** The SOS form on the citizen's emergency page. */
 import React, { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { AlertTriangle, Minus, Navigation, Phone, Plus, Siren } from 'lucide-react';
@@ -75,6 +76,7 @@ export const SosForm: React.FC<SosFormProps> = ({
     return () => window.clearTimeout(id);
   }, [send.isPending]);
 
+  // Checked as the press starts, so nobody holds the button for nothing.
   const isComplete = () => {
     const result = sosSchema.safeParse({ need, peopleCount: people, phone, note, place });
     const found: typeof errors = {};
@@ -85,6 +87,8 @@ export const SosForm: React.FC<SosFormProps> = ({
     return result.success;
   };
 
+  // The closest hospital with somebody here to answer. It gets the call
+  // first.
   const nearest = hospitals?.find((h) => h.answersHere);
   const nobodyAnswers = Boolean(hospitals) && !nearest;
 

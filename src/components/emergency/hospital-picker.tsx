@@ -1,3 +1,4 @@
+/** Choose one hospital. Used when the admin adds staff or moves a call. */
 import React, { useId, useState } from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Hospital as HospitalIcon, Search } from 'lucide-react';

@@ -1,3 +1,7 @@
+/**
+ * Buttons for the pages of a long list. Many pages are shortened with "…".
+ * Hidden when there is only one page.
+ */
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';

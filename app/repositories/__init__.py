@@ -1,13 +1,8 @@
-"""Persistence access layer.
+"""Longer database questions, kept apart so the services stay readable.
 
-Query construction lives here so services stay readable and queries are
-reusable. Repository functions take the request's ``Session`` and **never
-commit** - the calling service owns the transaction boundary.
+- ``user_repository``       - finding, listing and counting users
+- ``department_repository`` - the same for departments
 
-- ``user_repository``       - user lookups, filtered listing, inserts
-- ``department_repository`` - department lookups, filtered listing, inserts
+They only ask and never save: ``commit`` is up to the service that calls them.
+The other services are short enough to ask the database themselves.
 """
-
-from app.repositories import department_repository, user_repository
-
-__all__ = ["user_repository", "department_repository"]

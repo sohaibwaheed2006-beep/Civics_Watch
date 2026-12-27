@@ -1,3 +1,4 @@
+/** The camera, inside the page. Used by the first step of a new report. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2, SwitchCamera, X } from 'lucide-react';
 
@@ -55,6 +56,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({ onCapture, onClose
     };
   }, [facing, stop]);
 
+  // Copies the picture of this moment out of the video and makes a file of
+  // it.
   const capture = () => {
     const video = videoRef.current;
     if (!video?.videoWidth) return;

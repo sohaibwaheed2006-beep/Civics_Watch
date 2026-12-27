@@ -1,3 +1,7 @@
+/**
+ * Every account. The admin can look for people, add workers, change someone's
+ * role or workplace, and stop an account from signing in.
+ */
 import React, { useEffect, useState } from 'react';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Pencil, Search, UserPlus, XCircle } from 'lucide-react';
@@ -56,6 +60,7 @@ export const AdminUsersPage: React.FC = () => {
   });
   const users = data?.data ?? [];
   const { data: departments = [] } = useDepartments();
+  // The hospital or department somebody works for.
   const workplaceOf = (u: UserListItem) =>
     u.hospitalName ?? u.departmentName ?? departments.find((d) => String(d.id) === String(u.departmentId))?.name;
 
@@ -69,6 +74,7 @@ export const AdminUsersPage: React.FC = () => {
     onError: (err) => toast.error(parseApiError(err).message),
   });
 
+  // The buttons for one account. Nobody can lock themselves out.
   const controls = (u: UserListItem) => {
     const self = String(u.id) === String(me?.id);
     return (
@@ -186,7 +192,7 @@ export const AdminUsersPage: React.FC = () => {
                       <tr key={u.id} className="transition-colors hover:bg-slate-50">
                         <td className="w-full max-w-0 px-4 py-3">
                           <div className="flex items-center gap-2.5">
-                            <Avatar name={u.fullName} src={u.avatarUrl} role={u.role} size="sm" />
+                            <Avatar name={u.fullName} role={u.role} size="sm" />
                             <div className="min-w-0">
                               <p className="truncate font-semibold text-slate-900">{nameOf(u)}</p>
                               <p className="truncate text-2xs text-slate-500">{u.email}</p>
@@ -214,7 +220,7 @@ export const AdminUsersPage: React.FC = () => {
                 {users.map((u) => (
                   <li key={u.id} className="p-4">
                     <div className="flex items-center gap-3">
-                      <Avatar name={u.fullName} src={u.avatarUrl} role={u.role} />
+                      <Avatar name={u.fullName} role={u.role} />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold text-slate-900">{nameOf(u)}</p>
                         <p className="truncate text-xs text-slate-500">{u.email}</p>
@@ -261,6 +267,7 @@ export const AdminUsersPage: React.FC = () => {
   );
 };
 
+/** Changes the role and the workplace of an account. */
 const EditUserDialog: React.FC<{ target: UserListItem | null; onClose: () => void }> = ({ target, onClose }) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();

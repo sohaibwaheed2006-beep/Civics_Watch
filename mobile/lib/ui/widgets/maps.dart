@@ -1,3 +1,6 @@
+// Maps: the background, the pins and groups of pins, the zoom buttons, and
+// choosing a place.
+
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';

@@ -1,24 +1,24 @@
+/** The helpers in src/lib: texts, rights and errors. */
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import {
   formatDate,
   formatCategory,
   formatStatus,
-  formatPriority,
   formatCoordinates,
   formatFileSize,
 } from '@/lib/formatters';
 import {
-  canCreateReport,
-  canEditReport,
   canReopenReport,
   canUpvoteReport,
   canWithdrawReport,
   getPermittedStatusTransitions,
 } from '@/lib/permissions';
 import { parseApiError } from '@/lib/api-errors';
+import { STATUS_ORDER } from '@/lib/constants';
 import { fillDays } from '@/services/analytics-service';
 import { User } from '@/types/auth';
-import { Report } from '@/types/report';
+import { Report, ReportStatus } from '@/types/report';
 
 describe('Formatting Utilities', () => {
   it('formats dates accurately', () => {
@@ -30,7 +30,6 @@ describe('Formatting Utilities', () => {
     expect(formatCategory('road_damage')).toBe('Road Damage / Pothole');
     expect(formatCategory('streetlight')).toBe('Streetlight Outage');
     expect(formatStatus('in_progress')).toBe('In Progress');
-    expect(formatPriority('urgent')).toBe('Urgent');
   });
 
   it('formats coordinates and file sizes', () => {
@@ -87,19 +86,11 @@ describe('Permission and Access Rules', () => {
     updatedAt: '2026-10-10',
   };
 
-  it('evaluates report creation permissions', () => {
-    expect(canCreateReport(citizenUser)).toBe(true);
-    expect(canCreateReport(adminUser)).toBe(true);
-    expect(canCreateReport(workerUser)).toBe(false);
-  });
-
-  it('evaluates citizen report editing and withdrawal permissions', () => {
-    expect(canEditReport(citizenUser, sampleReport)).toBe(true);
+  it('lets citizens withdraw only their own reports, and only before work starts', () => {
     expect(canWithdrawReport(citizenUser, sampleReport)).toBe(true);
 
-    // Another citizen cannot edit or withdraw
+    // Another citizen cannot
     const otherCitizen: User = { ...citizenUser, id: 'user-c2' };
-    expect(canEditReport(otherCitizen, sampleReport)).toBe(false);
     expect(canWithdrawReport(otherCitizen, sampleReport)).toBe(false);
 
     // After in_progress, citizen cannot withdraw
@@ -120,16 +111,25 @@ describe('Permission and Access Rules', () => {
   });
 
   it('computes permitted status transitions per role', () => {
-    const adminTransitions = getPermittedStatusTransitions(adminUser, 'submitted');
-    expect(adminTransitions).toContain('under_review');
-    expect(adminTransitions).toContain('assigned');
-    expect(adminTransitions).toContain('rejected');
+    expect(getPermittedStatusTransitions(null, 'submitted')).toEqual([]);
 
     const workerTransitions = getPermittedStatusTransitions(workerUser, 'assigned');
     expect(workerTransitions).toEqual(['in_progress']);
 
     const workerInProgress = getPermittedStatusTransitions(workerUser, 'in_progress');
     expect(workerInProgress).toEqual(['resolved']);
+  });
+
+  it('offers an administrator exactly what the server allows', () => {
+    const server = readFileSync('app/services/reports/report_workflow_service.py', 'utf-8');
+    const table = server.slice(server.indexOf('ALLOWED_TRANSITIONS: dict'), server.indexOf('def _check_permission'));
+    const rows = [...table.matchAll(/ReportStatus\.(\w+): frozenset\(([\s\S]*?)\),/g)];
+    expect(rows).toHaveLength(STATUS_ORDER.length);
+    for (const [, from, to] of rows) {
+      const allowed = [...to.matchAll(/ReportStatus\.(\w+)/g)].map((m) => m[1].toLowerCase());
+      const offered = getPermittedStatusTransitions(adminUser, from.toLowerCase() as ReportStatus);
+      expect([...offered].sort(), from).toEqual(allowed.sort());
+    }
   });
 });
 

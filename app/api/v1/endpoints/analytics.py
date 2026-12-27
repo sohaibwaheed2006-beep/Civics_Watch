@@ -18,7 +18,7 @@ from app.schemas.analytics import (
 )
 from app.schemas.common import ErrorResponse
 from app.schemas.report import ReportSummary
-from app.services import analytics_service
+from app.services.reports import analytics_service
 
 router = APIRouter()
 

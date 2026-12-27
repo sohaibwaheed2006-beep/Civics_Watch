@@ -13,15 +13,15 @@ from app.core.enums import AlertSource, EmergencyKind, UserRole
 from app.db.base import utcnow
 from app.models.emergency import EmergencyAlert, Hospital
 from app.models.notification import Notification
-from app.services import (
+from app.services.emergency import (
     emergency_ai,
-    emergency_email,
     emergency_feeds,
     emergency_guide,
     emergency_service,
     emergency_watch,
 )
-from app.services.emergency_feeds import Event
+from app.services.messages import emergency_email
+from app.services.emergency.emergency_feeds import Event
 
 NOW = datetime(2026, 8, 18, 6, 0, tzinfo=timezone.utc)
 
@@ -449,7 +449,7 @@ def test_the_guide_covers_every_disaster_and_fits_the_email() -> None:
     import json
 
     content = json.loads(
-        (emergency_feeds.BACKEND_DIR / "shared" / "emergency-guide.json").read_text("utf-8")
+        (emergency_feeds.PROJECT_DIR / "shared" / "emergency-guide.json").read_text("utf-8")
     )
     assert list(content["kinds"]) == [kind.value for kind in EmergencyKind]
     for guide in emergency_guide.GUIDES.values():
@@ -792,7 +792,7 @@ def test_the_hospital_list_that_ships_is_usable() -> None:
     import json
 
     rows = json.loads(
-        (emergency_feeds.BACKEND_DIR / "app" / "data" / "hospitals_pk.json").read_text("utf-8")
+        (emergency_feeds.PROJECT_DIR / "app" / "data" / "hospitals_pk.json").read_text("utf-8")
     )
     assert len(rows) > 1500
     assert len({row[0] for row in rows}) == len(rows)

@@ -1,3 +1,7 @@
+/**
+ * The frame around the pages everybody can open: sign in, register and
+ * forgotten password.
+ */
 import React, { Suspense } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, LogOut } from 'lucide-react';

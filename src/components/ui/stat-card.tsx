@@ -1,3 +1,7 @@
+/**
+ * One number with its name and icon, as on the dashboards. With a link it
+ * opens the matching list.
+ */
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { LucideIcon } from 'lucide-react';

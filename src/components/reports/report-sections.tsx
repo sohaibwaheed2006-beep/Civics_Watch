@@ -32,13 +32,13 @@ export function useReportHistory(id?: string) {
 }
 
 /** What the crew wrote when they last finished the job. */
-export function findResolutionNote(report: Report, history: StatusHistoryItem[] = []): string | undefined {
+export function findResolutionNote(history: StatusHistoryItem[] = []): string | undefined {
   const finished = history.filter((event) => event.toStatus === 'resolved');
-  return finished[finished.length - 1]?.note || report.resolutionNote;
+  return finished[finished.length - 1]?.note;
 }
 
 /** Photos added once work had begun show the repair, not the problem. */
-export function splitPhotos(photos: ReportAttachment[], history: StatusHistoryItem[] = []) {
+function splitPhotos(photos: ReportAttachment[], history: StatusHistoryItem[] = []) {
   const started = history.find((event) => event.toStatus === 'in_progress')?.timestamp;
   if (!started) return { before: photos, after: [] as ReportAttachment[] };
   const from = new Date(started).getTime();
@@ -125,6 +125,7 @@ export const ProgressCard: React.FC<{ report: Report }> = ({ report }) => (
   </SectionCard>
 );
 
+/** The photos that belong to the report. */
 export const PhotosCard: React.FC<{ report: Report; history?: StatusHistoryItem[] }> = ({ report, history }) => {
   const { before, after } = splitPhotos(report.photos, history);
   return (
@@ -141,6 +142,7 @@ export const PhotosCard: React.FC<{ report: Report; history?: StatusHistoryItem[
   );
 };
 
+/** Address, small map and directions. */
 export const LocationCard: React.FC<{ report: Report; directions?: boolean }> = ({ report, directions }) => (
   <SectionCard title="Location" icon={MapPin}>
     <ReportLocationMap latitude={report.latitude} longitude={report.longitude} status={report.status} />
@@ -178,12 +180,13 @@ export const LocationCard: React.FC<{ report: Report; directions?: boolean }> = 
   </SectionCard>
 );
 
+/** Which department and which worker have it, and the deadline. */
 export const ResponsibleCard: React.FC<{ report: Report; title?: string }> = ({ report, title = 'Municipal Response' }) => (
   <SectionCard title={title} icon={UserCheck}>
     <dl className="space-y-4 text-xs">
       <div className="flex items-center gap-3">
         <img
-          src={getDepartmentCoverImage(report.departmentId, report.departmentName)}
+          src={getDepartmentCoverImage(report.departmentName)}
           alt=""
           onError={(e) => {
             e.currentTarget.style.display = 'none';

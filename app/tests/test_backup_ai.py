@@ -16,13 +16,8 @@ from app.api.v1.endpoints import ai as ai_endpoints
 from app.api.v1.endpoints import report_photos
 from app.core.config import get_settings
 from app.core.enums import ReportCategory, ReportPriority
-from app.services import (
-    ai_service,
-    groq_service,
-    image_storage_service,
-    spam_filter_service,
-    vision_service,
-)
+from app.services.ai import ai_service, groq_service, vision_service
+from app.services.reports import image_storage_service, spam_filter_service
 
 _PHOTO = b"\xff\xd8\xff" + b"0" * 64
 _PHOTO_ANSWER = {

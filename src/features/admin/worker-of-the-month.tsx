@@ -1,3 +1,7 @@
+/**
+ * Who did the best work this month, and last month's award. On the admin's
+ * dashboard.
+ */
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trophy } from 'lucide-react';

@@ -65,7 +65,7 @@ void _log(String line) {
 void main() {
   final skip = _url == null ? 'Set CIVICWATCH_SCRATCH_API_URL to a scratch backend' : null;
 
-  late Services admin, citizen, neighbor, worker;
+  late Services admin, citizen, worker;
   late User citizenUser, workerUser;
   late Report report;
 
@@ -96,11 +96,9 @@ void main() {
     );
 
     (citizen, citizenUser) = await _signIn('mobile.tester@example.com');
-    await s.auth.register(fullName: 'Next Door', email: 'neighbor@example.com', password: _pw);
-    (neighbor, _) = await _signIn('neighbor@example.com');
     (admin, _) = await _signIn('admin@example.com');
     (worker, workerUser) = await _signIn('worker@example.com');
-    _log('POST /auth/login for citizen, neighbor, admin, worker');
+    _log('POST /auth/login for citizen, admin, worker');
   }, skip: skip);
 
   test('citizen: analyze a photo, create a report with it, see it come back', () async {
@@ -131,7 +129,6 @@ void main() {
     final detail = await citizen.reports.detail(report.id);
     expect(detail.photos, hasLength(1));
     expect(detail.history, isNotEmpty);
-    expect(detail.votes!.count, 0);
     final photoUrl = citizen.api.resolveUrl(detail.photos.single.url);
     final bytes = await Dio().get<List<int>>(photoUrl, options: Options(responseType: ResponseType.bytes));
     expect(bytes.data!.take(4), [0x89, 0x50, 0x4E, 0x47]);
@@ -139,18 +136,6 @@ void main() {
 
     final mine = await citizen.reports.list(const ReportQuery());
     expect(mine.items.map((r) => r.id), contains(report.id));
-  }, skip: skip);
-
-  test('votes: own report refused, a neighbour toggles', () async {
-    expect(canUpvote(citizenUser, report), isFalse);
-    final own = await _fails(citizen.reports.toggleUpvote(report.id));
-    expect(own.status, 403);
-    final on = await neighbor.reports.toggleUpvote(report.id);
-    expect((on.voted, on.count), (true, 1));
-    final off = await neighbor.reports.toggleUpvote(report.id);
-    expect((off.voted, off.count), (false, 0));
-    await neighbor.reports.toggleUpvote(report.id);
-    _log('POST /reports/{id}/upvote: self-vote 403 ("${own.message}"), neighbour toggles 1 -> 0 -> 1');
   }, skip: skip);
 
   test('citizen: withdraw a submitted report', () async {
@@ -187,11 +172,7 @@ void main() {
     expect(found.items.map((r) => r.id), contains(report.id));
 
     final suggestion = await admin.ai.autoRoute(report.id);
-    final cluster = await admin.ai.cluster(report.id);
-    _log(
-      'GET auto-route -> ${suggestion.departmentName} / ${suggestion.worker?.workerName}; '
-      'cluster ${cluster.members.length} members',
-    );
+    _log('GET auto-route -> ${suggestion.departmentName} / ${suggestion.worker?.workerName}');
 
     expect(adminTransitions(report.status), contains(ReportStatus.underReview));
     await admin.reports.updateStatus(report.id, ReportStatus.underReview, note: 'Checked by admin');
@@ -322,13 +303,7 @@ void main() {
     final a = await admin.analytics.summary();
     expect(a.totalReports, greaterThanOrEqualTo(2));
     expect(a.resolvedReports, greaterThanOrEqualTo(1));
-    final board = await admin.bonus.leaderboard();
-    final award = await admin.bonus.awardPreviousMonth();
-    _log(
-      'analytics: ${a.totalReports} reports, ${a.resolvedReports} resolved, on time ${a.onTimeRate}; '
-      'leaderboard ${board.map((s) => '${s.workerName} ${s.totalScore.toStringAsFixed(2)}').join(', ')}; '
-      'award previous month -> ${award?.workerName ?? 'nobody qualified'}',
-    );
+    _log('analytics: ${a.totalReports} reports, ${a.resolvedReports} resolved, on time ${a.onTimeRate}');
   }, skip: skip);
 
   test('password reset requests and session expiry', () async {

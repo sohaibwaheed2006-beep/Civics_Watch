@@ -1,3 +1,8 @@
+/**
+ * The bar on top of every page: menu button, search, light or dark, the bell
+ * with the newest notifications, and the account menu. It asks for new
+ * notifications every 30 seconds.
+ */
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,7 +38,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
 
   const { data: notifications = [], isSuccess } = useQuery({
     queryKey: ['notifications', user?.id],
-    queryFn: () => (user ? notificationService.getNotifications(user.id) : []),
+    queryFn: notificationService.getNotifications,
     enabled: Boolean(user?.id),
     refetchInterval: 30000, // gentle background polling
   });
@@ -59,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications', user?.id] });
   const markAll = useMutation({
-    mutationFn: () => (user ? notificationService.markAllAsRead(user.id) : Promise.resolve()),
+    mutationFn: notificationService.markAllAsRead,
     onSuccess: refresh,
   });
   const markOne = useMutation({ mutationFn: notificationService.markAsRead, onSuccess: refresh });
@@ -75,6 +80,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
     navigate('/login');
   };
 
+  // Only for the example accounts: change to another role with one click.
   const switchTo = async (account: (typeof DEMO_ACCOUNTS)[number]) => {
     try {
       const next = await login({ email: account.email, password: DEMO_PASSWORD });
@@ -232,7 +238,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
               aria-label="Account menu"
               className="flex h-11 items-center gap-2 rounded-xl px-1.5 transition-colors hover:bg-slate-100"
             >
-              <Avatar name={user.fullName} src={user.avatarUrl} role={user.role} size="sm" showBorder />
+              <Avatar name={user.fullName} role={user.role} size="sm" showBorder />
               <span className="hidden max-w-[12rem] text-left lg:block">
                 <span className="block truncate text-xs font-semibold leading-tight text-slate-800">{user.fullName}</span>
                 <span className="block truncate text-2xs leading-tight text-slate-500">{user.email}</span>
@@ -243,7 +249,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
           {(close) => (
             <>
               <div className="mb-1.5 flex items-center gap-3 border-b border-slate-100 px-2.5 pb-3 pt-1.5">
-                <Avatar name={user.fullName} src={user.avatarUrl} role={user.role} size="md" />
+                <Avatar name={user.fullName} role={user.role} size="md" />
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold text-slate-900">{user.fullName}</p>
                   <p className="truncate text-2xs text-slate-500">{user.email}</p>

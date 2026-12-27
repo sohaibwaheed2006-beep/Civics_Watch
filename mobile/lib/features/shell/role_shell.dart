@@ -1,3 +1,6 @@
+// The frame around the main pages of each role: the tabs at the bottom and
+// their numbers.
+
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';

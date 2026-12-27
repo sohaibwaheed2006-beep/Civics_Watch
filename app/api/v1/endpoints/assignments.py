@@ -17,7 +17,7 @@ from app.core.exceptions import PermissionDeniedError
 from app.schemas.assignment import AssignmentCreate, AssignmentRead
 from app.schemas.common import ErrorResponse
 from app.schemas.report import ReportSummary
-from app.services import assignment_service, report_service
+from app.services.reports import assignment_service, report_service
 
 router = APIRouter()
 

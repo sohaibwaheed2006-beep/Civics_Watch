@@ -1,3 +1,6 @@
+// Who is signed in. Kept on the phone, so the app opens signed in the next
+// time.
+
 import 'package:flutter/foundation.dart';
 
 import '../core/api_client.dart';
@@ -76,19 +79,11 @@ class AuthController extends ChangeNotifier {
     _set(AuthStatus.signedOut, null);
   }
 
-  /// After a profile edit or a fresh `/auth/me`.
+  /// After a change on the profile page.
   Future<void> updateUser(User user) async {
     await _api.tokenStore.writeUserJson(user.encode());
     _user = user;
     notifyListeners();
-  }
-
-  Future<void> refreshUser() async {
-    try {
-      await updateUser(await _auth.me());
-    } catch (_) {
-      // Keep the current copy; a 401 is handled by the interceptor.
-    }
   }
 
   void _handleUnauthorized() {

@@ -34,7 +34,7 @@ from app.schemas.department import (
     DepartmentRead,
     DepartmentUpdate,
 )
-from app.services import department_service
+from app.services.accounts import department_service
 
 
 def _with_worker_count(department: object, worker_count: int) -> DepartmentRead:

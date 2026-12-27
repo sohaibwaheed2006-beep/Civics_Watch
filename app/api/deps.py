@@ -1,20 +1,15 @@
-"""Reusable FastAPI dependencies.
+"""What the endpoints ask for before they run ("dependencies" in FastAPI).
 
-This module is the stable import surface for cross-cutting request concerns.
-Both developers import from here rather than redefining dependencies locally,
-so authorisation behaviour stays uniform across domain modules.
+An endpoint only names what it needs, and FastAPI provides it or refuses the
+request:
 
-Stable names
-------------
-``get_current_user``
-    Resolve the bearer token to the live, active user record.
-``require_roles(*roles)``
-    Factory producing a dependency that enforces role membership.
-``get_user_repository``
-    The active user store.
-
-Phase 3 adds ``get_db`` (re-exported from ``app.db.session``) and swaps the
-repository for a SQLAlchemy-backed one. The names above do not change.
+- ``DbSession``     - a database session, closed again after the request
+- ``CurrentUser``   - whoever is signed in (401 without a valid token)
+- ``AdminUser``     - the same, but an administrator (403 for the others)
+- ``OwnAdmin``      - an administrator who is not the public demo account
+- ``require_roles`` - to allow other roles
+- ``PaginationDep`` - page number and page size of a list
+- ``SettingsDep``   - the settings
 """
 
 from __future__ import annotations
@@ -22,18 +17,18 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Annotated, Callable
 
-from fastapi import Depends, Query, Request
+from fastapi import Depends, Query
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings, get_settings
 from app.core.enums import UserRole
 from app.core.exceptions import AuthenticationError, PermissionDeniedError
-from app.core.logging import get_logger, get_request_id
+from app.core.logging import get_logger
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.user import User
-from app.services import auth_service, demo_access
+from app.services.accounts import auth_service, demo_access
 
 logger = get_logger(__name__)
 
@@ -47,11 +42,9 @@ __all__ = [
     "OwnAdmin",
     "get_db",
     "get_pagination_params",
-    "get_request_id_dep",
     "get_current_user",
     "require_roles",
     "require_admin",
-    "require_staff",
 ]
 
 
@@ -124,6 +117,7 @@ def require_roles(*roles: str | UserRole) -> Callable[[User], User]:
     allowed = frozenset(str(role) for role in roles)
 
     def dependency(current_user: CurrentUser) -> User:
+        """Lets the request through only for the allowed roles."""
         if str(current_user.role) not in allowed:
             logger.info(
                 "Denied user id=%s role=%s; requires one of %s",
@@ -143,9 +137,6 @@ def require_roles(*roles: str | UserRole) -> Callable[[User], User]:
 
 #: Admin-only access.
 require_admin = require_roles(UserRole.ADMIN)
-
-#: Municipal staff: admins and workers, but not citizens.
-require_staff = require_roles(UserRole.ADMIN, UserRole.WORKER)
 
 #: Annotated form of :data:`require_admin`, for endpoints that need the record.
 AdminUser = Annotated[User, Depends(require_admin)]
@@ -241,6 +232,3 @@ PaginationDep = Annotated[PaginationParams, Depends(get_pagination_params)]
 # ---------------------------------------------------------------------------
 # Request context
 # ---------------------------------------------------------------------------
-def get_request_id_dep(request: Request) -> str | None:
-    """Expose the current correlation ID to endpoints that want to echo it."""
-    return getattr(request.state, "request_id", None) or get_request_id()

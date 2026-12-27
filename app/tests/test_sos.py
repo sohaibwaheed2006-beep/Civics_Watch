@@ -12,7 +12,7 @@ from app.core.enums import SosUrgency, UserRole
 from app.db.base import utcnow
 from app.models.emergency import Hospital, SosRequest
 from app.models.notification import Notification
-from app.services import emergency_ai, sos_service
+from app.services.emergency import emergency_ai, sos_service
 
 HERE = {"latitude": 31.5204, "longitude": 74.3587}
 CALL = {"need": "injured", "people_count": 2, "phone": "0300 1234567", **HERE}

@@ -1,3 +1,6 @@
+// What the server works out by itself: what a photo shows, and who should
+// repair it.
+
 import 'package:dio/dio.dart';
 
 import '../core/api_client.dart';
@@ -56,8 +59,4 @@ class AiService {
   /// Admin: suggested department + worker for triage.
   Future<AutoRouteSuggestion> autoRoute(int reportId) async =>
       AutoRouteSuggestion.fromJson(asJson(await _api.get('/ai/reports/$reportId/auto-route')));
-
-  /// Other reports grouped into the same incident.
-  Future<IncidentCluster> cluster(int reportId) async =>
-      IncidentCluster.fromJson(asJson(await _api.get('/ai/reports/$reportId/cluster')));
 }

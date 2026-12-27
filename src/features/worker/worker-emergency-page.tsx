@@ -1,3 +1,7 @@
+/**
+ * The emergency section for workers. Hospital staff have a worker's account
+ * too, but see the desk where SOS calls arrive.
+ */
 import React, { useState } from 'react';
 import { Volume2 } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';

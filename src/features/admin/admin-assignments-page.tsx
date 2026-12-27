@@ -1,3 +1,4 @@
+/** Who is working on what. */
 import React, { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardList, Users } from 'lucide-react';
@@ -28,6 +29,7 @@ const STAGES: { value: Stage; label: string }[] = [
 const PAGE_SIZE = 12;
 const WORKER_GRID = 'grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5';
 
+/** Still open and past its deadline. */
 const isLate = (r: Report) =>
   isOpenStatus(r.status) && Boolean(r.deadline) && new Date(r.deadline as string).getTime() < Date.now();
 
@@ -40,6 +42,8 @@ export const AdminAssignmentsPage: React.FC = () => {
   const orders = useQuery({
     queryKey: ['admin-assignments'],
     queryFn: async () => {
+      // One request for each stage, because the server sends at most 100 at a
+      // time.
       const lists = await Promise.all(
         (['to_start', 'in_progress', 'resolved'] as StatusFilter[]).map((status) =>
           reportService.getReports({ status, limit: 100, sortBy: 'urgency' })

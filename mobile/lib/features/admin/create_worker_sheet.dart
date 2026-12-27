@@ -1,3 +1,5 @@
+// The form for a new worker account, at a department or at a hospital.
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 

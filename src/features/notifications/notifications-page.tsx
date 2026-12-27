@@ -1,3 +1,7 @@
+/**
+ * All notifications, by day. The bell in the header shows only the newest
+ * five.
+ */
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -88,7 +92,7 @@ export const NotificationsPage: React.FC = () => {
 
   const { data: notifications = [], isLoading, isError, refetch } = useQuery({
     queryKey: key,
-    queryFn: () => (user ? notificationService.getNotifications(user.id) : []),
+    queryFn: notificationService.getNotifications,
     enabled: Boolean(user?.id),
   });
   const refresh = () => queryClient.invalidateQueries({ queryKey: key });
@@ -96,7 +100,7 @@ export const NotificationsPage: React.FC = () => {
 
   const markOne = useMutation({ mutationFn: notificationService.markAsRead, onSuccess: refresh, onError });
   const markAll = useMutation({
-    mutationFn: () => (user ? notificationService.markAllAsRead(user.id) : Promise.resolve()),
+    mutationFn: notificationService.markAllAsRead,
     onSuccess: refresh,
     onError,
   });

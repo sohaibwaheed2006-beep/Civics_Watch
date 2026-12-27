@@ -44,14 +44,14 @@ from app.schemas.emergency import (
     SourceRead,
     SwitchesUpdate,
 )
-from app.services import (
-    emergency_email,
+from app.services.emergency import (
     emergency_service,
     emergency_watch,
     hospital_service,
     sos_service,
 )
-from app.services.emergency_feeds import distance_km
+from app.services.messages import emergency_email
+from app.services.emergency.emergency_feeds import distance_km
 
 router = APIRouter(
     responses={
@@ -152,6 +152,7 @@ def _read_call(call: SosRequest, settings: Settings) -> SosRead:
 
 
 def _read_near(hospital: Hospital, away: float, answers: bool) -> HospitalNear:
+    """A hospital together with how far away it is and whether it answers here."""
     return HospitalNear(
         id=hospital.id,
         name=hospital.name,

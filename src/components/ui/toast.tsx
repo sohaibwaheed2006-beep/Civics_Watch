@@ -1,3 +1,7 @@
+/**
+ * Shows the short messages in the corner. Pages send them with
+ * hooks/use-toast.
+ */
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { CheckCircle2, AlertCircle, Info, AlertTriangle, X, LucideIcon } from 'lucide-react';

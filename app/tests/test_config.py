@@ -8,7 +8,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import (
-    BACKEND_DIR,
+    PROJECT_DIR,
     PLACEHOLDER_SECRET_KEY,
     Settings,
     get_settings,
@@ -28,7 +28,6 @@ def _settings(**overrides: object) -> Settings:
         "UPLOAD_DIR": "uploads",
         "MAX_UPLOAD_SIZE_MB": 5,
         "SUPABASE_URL": "",
-        "SUPABASE_PUBLISHABLE_KEY": "",
         "SUPABASE_SECRET_KEY": "",
     }
     base.update(overrides)
@@ -38,7 +37,7 @@ def _settings(**overrides: object) -> Settings:
 # ---------------------------------------------------------------------------
 # Required settings are present
 # ---------------------------------------------------------------------------
-def test_all_phase1_settings_are_supported() -> None:
+def test_the_basic_settings_exist() -> None:
     config = _settings()
 
     for name in (
@@ -157,15 +156,15 @@ def test_the_emergency_watch_is_on_in_production_unless_switched_off() -> None:
 # ---------------------------------------------------------------------------
 # Derived values
 # ---------------------------------------------------------------------------
-def test_relative_upload_dir_resolves_against_the_backend_directory() -> None:
+def test_relative_upload_dir_resolves_against_the_project_folder() -> None:
     config = _settings(UPLOAD_DIR="uploads")
 
-    assert config.upload_path == BACKEND_DIR / "uploads"
+    assert config.upload_path == PROJECT_DIR / "uploads"
     assert config.upload_path.is_absolute()
 
 
 def test_absolute_upload_dir_is_preserved() -> None:
-    absolute = Path(BACKEND_DIR / "custom-uploads").resolve()
+    absolute = Path(PROJECT_DIR / "custom-uploads").resolve()
     config = _settings(UPLOAD_DIR=str(absolute))
 
     assert config.upload_path == absolute
@@ -181,25 +180,4 @@ def test_docs_disabled_only_in_production_without_debug() -> None:
     assert (
         _settings(APP_ENV="production", DEBUG=False, SECRET_KEY="real").docs_enabled
         is False
-    )
-
-
-# ---------------------------------------------------------------------------
-# Supabase settings
-# ---------------------------------------------------------------------------
-def test_supabase_configured_detection() -> None:
-    assert _settings().supabase_configured is False
-    assert (
-        _settings(
-            SUPABASE_URL="https://test.supabase.co",
-            SUPABASE_PUBLISHABLE_KEY="sb_pub_123",
-        ).supabase_configured
-        is True
-    )
-    assert (
-        _settings(
-            SUPABASE_URL="https://test.supabase.co",
-            SUPABASE_SECRET_KEY="sb_sec_123",
-        ).supabase_configured
-        is True
     )

@@ -67,7 +67,7 @@ services:
       # not answer. Optional; leave blank to do without.
       - key: GROQ_API_KEY
         sync: false
-      # Google Maps / Geocoding key (optional; leave blank to skip).
+      # Not used any more: the maps come from OpenStreetMap. Leave blank.
       - key: GOOGLE_MAPS_API_KEY
         sync: false
 

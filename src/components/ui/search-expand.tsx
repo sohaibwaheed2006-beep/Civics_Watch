@@ -1,3 +1,7 @@
+/**
+ * The search in the header and above lists. With `shortcut`, the "/" key
+ * opens it from anywhere on the page.
+ */
 import React, { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';

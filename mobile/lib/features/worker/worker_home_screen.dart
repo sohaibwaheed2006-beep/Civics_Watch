@@ -1,3 +1,6 @@
+// The field worker's first page: their open work, the most urgent first, and
+// their numbers.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

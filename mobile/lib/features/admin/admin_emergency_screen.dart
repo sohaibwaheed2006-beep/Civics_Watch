@@ -1,3 +1,6 @@
+// Emergency control: whether alerts go out by themselves, and tabs for the
+// alerts, the calls for help and the hospitals.
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';

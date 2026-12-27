@@ -1,3 +1,7 @@
+/**
+ * The state of the emergency system for this person, and how often it is
+ * asked for.
+ */
 import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
@@ -9,6 +13,7 @@ const NOW_KEY = [EMERGENCY_KEY, 'now'];
 
 /** How often an open call or a hospital's desk asks for news. */
 export const LIVE_MS = 8000;
+/** Everybody else, while nothing is going on. */
 const CALM_MS = 30000;
 
 /**

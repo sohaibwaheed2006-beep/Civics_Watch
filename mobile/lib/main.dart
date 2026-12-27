@@ -1,3 +1,28 @@
+// The start of the phone app. Everything else follows from here.
+//
+// Where to find things in lib:
+// - app.dart: what every screen can use, and the light and dark look
+// - router.dart: which address opens which screen, and who may go there
+// - features: the screens, one folder for each role (citizen, worker, admin)
+//   or topic (auth, emergency, common); shell is the frame with the tabs at
+//   the bottom
+// - ui: colours, icons and photos, and in ui/widgets the building blocks that
+//   several screens use
+// - services: every question to the server, one file for each topic
+// - models: what the data from the server looks like
+// - state: what the app remembers while it runs, such as who is signed in and
+//   how many messages are unread
+// - core: the connection to the server, errors, settings, and who may do what
+//
+// Next to lib:
+// - android: the Android part. MainActivity.kt and Popups.kt ring for a call
+//   for help and show pop-ups while the app is closed
+// - assets: the photos in the app
+// - test: the automatic tests
+//
+// The app and the website talk to the same server (the folder app at the top
+// of the project), so both show the same data.
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';

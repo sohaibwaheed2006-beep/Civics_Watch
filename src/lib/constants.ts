@@ -1,9 +1,14 @@
+/**
+ * Fixed lists for the whole website: the words and colours of categories,
+ * statuses, priorities and roles. Change a label or a colour here and it
+ * changes everywhere.
+ */
 import {
   ReportCategory, ReportPriority, ReportStatus, StatusFilter, StatusGroup,
 } from '@/types/report';
 import { Role, User } from '@/types/auth';
 
-export const APP_NAME = import.meta.env.VITE_APP_NAME || 'Neighborhood Issue Reporter';
+/** Where the server is. On Vercel it comes from .env.production. */
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
 
 // Default map view: all of Pakistan.
@@ -62,7 +67,6 @@ export const STATUS_DETAILS: Record<
   ReportStatus,
   {
     label: string;
-    description: string;
     bgClass: string;
     textClass: string;
     dotClass: string;
@@ -72,7 +76,6 @@ export const STATUS_DETAILS: Record<
 > = {
   submitted: {
     label: 'Submitted',
-    description: 'Waiting for city staff to look at it.',
     bgClass: 'bg-slate-100',
     textClass: 'text-slate-700',
     dotClass: 'bg-slate-400',
@@ -81,7 +84,6 @@ export const STATUS_DETAILS: Record<
   },
   under_review: {
     label: 'Under Review',
-    description: 'City staff are checking the details.',
     bgClass: 'bg-amber-100',
     textClass: 'text-amber-800',
     dotClass: 'bg-amber-500',
@@ -90,7 +92,6 @@ export const STATUS_DETAILS: Record<
   },
   assigned: {
     label: 'Assigned',
-    description: 'A field worker has been given the job.',
     bgClass: 'bg-blue-100',
     textClass: 'text-blue-800',
     dotClass: 'bg-blue-500',
@@ -99,7 +100,6 @@ export const STATUS_DETAILS: Record<
   },
   in_progress: {
     label: 'In Progress',
-    description: 'Work has started on site.',
     bgClass: 'bg-teal-100',
     textClass: 'text-teal-800',
     dotClass: 'bg-teal-500',
@@ -108,7 +108,6 @@ export const STATUS_DETAILS: Record<
   },
   resolved: {
     label: 'Resolved',
-    description: 'The repair is finished.',
     bgClass: 'bg-emerald-100',
     textClass: 'text-emerald-800',
     dotClass: 'bg-emerald-500',
@@ -117,7 +116,6 @@ export const STATUS_DETAILS: Record<
   },
   rejected: {
     label: 'Rejected',
-    description: 'A duplicate, or not something the city can fix.',
     bgClass: 'bg-rose-100',
     textClass: 'text-rose-800',
     dotClass: 'bg-rose-500',
@@ -126,7 +124,6 @@ export const STATUS_DETAILS: Record<
   },
   reopened: {
     label: 'Reopened',
-    description: 'The problem came back or was not fully fixed.',
     bgClass: 'bg-purple-100',
     textClass: 'text-purple-800',
     dotClass: 'bg-purple-500',
@@ -216,6 +213,7 @@ export const ROLE_DETAILS: Record<
   },
 };
 
+/** A worker's account that belongs to a hospital. */
 export const isHospitalStaff = (user: Pick<User, 'role' | 'hospitalId'>) =>
   user.role === 'worker' && Boolean(user.hospitalId);
 

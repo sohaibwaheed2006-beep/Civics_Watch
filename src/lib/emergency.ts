@@ -1,3 +1,8 @@
+/**
+ * Names, icons and colours for disasters and calls for help. The names of the
+ * disasters, the emergency numbers and the precautions come from
+ * shared/emergency-guide.json, so the emails and the phone app say the same.
+ */
 import {
   Activity, Bandage, CircleHelp, CloudLightning, Flame, HeartPulse, LifeBuoy, LucideIcon, Mountain, Ship, Snowflake,
   ThermometerSun, Tornado, Waves,

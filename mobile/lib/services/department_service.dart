@@ -1,3 +1,5 @@
+// The city departments.
+
 import '../core/api_client.dart';
 import '../models/department.dart';
 import '../models/json.dart';

@@ -1,3 +1,8 @@
+/**
+ * A new account. Only citizens register themselves; workers, hospital staff
+ * and administrators are added by an administrator. The person is signed in
+ * right afterwards.
+ */
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';

@@ -17,7 +17,6 @@ from app.api.deps import (
     DbSession,
     PaginationDep,
     SettingsDep,
-    require_roles,
 )
 from app.api.v1.endpoints.report_photos import public_photo_url
 from app.core.config import Settings, get_settings
@@ -41,7 +40,8 @@ from app.schemas.report import (
     ReportUpdate,
 )
 from app.schemas.status_history import StatusHistoryRead
-from app.services import demo_access, report_service, report_workflow_service
+from app.services.accounts import demo_access
+from app.services.reports import report_service, report_workflow_service
 
 router = APIRouter()
 
@@ -87,6 +87,7 @@ def _parse_bbox(bbox: str | None) -> tuple[float, float, float, float] | None:
 def _to_summary(
     report, vote_count: int, cover_photo_url: str | None = None, photo_count: int = 0
 ) -> ReportSummary:
+    """One report in short, for lists. The detail page gets more."""
     return ReportSummary(
         id=report.id,
         title=report.title,
@@ -356,14 +357,14 @@ def get_report(
     # Citizens can see any report but only their own private detail.
     # (Here, public and owner views carry the same payload shape; location text
     # and AI metadata are not PII and are safe.)
-    if role == UserRole.WORKER:
-        if (
-            report.assigned_worker_id != current_user.id
-            and report.department_id != current_user.department_id
-        ):
-            raise PermissionDeniedError(
-                "You cannot view reports outside your assignments or department."
-            )
+    if (
+        role == UserRole.WORKER
+        and report.assigned_worker_id != current_user.id
+        and report.department_id != current_user.department_id
+    ):
+        raise PermissionDeniedError(
+            "You cannot view reports outside your assignments or department."
+        )
     return _to_read(
         report,
         vote_count=report_service.vote_count(db, report_id=report.id),

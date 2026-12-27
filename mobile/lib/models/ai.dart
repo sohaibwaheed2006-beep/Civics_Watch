@@ -114,32 +114,3 @@ class AutoRouteSuggestion {
     worker: json['suggested_worker'] is Map ? WorkerSuggestion.fromJson(asJson(json['suggested_worker'])) : null,
   );
 }
-
-class ClusterMember {
-  const ClusterMember({required this.id, required this.title, required this.status});
-  final int id;
-  final String title;
-  final ReportStatus status;
-}
-
-/// `GET /ai/reports/{id}/cluster`: reports grouped as the same incident.
-class IncidentCluster {
-  const IncidentCluster({required this.clusterId, required this.canonicalReportId, required this.members});
-
-  final int? clusterId;
-  final int canonicalReportId;
-  final List<ClusterMember> members;
-
-  factory IncidentCluster.fromJson(Json json) => IncidentCluster(
-    clusterId: intOrNull(json['cluster_id']),
-    canonicalReportId: toInt(json['canonical_report_id']),
-    members: asList(json['members']).map((raw) {
-      final m = asJson(raw);
-      return ClusterMember(
-        id: toInt(m['id']),
-        title: str(m['title']) ?? 'Report',
-        status: ReportStatus.parse(m['status']),
-      );
-    }).toList(),
-  );
-}

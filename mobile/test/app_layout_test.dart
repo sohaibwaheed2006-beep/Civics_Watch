@@ -1,3 +1,6 @@
+// Does every page of every role fit on a phone with large text, in the dark
+// look?
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 

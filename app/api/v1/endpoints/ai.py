@@ -32,11 +32,8 @@ from app.schemas.ai import (
     WorkerSuggestionResponse,
 )
 from app.schemas.common import ErrorResponse
-from app.services import (
-    image_storage_service,
-    routing_service,
-    vision_service,
-)
+from app.services.ai import vision_service
+from app.services.reports import image_storage_service, routing_service
 
 router = APIRouter()
 

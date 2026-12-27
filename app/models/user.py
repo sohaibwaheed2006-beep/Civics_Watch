@@ -53,8 +53,7 @@ class User(TimestampMixin, Base):
         index=True,
         doc=(
             "Login identifier, stored lower-cased and trimmed so that "
-            "'Alan@Example.com' and 'alan@example.com' are one account. "
-            "255 chars keeps the unique index within MySQL's key length limit."
+            "'Alan@Example.com' and 'alan@example.com' are one account."
         ),
     )
     password_hash: Mapped[str] = mapped_column(
@@ -67,7 +66,7 @@ class User(TimestampMixin, Base):
     )
     role: Mapped[UserRole] = mapped_column(
         # native_enum=False stores a VARCHAR with a CHECK constraint instead of
-        # a MySQL ENUM. Adding a role later is then a CHECK change rather than
+        # a database ENUM. Adding a role later is then a CHECK change rather than
         # an ALTER TABLE that rewrites the column, and SQLite behaves the same
         # way in tests.
         Enum(

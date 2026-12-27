@@ -1,3 +1,4 @@
+/** The emergency pages of all roles. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -173,7 +174,7 @@ describe('outside the emergency section', () => {
     vi.spyOn(notificationService, 'getNotifications').mockResolvedValue([
       notice({}),
       notice({ id: '2', title: 'A hospital is helping you', type: 'sos' }),
-      notice({ id: '3', title: 'Your report has been resolved', type: 'resolution', reportId: '48' }),
+      notice({ id: '3', title: 'Your report has been resolved', type: 'resolved', reportId: '48' }),
     ]);
     open(<CitizenDashboard />, '/citizen/dashboard');
     expect(await screen.findByText('Your report has been resolved')).toBeInTheDocument();

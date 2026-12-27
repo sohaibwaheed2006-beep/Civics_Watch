@@ -1,3 +1,7 @@
+/**
+ * One call for help: what happened, where, which hospital has it, and the
+ * messages. The same for citizen, hospital and admin.
+ */
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Navigation, Phone, Send } from 'lucide-react';
@@ -62,6 +66,7 @@ const Thread: React.FC<{ call: SosCall; viewer: SosViewer }> = ({ call, viewer }
   </ol>
 );
 
+/** Write to the other side while the call is open. */
 const MessageForm: React.FC<{ call: SosCall; viewer: SosViewer }> = ({ call, viewer }) => {
   const { toast } = useToast();
   const refresh = useRefreshEmergency();

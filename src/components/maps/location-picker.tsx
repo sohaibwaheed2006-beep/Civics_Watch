@@ -1,12 +1,17 @@
+/**
+ * A map for choosing one place: click, drag the pin or use the device's
+ * location. For a new report, and for a hospital the admin adds.
+ */
 import React, { useEffect } from 'react';
-import { MapContainer, Marker, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, Marker, useMap } from 'react-leaflet';
 import { AlertCircle, MapPin, Navigation } from 'lucide-react';
 import { useMyLocation } from '@/hooks/use-my-location';
 import { DEFAULT_MAP_CONFIG } from '@/lib/constants';
-import { formatCoordinates } from '@/lib/formatters';
+import { formatCoordinates, roundCoordinate } from '@/lib/formatters';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { BaseLayer } from './base-layer';
+import { PickOnClick } from './pick-on-click';
 import { reportPin } from './pins';
 
 export interface LocationPickerProps {
@@ -15,13 +20,6 @@ export interface LocationPickerProps {
   onChange: (lat: number, lng: number) => void;
   error?: string;
 }
-
-const round = (n: number) => Number(n.toFixed(5));
-
-const PickOnClick: React.FC<{ onPick: (lat: number, lng: number) => void }> = ({ onPick }) => {
-  useMapEvents({ click: (e) => onPick(round(e.latlng.lat), round(e.latlng.lng)) });
-  return null;
-};
 
 /** Follows the pin, zooming in (never out) from the country-wide first view. */
 const FollowPin: React.FC<{ lat: number; lng: number }> = ({ lat, lng }) => {
@@ -86,7 +84,7 @@ export const LocationPicker: React.FC<LocationPickerProps> = ({ latitude, longit
                 eventHandlers={{
                   dragend: (e) => {
                     const { lat, lng } = e.target.getLatLng();
-                    onChange(round(lat), round(lng));
+                    onChange(roundCoordinate(lat), roundCoordinate(lng));
                   },
                 }}
               />

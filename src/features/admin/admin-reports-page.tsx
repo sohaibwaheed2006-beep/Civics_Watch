@@ -1,3 +1,7 @@
+/**
+ * All reports of the city, with every filter. The list itself is
+ * components/reports/report-list.
+ */
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { departmentService } from '@/services/department-service';

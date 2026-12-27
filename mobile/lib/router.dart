@@ -1,3 +1,7 @@
+// Which address opens which screen. Each role has its own area (/citizen,
+// /worker, /admin, and /hospital for hospital staff), and nobody gets into
+// another one.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 

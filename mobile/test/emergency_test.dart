@@ -1,3 +1,6 @@
+// The emergency section of every role: numbers, alerts, calls for help and
+// hospitals.
+
 import 'dart:convert';
 import 'dart:io';
 

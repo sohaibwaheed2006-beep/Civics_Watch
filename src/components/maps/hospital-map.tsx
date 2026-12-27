@@ -1,25 +1,24 @@
+/**
+ * The map on the emergency pages: the person who needs help and the hospitals
+ * around them.
+ */
 import React, { useEffect } from 'react';
 import L from 'leaflet';
-import { MapContainer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, Marker, Popup, useMap } from 'react-leaflet';
 import { DEFAULT_MAP_CONFIG } from '@/lib/constants';
 import { formatDistance, telHref } from '@/lib/emergency';
+import { roundCoordinate } from '@/lib/formatters';
 import { directionsUrl } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { NearHospital } from '@/types/emergency';
 import { BaseLayer } from './base-layer';
+import { PickOnClick } from './pick-on-click';
 import { hospitalPin, personPin } from './pins';
 
 export interface Place {
   lat: number;
   lng: number;
 }
-
-const round = (n: number) => Number(n.toFixed(5));
-
-const PickOnClick: React.FC<{ onPick: (lat: number, lng: number) => void }> = ({ onPick }) => {
-  useMapEvents({ click: (e) => onPick(round(e.latlng.lat), round(e.latlng.lng)) });
-  return null;
-};
 
 /** Shows the person and the nearest hospitals together, whenever either changes. */
 const FitAll: React.FC<{ me?: Place; hospitals: NearHospital[] }> = ({ me, hospitals }) => {
@@ -97,7 +96,7 @@ export const HospitalMap: React.FC<HospitalMapProps> = ({
           eventHandlers={{
             dragend: (e) => {
               const { lat, lng } = e.target.getLatLng();
-              onPick?.(round(lat), round(lng));
+              onPick?.(roundCoordinate(lat), roundCoordinate(lng));
             },
           }}
         />

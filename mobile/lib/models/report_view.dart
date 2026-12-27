@@ -1,3 +1,5 @@
+// The groups a list of reports can be narrowed to, such as "Past Deadline".
+
 import 'report.dart';
 
 const _openStatuses = [

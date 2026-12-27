@@ -1,3 +1,4 @@
+/** The page around components/maps/issue-map, with a title for each role. */
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';
@@ -35,7 +36,7 @@ export const MapPage: React.FC = () => {
   const { user } = useAuth();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['map-reports'],
-    queryFn: () => reportService.getMapReports({ limit: 500 }),
+    queryFn: () => reportService.getMapReports(),
   });
   if (!user) return null;
   const copy = COPY[user.role];

@@ -1,15 +1,12 @@
-"""Shared schema building blocks used across every domain module.
-
-Defines the response conventions that the auth, user, department and (later)
-report modules all follow: the error envelope, the pagination envelope, and
-the base model configuration.
+"""What the schemas share: the base class, the shape of an error, and the shape
+of a page of results.
 """
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
 from math import ceil
-from typing import Annotated, Generic, Literal, Sequence, TypeVar
+from typing import Generic, Literal, Sequence, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
@@ -22,7 +19,6 @@ __all__ = [
     "MessageResponse",
     "PaginationMeta",
     "Page",
-    "SortOrder",
 ]
 
 T = TypeVar("T")
@@ -32,7 +28,7 @@ class APIModel(BaseModel):
     """Base model for request and response schemas.
 
     - ``from_attributes`` lets response models be built straight from ORM
-      objects once SQLAlchemy lands in Phase 2.
+      objects.
     - ``str_strip_whitespace`` normalises padded input.
     - ``extra="forbid"`` makes unknown request fields a 422 instead of being
       silently dropped, which is what stops a client from attempting to set a
@@ -156,15 +152,6 @@ class MessageResponse(BaseModel):
 # ---------------------------------------------------------------------------
 # Pagination
 # ---------------------------------------------------------------------------
-SortOrder = Literal["asc", "desc"]
-
-#: Query-parameter aliases shared by every paginated list endpoint.
-PageNumber = Annotated[int, Field(ge=1, description="1-based page number.")]
-PageSize = Annotated[
-    int, Field(ge=1, le=100, description="Items per page (max 100).")
-]
-
-
 class PaginationMeta(BaseModel):
     """Counts describing the current slice of a collection."""
 

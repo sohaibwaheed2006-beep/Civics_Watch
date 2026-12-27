@@ -1,3 +1,6 @@
+/**
+ * Loads the animation libraries (GSAP and Lenis) only when a page needs them.
+ */
 import type { gsap as Gsap } from 'gsap';
 import type { ScrollTrigger as ScrollTriggerType } from 'gsap/ScrollTrigger';
 import type LenisType from 'lenis';
@@ -25,6 +28,7 @@ export function loadScrollEngine(): Promise<ScrollEngine> {
   return engine;
 }
 
+// The smooth scrolling that is running now, if any.
 let current: LenisType | null = null;
 
 export const setLenis = (lenis: LenisType | null) => {

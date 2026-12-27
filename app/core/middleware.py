@@ -64,6 +64,7 @@ class RequestContextMiddleware:
         return candidate
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """Gives each request a number, measures it and writes one line about it."""
         # Lifespan and websocket scopes carry no request to correlate.
         if scope["type"] != "http":
             await self.app(scope, receive, send)

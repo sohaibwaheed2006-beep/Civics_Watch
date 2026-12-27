@@ -1,3 +1,5 @@
+// The sound at a hospital's desk when somebody calls for help.
+
 import 'package:flutter/services.dart';
 
 const _channel = MethodChannel('civicwatch/call_sound');

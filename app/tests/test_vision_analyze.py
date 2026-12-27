@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import get_settings
-from app.services import vision_service
+from app.services.ai import vision_service
 
 # A valid 1x1 PNG, enough to pass upload validation.
 _PNG = base64.b64decode(

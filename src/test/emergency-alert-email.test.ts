@@ -1,3 +1,7 @@
+/**
+ * The email function for alerts and announcements (api/): who may use it, and
+ * what the emails say.
+ */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../../api/emergency-alert-email';
 import guide from '../../shared/emergency-guide.json';

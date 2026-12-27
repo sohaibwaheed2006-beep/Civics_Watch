@@ -16,12 +16,10 @@ from app.models.user import User
 
 __all__ = [
     "get_by_id",
-    "get_by_name",
     "name_exists",
     "create",
     "list_departments",
     "count_departments",
-    "count_assigned_users",
     "active_worker_counts",
     "SORTABLE_FIELDS",
 ]
@@ -49,20 +47,6 @@ def get_by_id(db: Session, department_id: int) -> Department | None:
     return db.get(Department, department_id)
 
 
-def get_by_name(db: Session, name: str) -> Department | None:
-    """Fetch by name, case-insensitively.
-
-    Uniqueness is enforced case-insensitively at the application level so that
-    "Roads" and "roads" cannot both exist, which would be confusing in a
-    picker. MySQL's default collation is already case-insensitive; this keeps
-    the behaviour identical on SQLite.
-    """
-    statement = select(Department).where(
-        func.lower(Department.name) == _normalize_name(name).lower()
-    )
-    return db.execute(statement).scalar_one_or_none()
-
-
 def name_exists(db: Session, name: str, *, exclude_id: int | None = None) -> bool:
     """Whether another department already uses this name.
 
@@ -76,19 +60,6 @@ def name_exists(db: Session, name: str, *, exclude_id: int | None = None) -> boo
     if exclude_id is not None:
         statement = statement.where(Department.id != exclude_id)
     return bool(db.execute(statement).scalar_one())
-
-
-def count_assigned_users(db: Session, department_id: int) -> int:
-    """How many users still point at this department.
-
-    Used to decide between deactivating and deleting.
-    """
-    statement = (
-        select(func.count())
-        .select_from(User)
-        .where(User.department_id == department_id)
-    )
-    return int(db.execute(statement).scalar_one())
 
 
 def active_worker_counts(

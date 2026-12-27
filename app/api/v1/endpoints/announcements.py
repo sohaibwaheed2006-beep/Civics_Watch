@@ -21,7 +21,8 @@ from app.schemas.announcement import (
     AudienceRead,
 )
 from app.schemas.common import ErrorResponse, Page
-from app.services import announcement_service, emergency_email, emergency_service
+from app.services.emergency import emergency_service
+from app.services.messages import announcement_service, emergency_email
 
 router = APIRouter(
     responses={

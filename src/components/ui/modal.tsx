@@ -1,3 +1,7 @@
+/**
+ * A window over the page. The keyboard stays inside it until it is closed.
+ * ConfirmationDialog is the ready-made "Are you sure?".
+ */
 import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from '@/lib/utils';

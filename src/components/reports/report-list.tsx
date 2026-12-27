@@ -1,3 +1,8 @@
+/**
+ * A whole list of reports: filters, cards or table, and pages. "My Reports",
+ * "My Work Orders" and "Report Management" are all this list with other
+ * settings.
+ */
 import React from 'react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/hooks/use-auth';

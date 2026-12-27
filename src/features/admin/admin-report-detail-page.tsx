@@ -1,3 +1,8 @@
+/**
+ * One report, for the admin: give it to a worker, change its status, and see
+ * similar reports. While nobody has it, the server suggests a department and
+ * a worker.
+ */
 import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -26,6 +31,7 @@ import { Skeleton, SkeletonHandoff } from '@/components/ui/skeleton';
 import { Textarea } from '@/components/ui/textarea';
 import { AssignDialog } from './assign-dialog';
 
+/** Reports about the same problem, found by the server. */
 interface Cluster {
   clusterId: number | null;
   canonicalReportId: number;
@@ -50,6 +56,7 @@ export const AdminReportDetailPage: React.FC = () => {
   );
 };
 
+/** The page once the report is loaded. */
 const ReportDetail: React.FC<{ report: Report }> = ({ report }) => {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -79,6 +86,7 @@ const ReportDetail: React.FC<{ report: Report }> = ({ report }) => {
   });
   const related = cluster.data?.members.filter((m) => String(m.id) !== String(report.id)) ?? [];
 
+  // A change here shows in many lists, so all of them are loaded again.
   const refresh = () => {
     for (const key of [
       'report-detail', 'report-history', 'admin-reports', 'admin-assignments', 'admin-analytics', 'map-reports', 'auto-route',
@@ -88,7 +96,7 @@ const ReportDetail: React.FC<{ report: Report }> = ({ report }) => {
   };
 
   const assign = useMutation({
-    mutationFn: (payload: AssignReportPayload) => reportService.assignReport(report.id, payload, user!),
+    mutationFn: (payload: AssignReportPayload) => reportService.assignReport(report.id, payload),
     onSuccess: () => {
       toast.success('The worker and the person who reported it have been told.', 'Worker assigned');
       setAssigning(false);
@@ -176,7 +184,7 @@ const ReportDetail: React.FC<{ report: Report }> = ({ report }) => {
               }
             >
               {report.status === 'resolved' && (
-                <ResolutionBox title="What the field team did" note={findResolutionNote(report, history.data) || 'No note was left.'} />
+                <ResolutionBox title="What the field team did" note={findResolutionNote(history.data) || 'No note was left.'} />
               )}
             </ReportHeaderCard>
 
@@ -253,6 +261,7 @@ const NOTICE = {
   indigo: 'border-indigo-200 bg-indigo-50 text-indigo-900',
 };
 
+/** A coloured box for something that needs a look. */
 const Notice: React.FC<
   React.PropsWithChildren<{ tone: keyof typeof NOTICE; icon: typeof Layers; title: string }>
 > = ({ tone, icon: Icon, title, children }) => (
@@ -267,6 +276,10 @@ const Notice: React.FC<
 
 type AutoRoute = Awaited<ReturnType<typeof aiService.autoRoute>>;
 
+/**
+ * The worker the server suggests. One click gives them the job; another one
+ * can be chosen too.
+ */
 const SuggestionCard: React.FC<{
   query: { data?: AutoRoute; isLoading: boolean };
   isAssigning: boolean;
@@ -320,13 +333,13 @@ const SuggestionCard: React.FC<{
   );
 };
 
+/** Asks for a note before the status changes. A rejection needs a reason. */
 const StatusDialog: React.FC<{
   report: Report;
   status: ReportStatus | null;
   onClose: () => void;
   onDone: () => void;
 }> = ({ report, status, onClose, onDone }) => {
-  const { user } = useAuth();
   const { toast } = useToast();
   const [note, setNote] = useState('');
   const [error, setError] = useState<string>();
@@ -338,7 +351,7 @@ const StatusDialog: React.FC<{
   };
   const save = useMutation({
     mutationFn: (next: ReportStatus) =>
-      reportService.updateReportStatus(report.id, { status: next, note: note.trim() || undefined }, user!),
+      reportService.updateReportStatus(report.id, { status: next, note: note.trim() || undefined }),
     onSuccess: (updated) => {
       toast.success(`This report is now "${STATUS_DETAILS[updated.status].label}".`);
       onDone();

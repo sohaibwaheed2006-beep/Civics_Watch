@@ -1,3 +1,7 @@
+// Help for the tests of whole screens: a stand-in for the server with fixed
+// answers, a stand-in for the phone, and short ways to open the app, scroll
+// and hold a button.
+
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -290,14 +294,10 @@ FakeResponse? fakeBackend(String loginRole, RequestOptions options) {
     case '/api/v1/reports/12/photos' || '/api/v1/reports/13/photos':
     case '/api/v1/reports/12/history' || '/api/v1/reports/13/history':
       return const FakeResponse(200, []);
-    case '/api/v1/reports/12/votes' || '/api/v1/reports/13/votes':
-      return const FakeResponse(200, {'report_id': 12, 'count': 0, 'voted': false});
     case '/api/v1/reports/map':
       return FakeResponse(200, [backendReport(id: 11), backendReport(id: 12, status: 'resolved')]);
     case '/api/v1/users':
       return FakeResponse(200, page([userJson(4, 'Dave Miller', 'worker'), userJson(9, 'Zed Zero', 'citizen')]));
-    case '/api/v1/reports/11/votes':
-      return const FakeResponse(200, {'report_id': 11, 'count': 3, 'voted': false});
     case '/api/v1/ai/reports/11/auto-route':
       return const FakeResponse(200, {
         'department_id': 3,
@@ -311,8 +311,6 @@ FakeResponse? fakeBackend(String loginRole, RequestOptions options) {
           'score': 0.81,
         },
       });
-    case '/api/v1/ai/reports/11/cluster':
-      return const FakeResponse(200, {'cluster_id': null, 'canonical_report_id': 11, 'members': []});
     case '/health':
       return const FakeResponse(200, {'status': 'ok'});
     case '/api/v1/auth/login':
@@ -387,20 +385,6 @@ FakeResponse? fakeBackend(String loginRole, RequestOptions options) {
           'on_time_rate': 0.75,
         },
       ]);
-    case '/api/v1/bonus/current-leaderboard':
-      return const FakeResponse(200, [
-        {
-          'worker_id': 4,
-          'worker_name': 'Dave Miller',
-          'resolved_count': 5,
-          'average_rating': 4.6,
-          'average_hours_to_resolve': 10.0,
-          'on_time_rate': 0.9,
-          'total_score': 0.87,
-        },
-      ]);
-    case '/api/v1/bonus':
-      return const FakeResponse(200, []);
     case '/api/v1/departments':
       return FakeResponse(
         200,

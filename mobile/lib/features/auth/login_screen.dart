@@ -1,3 +1,6 @@
+// Sign in. The demo accounts below the form only show when the app was built
+// with SHOW_DEMO_ACCOUNTS.
+
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';

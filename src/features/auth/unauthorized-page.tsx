@@ -1,3 +1,4 @@
+/** Shown to somebody who opens a page that belongs to another role. */
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Home, LogOut, ShieldAlert } from 'lucide-react';
@@ -24,7 +25,7 @@ export const UnauthorizedPage: React.FC = () => {
       <div className="space-y-5 p-6">
         {user && (
           <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-            <Avatar name={user.fullName} src={user.avatarUrl} role={user.role} />
+            <Avatar name={user.fullName} role={user.role} />
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-bold text-slate-900">{user.fullName}</p>
               <p className="truncate text-2xs text-slate-500">{user.email}</p>

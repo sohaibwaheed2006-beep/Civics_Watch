@@ -1,3 +1,6 @@
+// The city departments: add one, change its name and time limit, or switch it
+// on and off.
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 

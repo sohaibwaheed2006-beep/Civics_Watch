@@ -1,3 +1,7 @@
+/**
+ * Forgotten password, step 1: type your email address and get a code. Step 2
+ * is reset-password-page.
+ */
 import React, { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -21,6 +25,7 @@ const Heading: React.FC<{ icon: LucideIcon; title: string; children: React.React
   </div>
 );
 
+/** Shown when the server cannot send emails: how to go on without one. */
 const Help: React.FC<{ title: string }> = ({ title }) => (
   <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
     <h2 className="font-semibold text-slate-900">{title}</h2>

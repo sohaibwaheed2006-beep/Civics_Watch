@@ -1,3 +1,4 @@
+/** A text field with its label, help text and error message. */
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { describedBy, Field, FIELD_CLASS, FIELD_ERROR_CLASS } from './field';

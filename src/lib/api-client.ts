@@ -1,3 +1,9 @@
+/**
+ * The one way to the server. Every request of the website goes through
+ * `apiClient`, which adds the address and the key of the person who is signed
+ * in, translates names (the server writes full_name, the website fullName)
+ * and tries once more when the connection was lost.
+ */
 import axios, { AxiosError, AxiosRequestConfig } from 'axios';
 import { API_BASE_URL } from './constants';
 
@@ -43,8 +49,8 @@ function convertKeysDeep(
   return input;
 }
 
-export const toCamelCase = (v: unknown): unknown => convertKeysDeep(v, toCamelCaseKey);
-export const toSnakeCase = (v: unknown): unknown => convertKeysDeep(v, toSnakeCaseKey);
+const toCamelCase = (v: unknown): unknown => convertKeysDeep(v, toCamelCaseKey);
+const toSnakeCase = (v: unknown): unknown => convertKeysDeep(v, toSnakeCaseKey);
 
 // ---------------------------------------------------------------------------
 // Pagination envelope normaliser
@@ -67,6 +73,16 @@ function normalizePage(payload: unknown): unknown {
     limit: pageSize,
     totalPages,
   };
+}
+
+/**
+ * The rows of a list the server sent, whether they came as a page or as a plain
+ * list. An answer that is neither gives an empty list, not a crash.
+ */
+export function toList<T>(payload: unknown): T[] {
+  if (Array.isArray(payload)) return payload as T[];
+  const data = (payload as { data?: unknown })?.data;
+  return Array.isArray(data) ? (data as T[]) : [];
 }
 
 // The production backend runs on a free Render instance that sleeps when idle
@@ -124,9 +140,7 @@ apiClient.interceptors.request.use(
 
     // Convert JSON request bodies to snake_case so the FastAPI schemas accept
     // them. FormData / Blob bodies are left untouched (multipart uploads).
-    const skipTransform = (config as AxiosRequestConfig & { skipCaseTransform?: boolean })
-      .skipCaseTransform;
-    if (!skipTransform && config.data && !(config.data instanceof FormData) && !(config.data instanceof Blob)) {
+    if (config.data && !(config.data instanceof FormData) && !(config.data instanceof Blob)) {
       config.data = toSnakeCase(config.data);
     }
 
@@ -149,7 +163,7 @@ apiClient.interceptors.request.use(
     }
 
     // Query params also go through the snake_case converter.
-    if (!skipTransform && config.params) {
+    if (config.params) {
       config.params = toSnakeCase(config.params);
     }
     return config;
@@ -183,6 +197,7 @@ apiClient.interceptors.response.use(
       return apiClient.request(config);
     }
 
+    // The key has run out or is not accepted any more: forget it.
     if (error.response?.status === 401) {
       const currentPath = window.location.pathname;
       if (!currentPath.includes('/login') && !currentPath.includes('/register')) {
@@ -198,6 +213,7 @@ apiClient.interceptors.response.use(
   }
 );
 
+/** The key and the person, kept in the browser between visits. */
 export const authStorage = {
   getToken(): string | null {
     return localStorage.getItem(TOKEN_STORAGE_KEY);
@@ -221,8 +237,4 @@ export const authStorage = {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem(USER_STORAGE_KEY);
   },
-};
-
-export const isMockFallbackEnabled = (): boolean => {
-  return import.meta.env.VITE_ENABLE_MOCK_FALLBACK === 'true' || !import.meta.env.VITE_API_BASE_URL;
 };

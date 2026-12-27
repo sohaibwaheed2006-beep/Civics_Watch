@@ -1,3 +1,7 @@
+/**
+ * The admin's window for a new worker or a new member of a hospital's staff.
+ * Citizens make their accounts themselves.
+ */
 import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -19,6 +23,7 @@ import { Tabs } from '@/components/ui/tabs';
 
 export type Workplace = 'department' | 'hospital';
 
+/** Department or hospital. The window for changing an account uses it too. */
 export const WorkplaceTabs: React.FC<{ value: Workplace; onChange: (value: Workplace) => void }> = ({ value, onChange }) => (
   <div>
     <p className="mb-1.5 text-sm font-medium text-slate-700">Works for</p>
@@ -60,6 +65,7 @@ export const AddWorkerDialog: React.FC<AddWorkerDialogProps> = ({ isOpen, onClos
   } = useForm<CreateWorkerFormData>({ resolver: zodResolver(createWorkerSchema) });
 
   useEffect(() => {
+    // Every opening starts with an empty form.
     if (!isOpen) return;
     reset({ fullName: '', email: '', password: '', phone: '', departmentId: '' });
     setWorkplace(given ? 'hospital' : 'department');

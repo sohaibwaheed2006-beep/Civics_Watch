@@ -1,3 +1,5 @@
+// Pop-ups on this phone: on, off, or not allowed by Android.
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 

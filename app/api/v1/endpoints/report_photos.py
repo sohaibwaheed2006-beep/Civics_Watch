@@ -24,7 +24,7 @@ from app.models.report import Report
 from app.models.report_photo import ReportPhoto
 from app.schemas.common import ErrorResponse, MessageResponse
 from app.schemas.report_photo import ReportPhotoRead
-from app.services.image_storage_service import (
+from app.services.reports.image_storage_service import (
     generate_storage_key,
     get_storage,
     validate_image,

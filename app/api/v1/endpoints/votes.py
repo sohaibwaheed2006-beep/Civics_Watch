@@ -9,7 +9,7 @@ from fastapi import APIRouter, Path, status
 from app.api.deps import CurrentUser, DbSession
 from app.schemas.common import ErrorResponse
 from app.schemas.vote import VoteCountRead
-from app.services import report_service
+from app.services.reports import report_service
 
 router = APIRouter()
 

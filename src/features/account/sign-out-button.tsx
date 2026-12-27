@@ -1,3 +1,7 @@
+/**
+ * Signs out and goes to the sign-in page. Used on the profile and settings
+ * pages.
+ */
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';

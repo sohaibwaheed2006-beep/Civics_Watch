@@ -8,7 +8,6 @@ class AppColors {
   static const tealDark = Color(0xFF0F766E); // brand-700
   static const tealLight = Color(0xFF2DD4BF); // brand-400
   static const forest = Color(0xFF002018); // deep brand green
-  static const forest800 = Color(0xFF0A3028);
 
   static const slate = Color(0xFF64748B);
   static const amber = Color(0xFFD97706);

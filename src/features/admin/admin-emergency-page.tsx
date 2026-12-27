@@ -1,3 +1,8 @@
+/**
+ * The admin's emergency section. The system warns by itself; here an
+ * administrator sees what it did, decides about alerts it held back, and can
+ * step in.
+ */
 import React, { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -126,6 +131,10 @@ const AutomaticSystem: React.FC<{ status: EmergencyStatus }> = ({ status }) => {
   );
 };
 
+/**
+ * Tries the whole thing out. Only offered on a test database, where nobody
+ * real gets anything.
+ */
 const PracticeCard: React.FC = () => {
   const { toast } = useToast();
   const refresh = useRefreshEmergency();
@@ -171,6 +180,7 @@ export const AdminEmergencyPage: React.FC = () => {
     queryFn: emergencyService.getStatus,
     refetchInterval: 30000,
   });
+  // The open tab is part of the address, so a link can lead straight to it.
   const asked = params.get('tab') as Tab;
   const tab: Tab = TABS.includes(asked) ? asked : 'alerts';
   const locked = Boolean(status?.needsOwnPassword);

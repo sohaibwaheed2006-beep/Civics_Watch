@@ -1,3 +1,7 @@
+/**
+ * The departments of the city. Each has a time in which its reports should be
+ * fixed. A department can be switched off; it then takes no new reports.
+ */
 import React, { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -27,13 +31,11 @@ const GRID = 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3';
 
 const DepartmentImage: React.FC<{ dept: Department; className?: string }> = ({ dept, className }) => (
   <img
-    src={dept.imageUrl || getDepartmentCoverImage(dept.id, dept.name)}
+    src={getDepartmentCoverImage(dept.name)}
     alt=""
     loading="lazy"
     onError={(e) => {
-      const fallback = getDepartmentCoverImage(dept.id, dept.name);
-      if (e.currentTarget.src.endsWith(fallback)) e.currentTarget.style.visibility = 'hidden';
-      else e.currentTarget.src = fallback;
+      e.currentTarget.style.visibility = 'hidden';
     }}
     className={className}
   />
@@ -62,6 +64,7 @@ export const AdminDepartmentsPage: React.FC = () => {
     onError: (err) => toast.error(parseApiError(err).message),
   });
 
+  // The switch and the Edit button, the same on cards and in the table.
   const controls = (dept: Department) => (
     <>
       <Switch
@@ -219,6 +222,7 @@ export const AdminDepartmentsPage: React.FC = () => {
   );
 };
 
+/** The form for a new department and for changing one. */
 const DepartmentDialog: React.FC<{ target: Department | 'new' | null; onClose: () => void }> = ({ target, onClose }) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();

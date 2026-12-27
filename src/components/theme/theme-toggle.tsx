@@ -1,3 +1,8 @@
+/**
+ * Light or dark. The choice is remembered in this browser; without one the
+ * site follows the device. index.html sets it before the first paint, so
+ * nothing flashes.
+ */
 import { useEffect, useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
@@ -37,7 +42,7 @@ function applyTheme(theme: Theme, persist: boolean) {
   window.dispatchEvent(new CustomEvent<Theme>(THEME_EVENT, { detail: theme }));
 }
 
-export function useTheme(): [Theme, (theme: Theme) => void] {
+function useTheme(): [Theme, (theme: Theme) => void] {
   const [theme, setTheme] = useState<Theme>(currentTheme);
 
   useEffect(() => {

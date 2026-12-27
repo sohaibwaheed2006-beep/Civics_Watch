@@ -1,3 +1,7 @@
+/**
+ * The admin's start page: how many reports are at which stage, and the most
+ * urgent ones.
+ */
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';

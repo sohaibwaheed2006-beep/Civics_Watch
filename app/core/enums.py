@@ -78,7 +78,11 @@ class ReportStatus(StrEnum):
 
 
 class NotificationType(StrEnum):
-    """In-app notification kinds."""
+    """In-app notification kinds.
+
+    ``REASSIGNMENT``, ``DEADLINE_WARNING`` and ``OVERDUE`` are not sent at
+    present. They stay, because the database allows them.
+    """
 
     REPORT_SUBMITTED = "report_submitted"
     STATUS_CHANGED = "status_changed"

@@ -133,15 +133,6 @@ class AppError(Exception):
         self.headers = dict(headers) if headers else None
         super().__init__(self.message)
 
-    def to_payload(self, request_id: str | None = None) -> dict[str, Any]:
-        return build_error_payload(
-            code=self.code,
-            message=self.message,
-            details=self.details,
-            request_id=request_id,
-        )
-
-
 class BadRequestError(AppError):
     """400 - the request is malformed or semantically unusable."""
 
@@ -235,6 +226,7 @@ def _json_error(
     request_id: str | None = None,
     headers: Mapping[str, str] | None = None,
 ) -> JSONResponse:
+    """Every error leaves the server in the same shape."""
     return JSONResponse(
         status_code=status_code,
         content=build_error_payload(

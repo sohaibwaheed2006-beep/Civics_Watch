@@ -1,3 +1,6 @@
+// A forgotten password, in two steps: ask for a code by email, then type the
+// code and a new password.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -56,11 +59,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (sent) ...[
-              InfoBanner(
-                kind: BannerKind.success,
-                title: 'Check your email',
-                message: _sentMessage!,
-              ),
+              InfoBanner(kind: BannerKind.success, title: 'Check your email', message: _sentMessage!),
               const SizedBox(height: 16),
               FilledButton(onPressed: () => context.push('/reset-password'), child: const Text('I have a reset code')),
               TextButton(onPressed: () => context.go('/login'), child: const Text('Back to sign in')),

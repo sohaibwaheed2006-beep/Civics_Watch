@@ -1,3 +1,6 @@
+// Dispatch: how much each field worker has to do, and all open work orders
+// with the nearest deadline first.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

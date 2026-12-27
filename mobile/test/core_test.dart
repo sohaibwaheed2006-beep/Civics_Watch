@@ -1,3 +1,6 @@
+// The base without any screen: errors, server access, the session, and who
+// may do what.
+
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neighborhood_reporter/core/api_client.dart';
@@ -66,7 +69,6 @@ void main() {
         }),
       );
       expect(e.message, 'Incorrect email or password.');
-      expect(e.isAuthError, isTrue);
     });
 
     test('plain FastAPI detail lists and strings', () {
@@ -222,13 +224,11 @@ void main() {
       expect(workerTransitions(user(Role.worker, id: 4), reopened), [ReportStatus.inProgress]);
     });
 
-    test('citizen rules: withdraw while submitted, reopen when resolved, no self-votes', () {
+    test('citizen rules: withdraw while submitted, reopen when resolved, rate the repair', () {
       final citizen = user(Role.citizen, id: 2);
       expect(canWithdraw(citizen, Report.fromJson(backendReport(status: 'submitted'))), isTrue);
       expect(canWithdraw(citizen, Report.fromJson(backendReport(status: 'under_review'))), isFalse);
       expect(canReopen(citizen, Report.fromJson(backendReport(status: 'resolved'))), isTrue);
-      expect(canUpvote(citizen, Report.fromJson(backendReport(citizenId: 2))), isFalse);
-      expect(canUpvote(citizen, Report.fromJson(backendReport(citizenId: 99))), isTrue);
       expect(canRateWorker(citizen, Report.fromJson(backendReport(status: 'resolved'))), isTrue);
       expect(canRateWorker(citizen, Report.fromJson(backendReport(status: 'resolved', workerId: null))), isFalse);
     });

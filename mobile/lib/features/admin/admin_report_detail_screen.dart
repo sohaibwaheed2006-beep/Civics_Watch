@@ -1,3 +1,7 @@
+// One report for an administrator: change its status, and give it to a worker
+// (the server suggests one). Says so when the server found the same problem
+// in another report.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

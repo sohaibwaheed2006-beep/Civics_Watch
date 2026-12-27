@@ -1,3 +1,7 @@
+/**
+ * Lets a button lean a little towards the mouse. Does nothing on touch
+ * screens or when the device asks for less motion.
+ */
 import React, { useEffect, useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { hasFinePointer, prefersReducedMotion } from '@/lib/motion';

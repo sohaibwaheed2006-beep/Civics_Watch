@@ -11,7 +11,7 @@ from app.core.exceptions import NotFoundError
 from app.models.report import Report
 from app.schemas.common import ErrorResponse
 from app.schemas.review import ReviewCreate, ReviewRead
-from app.services import review_service
+from app.services.reports import review_service
 
 router = APIRouter()
 

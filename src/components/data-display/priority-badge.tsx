@@ -1,3 +1,7 @@
+/**
+ * The coloured label with the priority of a report. Its words and colours
+ * come from lib/constants.
+ */
 import React from 'react';
 import { ReportPriority } from '@/types/report';
 import { PRIORITY_DETAILS } from '@/lib/constants';

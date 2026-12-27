@@ -1,3 +1,4 @@
+/** The jobs a worker has. The list itself is components/reports/report-list. */
 import React from 'react';
 import { ReportList } from '@/components/reports/report-list';
 import { PageHeader } from '@/components/ui/page-header';

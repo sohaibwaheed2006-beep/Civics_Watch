@@ -1,3 +1,6 @@
+// The menu behind the last tab: every administrator page without a tab of its
+// own.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

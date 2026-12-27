@@ -11,7 +11,8 @@ from app.core.config import get_settings
 from app.core.enums import Audience, UserRole
 from app.models.announcement import Announcement
 from app.models.notification import Notification
-from app.services import emergency_email, emergency_service
+from app.services.emergency import emergency_service
+from app.services.messages import emergency_email
 from app.tests.test_emergency_alerts import _drain, _event, _Website, mail_settings  # noqa: F401
 
 NEWS = {

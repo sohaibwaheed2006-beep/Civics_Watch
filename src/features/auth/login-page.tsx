@@ -1,3 +1,7 @@
+/**
+ * The sign-in page for everybody. Afterwards each role lands on its own start
+ * page.
+ */
 import React, { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';

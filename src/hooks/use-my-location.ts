@@ -1,6 +1,5 @@
 import { useCallback, useState } from 'react';
-
-const round = (n: number) => Number(n.toFixed(5));
+import { roundCoordinate } from '@/lib/formatters';
 
 /** Asks the browser where the user is, and says in plain words when it cannot. */
 export function useMyLocation(onFound: (lat: number, lng: number) => void) {
@@ -17,7 +16,7 @@ export function useMyLocation(onFound: (lat: number, lng: number) => void) {
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         setLocating(false);
-        onFound(round(coords.latitude), round(coords.longitude));
+        onFound(roundCoordinate(coords.latitude), roundCoordinate(coords.longitude));
       },
       (err) => {
         setLocating(false);

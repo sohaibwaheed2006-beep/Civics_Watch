@@ -1,3 +1,7 @@
+/**
+ * Turns whatever went wrong with a request into a sentence people understand,
+ * and says which field of a form it is about.
+ */
 import axios, { AxiosError } from 'axios';
 import { ApiErrorResponse, ApiErrorDetail } from '@/types/api';
 
@@ -18,6 +22,10 @@ function formFieldName(path: string): string {
   return last.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());
 }
 
+/**
+ * Tries the server's own message first, then a general one for the kind of
+ * error.
+ */
 export function parseApiError(error: unknown): ParsedApiError {
   if (axios.isAxiosError(error)) {
     const axiosErr = error as AxiosError<ApiErrorResponse>;

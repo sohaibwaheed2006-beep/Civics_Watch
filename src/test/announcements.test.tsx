@@ -1,3 +1,7 @@
+/**
+ * The admin's announcements: the form, the list, the pop-up message, and what
+ * the server is asked.
+ */
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -181,7 +185,7 @@ describe('an announcement that arrives', () => {
     expect(screen.queryByText('Old news')).not.toBeInTheDocument();
 
     list.mockResolvedValue([
-      notice({ id: '12', title: 'Your report', type: 'status_change' }),
+      notice({ id: '12', title: 'Your report', type: 'status_changed' }),
       notice({ id: '11', title: 'Flood warning: Punjab', type: 'emergency_alert' }),
       notice(),
       notice({ id: '9', title: 'Old news' }),

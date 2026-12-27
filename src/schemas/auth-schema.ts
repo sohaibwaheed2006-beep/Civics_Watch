@@ -1,3 +1,7 @@
+/**
+ * The rules for the sign-in, register, profile and password forms. The server
+ * checks the same again (app/schemas/auth.py).
+ */
 import { z } from 'zod';
 
 export const loginSchema = z.object({

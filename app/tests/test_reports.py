@@ -1,4 +1,4 @@
-"""Report domain tests (Developer 2).
+"""Reports, from sending one in to closing it.
 
 Covers the citizen workflow, authorization, status transitions, assignments,
 votes, photos, notifications, deadline math and analytics.
@@ -17,8 +17,8 @@ from sqlalchemy.orm import Session
 from app.core.enums import ReportCategory, ReportPriority, ReportStatus, UserRole
 from app.models.report import Report
 from app.models.status_history import StatusHistory
-from app.services import deadline_service, duplicate_detection_service
-from app.services.ai_service import suggest_category, suggest_priority
+from app.services.reports import deadline_service, duplicate_detection_service
+from app.services.ai.ai_service import suggest_category, suggest_priority
 
 
 # ---------------------------------------------------------------------------
@@ -694,7 +694,7 @@ class TestAiService:
         self, monkeypatch
     ) -> None:
         """When Gemini succeeds, its category/priority drive the result."""
-        from app.services import ai_service
+        from app.services.ai import ai_service
 
         fake = ai_service.AiClassification(
             category=ReportCategory.WATER_LEAK,
@@ -730,7 +730,7 @@ class TestAiService:
 
     def test_falls_back_when_gemini_fails(self, monkeypatch) -> None:
         """A failing Gemini call must not break classification."""
-        from app.services import ai_service
+        from app.services.ai import ai_service
 
         def _boom(settings, *, title, description):
             raise RuntimeError("network boom")
@@ -751,7 +751,7 @@ class TestAiService:
 
     def test_gemini_response_parsed_into_classification(self) -> None:
         """The REST payload parser accepts a valid Gemini envelope."""
-        from app.services.ai_service import _parse_gemini_response
+        from app.services.ai.ai_service import _parse_gemini_response
 
         payload = {
             "candidates": [
@@ -779,7 +779,7 @@ class TestAiService:
 
     def test_gemini_response_rejects_bad_values(self) -> None:
         """Unknown enum values are refused so the deterministic path runs."""
-        from app.services.ai_service import _parse_gemini_response
+        from app.services.ai.ai_service import _parse_gemini_response
 
         payload = {
             "candidates": [

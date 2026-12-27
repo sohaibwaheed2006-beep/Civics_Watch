@@ -1,3 +1,5 @@
+// A stand-in for the network, and one report as the server sends it.
+
 import 'dart:convert';
 import 'dart:typed_data';
 

@@ -1,3 +1,6 @@
+// Everything of the emergency section: disaster alerts, hospitals and calls
+// for help.
+
 import '../core/emergency_guide.dart';
 import '../core/formatters.dart';
 import 'email_progress.dart';

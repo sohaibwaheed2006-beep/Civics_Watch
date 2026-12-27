@@ -1,8 +1,10 @@
+/** The filters above a list of reports. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ReportCategory, ReportPriority, StatusFilter } from '@/types/report';
 import { CATEGORY_DETAILS, PRIORITY_DETAILS, STATUS_DETAILS, STATUS_GROUPS } from '@/lib/constants';
 
+/** Addresses can be typed by hand; anything unknown counts as "all". */
 const oneOf = <T extends string>(value: string | null, known: Record<T, unknown>): T | 'all' =>
   value && value in known ? (value as T) : 'all';
 

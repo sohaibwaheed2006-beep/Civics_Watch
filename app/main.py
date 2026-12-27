@@ -1,20 +1,14 @@
-"""FastAPI application entry point.
+"""Starts the server. ``app/__init__.py`` has a map of all the folders.
 
-Run locally from the ``backend/`` directory::
+``run-local.bat`` starts everything on this computer. To start only the
+server, in the project folder::
 
     .venv\\Scripts\\python -m uvicorn app.main:app --reload     # Windows
     python -m uvicorn app.main:app --reload                     # macOS / Linux
 
-``main`` is intentionally a thin wiring layer: configuration lives in
-``app.core.config``, error rendering in ``app.core.exceptions``, routes in
-``app.api.v1``. Business logic belongs in ``app.services``.
-
-Phase 1 scope
--------------
-No database is configured, created or required. The application boots with no
-``DATABASE_URL`` present. The persistence layer (SQLAlchemy engine, session
-factory, models, Alembic) is introduced in Phase 2 and will be wired into the
-``lifespan`` hook below.
+This file only puts the parts together: settings come from ``app.core.config``,
+error messages from ``app.core.exceptions``, the addresses from ``app.api.v1``.
+The rules are in ``app.services``.
 """
 
 from __future__ import annotations
@@ -34,7 +28,7 @@ from app.core.observability import init_sentry
 from app.db import registry  # noqa: F401  (registers models on Base.metadata)
 from app.db.session import check_database_connection, dispose_engine
 from app.schemas.common import ErrorResponse, HealthResponse
-from app.services.emergency_watch import Watcher
+from app.services.emergency.emergency_watch import Watcher
 
 logger = get_logger(__name__)
 
@@ -61,11 +55,9 @@ DESCRIPTION = """
 Backend API for the **Neighborhood Issue Reporter** - residents report local
 problems, and municipal staff triage, assign and resolve them.
 
-### Current status: Phase 1
-
-The application skeleton, configuration, error handling and routing are in
-place. Domain routes are added in Phase 2, when the MySQL persistence layer is
-introduced. `GET /health` is live and can be used to verify a deployment.
+The website and the phone app use this API. Sign in with `POST /auth/login`
+and send the token along as `Authorization: Bearer <token>`. `GET /health`
+tells whether the server is running.
 
 ### Error format
 

@@ -1,3 +1,4 @@
+/** Change your own password. The current one is asked for first. */
 import React from 'react';
 import { Lock } from 'lucide-react';
 import { useForm } from 'react-hook-form';

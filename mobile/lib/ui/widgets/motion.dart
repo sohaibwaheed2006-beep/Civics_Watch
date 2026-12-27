@@ -1,3 +1,6 @@
+// The small movements of buttons and tabs. All of them respect "Remove
+// animations" of the phone.
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';

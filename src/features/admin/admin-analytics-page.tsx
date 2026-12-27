@@ -1,3 +1,7 @@
+/**
+ * Charts and numbers for a chosen time: how much came in, how much was fixed,
+ * how long it took and how the departments are doing.
+ */
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -91,6 +95,7 @@ export const AdminAnalyticsPage: React.FC = () => {
   );
 };
 
+/** Everything below the choice of the time. */
 const Summary: React.FC<{ data: AnalyticsSummary }> = ({ data }) => (
   <div className="space-y-6">
     <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
@@ -208,6 +213,7 @@ const TipBox: React.FC<React.PropsWithChildren> = ({ children }) => (
   <div className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-600 shadow-lg">{children}</div>
 );
 
+/** Two lines: reports sent and reports finished on each day. */
 const DailyChart: React.FC<{ points: TimeSeriesDataPoint[] }> = ({ points }) => (
   <div className="h-64" role="img" aria-label="Line chart of reports submitted and resolved per day. The same numbers are in the table below.">
     <ResponsiveContainer width="100%" height="100%">

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Path, Query, status
 from app.api.deps import CurrentUser, DbSession, PaginationDep
 from app.schemas.common import ErrorResponse, MessageResponse, Page
 from app.schemas.notification import NotificationRead, UnreadCountRead
-from app.services import notification_service
+from app.services.messages import notification_service
 
 router = APIRouter()
 

@@ -1,3 +1,5 @@
+// Is every photo there, and is each one used?
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

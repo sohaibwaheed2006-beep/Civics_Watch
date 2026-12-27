@@ -1,3 +1,6 @@
+// The administrator's own account, pop-ups, light or dark, where maps start,
+// and a check of the server connection.
+
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

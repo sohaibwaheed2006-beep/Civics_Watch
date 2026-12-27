@@ -1,3 +1,5 @@
+// An account and its role.
+
 import 'dart:convert';
 
 import 'json.dart';
@@ -91,11 +93,4 @@ class User {
 
   /// One of the example accounts that everybody can use.
   bool get isDemo => email.endsWith('@example.com');
-
-  String get initials {
-    final parts = fullName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return '?';
-    if (parts.length == 1) return parts.first.substring(0, 1).toUpperCase();
-    return (parts.first.substring(0, 1) + parts.last.substring(0, 1)).toUpperCase();
-  }
 }

@@ -1,3 +1,4 @@
+/** A card with a heading, an icon and room for a button. */
 import React from 'react';
 import { LucideIcon } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './card';

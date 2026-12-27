@@ -1,3 +1,10 @@
+/**
+ * Which address opens which page, and who may open it.
+ *
+ * A page of a role is wrapped twice: RequireAuth sends visitors to the
+ * sign-in page, RequireRole keeps other roles out. This only decides what is
+ * shown; the server checks the rights again with every request.
+ */
 import React, { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
@@ -62,6 +69,7 @@ const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <>{children}</>;
 };
 
+/** Only for the given roles. */
 const RequireRole: React.FC<{ allowedRoles: Role[]; children: React.ReactNode }> = ({
   allowedRoles,
   children,
@@ -72,6 +80,7 @@ const RequireRole: React.FC<{ allowedRoles: Role[]; children: React.ReactNode }>
   return <>{children}</>;
 };
 
+/** The bare address: everybody goes to the start page of their own role. */
 const DashboardRedirect: React.FC = () => {
   const { user, isAuthenticated, isLoading } = useAuth();
   if (isLoading) return <Splash />;

@@ -1,3 +1,6 @@
+// All accounts: search them, add a worker, change a role or a workplace, and
+// suspend an account.
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 

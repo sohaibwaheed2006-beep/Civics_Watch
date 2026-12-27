@@ -1,3 +1,7 @@
+/**
+ * Reports as a table. Also holds the frame and the heading cells that every
+ * other table of the site uses.
+ */
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Navigation } from 'lucide-react';

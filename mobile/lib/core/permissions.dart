@@ -2,7 +2,7 @@ import '../models/report.dart';
 import '../models/user.dart';
 
 /// The backend's authoritative status transition matrix
-/// (`app/services/report_workflow_service.py`). Offering only these keeps the
+/// (`app/services/reports/report_workflow_service.py`). Offering only these keeps the
 /// app from showing buttons the server will refuse with a 409.
 const Map<ReportStatus, List<ReportStatus>> kAllowedTransitions = {
   ReportStatus.submitted: [ReportStatus.underReview, ReportStatus.rejected],
@@ -44,8 +44,6 @@ bool canWithdraw(User? user, Report report) =>
 bool canReopen(User? user, Report report) =>
     user?.role == Role.citizen && isOwner(user, report) && report.status == ReportStatus.resolved;
 
-/// Voting on your own report is refused by the backend.
-bool canUpvote(User? user, Report report) => user?.role == Role.citizen && !isOwner(user, report);
-
+/// The person who reported it can rate a finished repair.
 bool canRateWorker(User? user, Report report) =>
     isOwner(user, report) && report.status == ReportStatus.resolved && report.assignedWorkerId != null;

@@ -1,3 +1,6 @@
+// The cards that make up the page of a report. Citizens, workers and
+// administrators see the same ones and get their own buttons below.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 

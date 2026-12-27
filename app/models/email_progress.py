@@ -25,7 +25,7 @@ def choice(kind: type[StrEnum]) -> Enum:
 
 
 class EmailProgress:
-    """Columns of whatever :mod:`app.services.emergency_email` sends out.
+    """Columns of whatever :mod:`app.services.messages.emergency_email` sends out.
 
     Kept with the message itself, so a restart or Gmail's daily limit only
     delays the rest.

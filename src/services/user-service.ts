@@ -1,4 +1,5 @@
-import { apiClient, isMockFallbackEnabled } from '@/lib/api-client';
+/** Accounts, for the admin. */
+import { apiClient } from '@/lib/api-client';
 import {
   UserListItem,
   UserFilterParams,
@@ -7,16 +8,11 @@ import {
 } from '@/types/user';
 import { User } from '@/types/auth';
 import { PaginatedResponse } from '@/types/api';
-import { MockBackendAdapter } from '@/lib/mock-adapter';
 
 export const userService = {
   async getUsers(params: UserFilterParams = {}): Promise<PaginatedResponse<UserListItem>> {
-    // The backend validates every query parameter strictly. Sending an empty
-    // `search` (min_length=1), a `role`/`departmentId` of 'all', or the key
-    // `limit` (the endpoint expects `page_size`) makes it answer 422 — which
-    // silently drops us onto mock data. That is exactly why citizens who
-    // registered against the real backend never showed up in the directory.
-    // Translate to the backend's contract and only send a filter that is set.
+    // The server refuses (422) an empty search, a role of 'all' and names it
+    // does not know, so only the filters that are set are sent, by its names.
     const query: Record<string, unknown> = {
       page: params.page ?? 1,
       page_size: params.limit ?? 10,
@@ -28,40 +24,19 @@ export const userService = {
     }
     if (params.isActive !== undefined) query.is_active = params.isActive;
 
-    try {
-      const response = await apiClient.get<PaginatedResponse<UserListItem>>('/users', {
-        params: query,
-      });
-      return response.data;
-    } catch (error) {
-      if (isMockFallbackEnabled()) {
-        return await MockBackendAdapter.getUsersList(params);
-      }
-      throw error;
-    }
+    const response = await apiClient.get<PaginatedResponse<UserListItem>>('/users', {
+      params: query,
+    });
+    return response.data;
   },
 
   async createWorker(payload: CreateWorkerPayload): Promise<User> {
-    try {
-      const response = await apiClient.post<User>('/users/workers', payload);
-      return response.data;
-    } catch (error) {
-      if (isMockFallbackEnabled()) {
-        return await MockBackendAdapter.createWorker(payload);
-      }
-      throw error;
-    }
+    const response = await apiClient.post<User>('/users/workers', payload);
+    return response.data;
   },
 
   async updateUser(id: string, payload: UpdateUserPayload): Promise<User> {
-    try {
-      const response = await apiClient.patch<User>(`/users/${id}`, payload);
-      return response.data;
-    } catch (error) {
-      if (isMockFallbackEnabled()) {
-        return await MockBackendAdapter.updateUser(id, payload);
-      }
-      throw error;
-    }
+    const response = await apiClient.patch<User>(`/users/${id}`, payload);
+    return response.data;
   },
 };

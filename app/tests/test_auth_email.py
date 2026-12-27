@@ -28,7 +28,7 @@ from app.core.security import (
     read_password_reset_code,
 )
 from app.models.user import User
-from app.services import auth_service
+from app.services.accounts import auth_service
 
 
 @pytest.fixture

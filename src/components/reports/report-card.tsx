@@ -1,3 +1,4 @@
+/** One report as a card with its photo. Used in lists and on the dashboards. */
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Calendar, Camera, MapPin, Navigation, ThumbsUp } from 'lucide-react';

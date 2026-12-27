@@ -43,7 +43,7 @@ def run_migrations_offline() -> None:
         dialect_opts={"paramstyle": "named"},
         compare_type=True,
         compare_server_default=True,
-        # Needed for SQLite, harmless on MySQL: rebuilds a table when an
+        # Only for SQLite: rebuilds a table when an
         # ALTER cannot be expressed directly.
         render_as_batch=settings.is_sqlite,
     )

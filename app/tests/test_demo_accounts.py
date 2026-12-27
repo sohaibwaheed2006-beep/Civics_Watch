@@ -11,7 +11,7 @@ from app.core.enums import UserRole
 from app.core.exceptions import UnprocessableEntityError
 from app.models.emergency import Hospital
 from app.models.notification import Notification
-from app.services import sos_service
+from app.services.emergency import sos_service
 
 HERE = {"latitude": 31.5204, "longitude": 74.3587}
 KARACHI = {"latitude": 24.8607, "longitude": 67.0011}

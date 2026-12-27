@@ -1,3 +1,4 @@
+/** The worker of the month: this month's standings, and the awards. */
 import { apiClient } from '@/lib/api-client';
 
 export interface WorkerBonus {
@@ -43,15 +44,6 @@ export const bonusService = {
   async awardPreviousMonth(overwrite = false) {
     const response = await apiClient.post<WorkerBonus | null>(
       '/bonus/award/previous-month',
-      null,
-      { params: { overwrite } }
-    );
-    return response.data;
-  },
-
-  async awardMonth(year: number, month: number, overwrite = false) {
-    const response = await apiClient.post<WorkerBonus | null>(
-      `/bonus/award/${year}/${month}`,
       null,
       { params: { overwrite } }
     );

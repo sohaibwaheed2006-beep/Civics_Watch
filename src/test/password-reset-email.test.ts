@@ -1,3 +1,4 @@
+/** The email function for forgotten passwords (api/). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import nodemailer from 'nodemailer';
 import { POST } from '../../api/password-reset-email';

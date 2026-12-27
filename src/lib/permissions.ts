@@ -1,25 +1,12 @@
-import { User, Role } from '@/types/auth';
+/**
+ * Who may do what, to decide which buttons are shown. This is not the
+ * protection: the server decides again with every request
+ * (app/services/reports).
+ */
+import { User } from '@/types/auth';
 import { Report, ReportStatus } from '@/types/report';
 
-export function hasRole(user: User | null, roles: Role | Role[]): boolean {
-  if (!user) return false;
-  const roleList = Array.isArray(roles) ? roles : [roles];
-  return roleList.includes(user.role);
-}
-
-export function canCreateReport(user: User | null): boolean {
-  return hasRole(user, ['citizen', 'admin']);
-}
-
-export function canEditReport(user: User | null, report: Report): boolean {
-  if (!user) return false;
-  if (user.role === 'admin') return true;
-  if (user.role === 'citizen') {
-    return user.id === report.citizenId && report.status === 'submitted';
-  }
-  return false;
-}
-
+/** Take a report back. */
 export function canWithdrawReport(user: User | null, report: Report): boolean {
   if (!user) return false;
   if (user.role === 'admin') return true;
@@ -42,22 +29,7 @@ export function canReopenReport(user: User | null, report: Report): boolean {
   );
 }
 
-export function canAssignReport(user: User | null): boolean {
-  return hasRole(user, 'admin');
-}
-
-export function canManageDepartments(user: User | null): boolean {
-  return hasRole(user, 'admin');
-}
-
-export function canManageUsers(user: User | null): boolean {
-  return hasRole(user, 'admin');
-}
-
-export function canViewAnalytics(user: User | null): boolean {
-  return hasRole(user, 'admin');
-}
-
+/** Start and finish the work. */
 export function canUpdateWorkStatus(user: User | null, report: Report): boolean {
   if (!user) return false;
   if (user.role === 'admin') return true;
@@ -67,44 +39,30 @@ export function canUpdateWorkStatus(user: User | null, report: Report): boolean 
   return false;
 }
 
-export function getPermittedStatusTransitions(
-  user: User | null,
-  currentStatus: ReportStatus
-): ReportStatus[] {
-  if (!user) return [];
+/**
+ * Which status can follow which. The same table as in the server
+ * (app/services/reports/report_workflow_service.py), which refuses the rest.
+ */
+const NEXT_STATUSES: Record<ReportStatus, ReportStatus[]> = {
+  submitted: ['under_review', 'rejected'],
+  under_review: ['assigned', 'in_progress', 'rejected'],
+  assigned: ['in_progress', 'under_review'],
+  in_progress: ['resolved', 'assigned'],
+  resolved: ['reopened'],
+  rejected: ['under_review'],
+  reopened: ['under_review', 'assigned', 'in_progress'],
+};
 
-  if (user.role === 'admin') {
-    switch (currentStatus) {
-      case 'submitted':
-        return ['under_review', 'assigned', 'rejected'];
-      case 'under_review':
-        return ['assigned', 'in_progress', 'rejected'];
-      case 'assigned':
-        return ['in_progress', 'under_review', 'rejected'];
-      case 'in_progress':
-        return ['resolved', 'assigned', 'rejected'];
-      case 'resolved':
-        return ['reopened'];
-      case 'rejected':
-        return ['under_review', 'reopened'];
-      case 'reopened':
-        return ['under_review', 'assigned', 'in_progress'];
-      default:
-        return [];
-    }
-  }
+/** A worker only moves on: start the work, then finish it. */
+const NEXT_FOR_WORKER: Partial<Record<ReportStatus, ReportStatus[]>> = {
+  assigned: ['in_progress'],
+  reopened: ['in_progress'],
+  in_progress: ['resolved'],
+};
 
-  if (user.role === 'worker') {
-    switch (currentStatus) {
-      case 'assigned':
-      case 'reopened':
-        return ['in_progress'];
-      case 'in_progress':
-        return ['resolved'];
-      default:
-        return [];
-    }
-  }
-
+/** Which status this person can choose next. */
+export function getPermittedStatusTransitions(user: User | null, currentStatus: ReportStatus): ReportStatus[] {
+  if (user?.role === 'admin') return NEXT_STATUSES[currentStatus] ?? [];
+  if (user?.role === 'worker') return NEXT_FOR_WORKER[currentStatus] ?? [];
   return [];
 }

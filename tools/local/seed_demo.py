@@ -39,7 +39,7 @@ from app.models.review import Review  # noqa: E402
 from app.models.status_history import StatusHistory  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.models.vote import Vote  # noqa: E402
-from app.services.image_storage_service import generate_storage_key, get_storage  # noqa: E402
+from app.services.reports.image_storage_service import generate_storage_key, get_storage  # noqa: E402
 
 PASSWORD = "Password123!"
 PHOTOS = Path(__file__).parent / "photos"

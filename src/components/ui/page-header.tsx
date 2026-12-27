@@ -1,3 +1,7 @@
+/**
+ * The top of a page: where you are, the title, a sentence about it and its
+ * main buttons.
+ */
 import React from 'react';
 import { BreadcrumbItem, Breadcrumbs } from './breadcrumbs';
 

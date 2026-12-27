@@ -1,3 +1,7 @@
+// The app around every screen: it hands out what all screens share (settings,
+// server access, who is signed in, unread messages, emergencies, pop-ups) and
+// sets the light or dark look.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

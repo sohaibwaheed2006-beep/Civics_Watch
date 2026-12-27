@@ -1,15 +1,5 @@
-import { apiClient, isMockFallbackEnabled } from '@/lib/api-client';
+import { apiClient, toList } from '@/lib/api-client';
 import { Notification } from '@/types/notification';
-import { MockBackendAdapter } from '@/lib/mock-adapter';
-
-// The backend returns notifications as a paginated envelope, which the API
-// client normalises to { data: [...] }. Mock returns a raw array. Accept both
-// and always hand callers a plain array so `.filter`/`.map` never explode.
-function toArray<T>(payload: unknown): T[] {
-  if (Array.isArray(payload)) return payload as T[];
-  const data = (payload as { data?: unknown })?.data;
-  return Array.isArray(data) ? (data as T[]) : [];
-}
 
 // Backend NotificationRead exposes `notificationType` (after camelCasing),
 // while the UI reads `type`. Reconcile the field names and coerce ids to the
@@ -26,43 +16,17 @@ function normalizeNotification(raw: any): Notification {
 }
 
 export const notificationService = {
-  async getNotifications(userId: string | number): Promise<Notification[]> {
-    try {
-      // The backend scopes the list to the authenticated user from the bearer
-      // token, so no userId query parameter is sent.
-      const response = await apiClient.get('/notifications', { params: { page_size: 100 } });
-      return toArray<Notification>(response.data).map(normalizeNotification);
-    } catch (error) {
-      if (isMockFallbackEnabled()) {
-        return await MockBackendAdapter.getNotificationsList(String(userId));
-      }
-      throw error;
-    }
+  /** The newest 100 of whoever is signed in: the server knows who from the token. */
+  async getNotifications(): Promise<Notification[]> {
+    const response = await apiClient.get('/notifications', { params: { page_size: 100 } });
+    return toList<Notification>(response.data).map(normalizeNotification);
   },
 
   async markAsRead(id: string): Promise<void> {
-    try {
-      await apiClient.patch(`/notifications/${id}/read`);
-    } catch (error) {
-      if (isMockFallbackEnabled()) {
-        await MockBackendAdapter.markNotificationRead(id);
-        return;
-      }
-      throw error;
-    }
+    await apiClient.patch(`/notifications/${id}/read`);
   },
 
-  async markAllAsRead(userId: string): Promise<void> {
-    try {
-      // Backend route is POST /notifications/mark-all-read; the user is taken
-      // from the token, so no body is sent.
-      await apiClient.post('/notifications/mark-all-read');
-    } catch (error) {
-      if (isMockFallbackEnabled()) {
-        await MockBackendAdapter.markAllNotificationsRead(userId);
-        return;
-      }
-      throw error;
-    }
+  async markAllAsRead(): Promise<void> {
+    await apiClient.post('/notifications/mark-all-read');
   },
 };

@@ -5,7 +5,7 @@ import { Role, User as Account } from '@/types/auth';
  * One account of every role, for trying the app out. Shown while developing, or
  * when a build is made with VITE_SHOW_DEMO_ACCOUNTS=true. Every visitor can use
  * them, so online the server keeps them away from real people
- * (app/services/demo_access.py).
+ * (app/services/accounts/demo_access.py).
  */
 export const SHOW_DEMO_ACCOUNTS =
   import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true';

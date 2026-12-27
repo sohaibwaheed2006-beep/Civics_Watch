@@ -1,3 +1,4 @@
+/** The windows for starting a disaster alert by hand and for correcting one. */
 import React, { useEffect, useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useRefreshEmergency } from '@/hooks/use-emergency';
@@ -56,6 +57,7 @@ export const StartAlertDialog: React.FC<{ isOpen: boolean; onClose: () => void; 
     onSettled: refresh,
   });
 
+  // Checked as the press starts, so nobody holds the button for nothing.
   const isComplete = () => {
     const result = alertSchema.safeParse({ kind, area, message, hours: hours ? Number(hours) : undefined });
     const found: Errors = {};

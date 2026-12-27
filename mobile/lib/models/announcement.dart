@@ -1,3 +1,5 @@
+// News an administrator sends by hand, and who can get it.
+
 import 'email_progress.dart';
 import 'json.dart';
 

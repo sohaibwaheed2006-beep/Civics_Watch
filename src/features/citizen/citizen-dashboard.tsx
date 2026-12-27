@@ -1,3 +1,7 @@
+/**
+ * A citizen's start page: report a problem, how your reports are doing, and
+ * what is new.
+ */
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -21,6 +25,7 @@ import { Magnetic } from '@/components/ui/magnetic';
 import { CardGridSkeleton, SkeletonHandoff, StatCardsSkeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
 
+/** The quick buttons. Each opens the form with this category chosen. */
 const TILES: [ReportCategory, string][] = [
   ['road_damage', 'Roads & Potholes'],
   ['streetlight', 'Lighting & Power'],
@@ -41,7 +46,7 @@ export const CitizenDashboard: React.FC = () => {
   });
   const { data: notifications = [] } = useQuery({
     queryKey: ['notifications', user?.id],
-    queryFn: () => (user ? notificationService.getNotifications(user.id) : []),
+    queryFn: notificationService.getNotifications,
     enabled: Boolean(user?.id),
   });
 
@@ -91,7 +96,7 @@ export const CitizenDashboard: React.FC = () => {
                 className="group relative block aspect-[4/3] overflow-hidden rounded-xl border border-slate-200/80 shadow-xs transition-all duration-200 hover:border-teal-400 hover:shadow-md"
               >
                 <img
-                  src={CATEGORY_IMAGES[category].url}
+                  src={CATEGORY_IMAGES[category]}
                   alt=""
                   onError={(e) => handleImageFallback(e, category)}
                   className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:group-hover:scale-100"

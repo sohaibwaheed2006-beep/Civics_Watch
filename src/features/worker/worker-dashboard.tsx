@@ -1,3 +1,7 @@
+/**
+ * A worker's start page: how many jobs there are and which come first.
+ * Hospital staff go to their SOS desk instead.
+ */
 import React from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';

@@ -1,3 +1,4 @@
+/** A small coloured label. */
 import React from 'react';
 import { cn } from '@/lib/utils';
 

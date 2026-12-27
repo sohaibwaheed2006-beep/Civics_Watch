@@ -1,14 +1,8 @@
-"""Database layer: declarative base, engine, session factory.
+"""The connection to the database.
 
-Public surface, stable for every domain module:
+- ``base``     - the class every table is built on
+- ``session``  - opens the connection; ``get_db`` hands one to each request
+- ``registry`` - all tables together, for Alembic
 
-- :data:`app.db.base.Base` - the one declarative base
-- :func:`app.db.session.get_db` - the one request-scoped session dependency
-
-Do not create a second engine, ``Base`` or ``sessionmaker`` anywhere else.
+There is one engine and one ``Base``. Do not create a second one.
 """
-
-from app.db.base import Base, TimestampMixin, utcnow
-from app.db.session import get_db
-
-__all__ = ["Base", "TimestampMixin", "utcnow", "get_db"]

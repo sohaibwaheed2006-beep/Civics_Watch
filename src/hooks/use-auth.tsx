@@ -1,3 +1,9 @@
+/**
+ * Who is signed in. `useAuth()` gives any page the person, and the ways to
+ * sign in, register and sign out. The key for the server (token) is kept in
+ * the browser, so people stay signed in after closing it, for as long as the
+ * server accepts it.
+ */
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, LoginCredentials, RegisterData } from '@/types/auth';
 import { authService } from '@/services/auth-service';
@@ -21,7 +27,6 @@ interface AuthContextType {
   register: (data: RegisterData) => Promise<User>;
   logout: () => Promise<void>;
   updateCurrentUserState: (user: User) => void;
-  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -32,6 +37,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [sessionVerified, setSessionVerified] = useState<boolean>(false);
 
+  // At the start: ask the server whether the key in this browser is still
+  // good.
   const refreshUser = useCallback(async () => {
     try {
       const currentToken = authStorage.getToken();
@@ -94,9 +101,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const register = async (data: RegisterData): Promise<User> => {
-    // Registration creates the account but does NOT start a session. The user
-    // is directed to the sign-in page to log in explicitly afterwards, so we
-    // do not set the user/token here.
+    // This only makes the account. The register page signs the person in right
+    // after it, as a second step.
     return await authService.register(data);
   };
 
@@ -130,7 +136,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         register,
         logout,
         updateCurrentUserState,
-        refreshUser,
       }}
     >
       {children}

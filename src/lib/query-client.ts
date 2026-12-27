@@ -1,3 +1,7 @@
+/**
+ * How loaded data is kept. For two minutes it counts as fresh and is shown
+ * without asking again; after ten minutes without use it is thrown away.
+ */
 import { QueryClient } from '@tanstack/react-query';
 
 export const queryClient = new QueryClient({

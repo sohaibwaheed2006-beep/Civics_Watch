@@ -1,3 +1,7 @@
+/**
+ * One job, for the worker who has it: where it is, start it, and finish it
+ * with a note and a photo.
+ */
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -47,6 +51,7 @@ export const WorkerAssignmentDetailPage: React.FC = () => {
   );
 };
 
+/** The page once the job is loaded. */
 const JobDetail: React.FC<{ report: Report }> = ({ report }) => {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -63,7 +68,7 @@ const JobDetail: React.FC<{ report: Report }> = ({ report }) => {
   };
 
   const start = useMutation({
-    mutationFn: () => reportService.updateReportStatus(report.id, { status: 'in_progress' }, user!),
+    mutationFn: () => reportService.updateReportStatus(report.id, { status: 'in_progress' }),
     onSuccess: () => {
       toast.success('The person who reported this has been told you are on it.', 'Work started');
       refresh();
@@ -128,7 +133,7 @@ const JobDetail: React.FC<{ report: Report }> = ({ report }) => {
               </Magnetic>
             )}
             {report.status === 'resolved' && (
-              <ResolutionBox title="Work completed and logged" note={findResolutionNote(report, history.data)} />
+              <ResolutionBox title="Work completed and logged" note={findResolutionNote(history.data)} />
             )}
           </ReportHeaderCard>
         }
@@ -148,13 +153,13 @@ const JobDetail: React.FC<{ report: Report }> = ({ report }) => {
 
 const MAX_PHOTO = 5 * 1024 * 1024;
 
+/** What was done, and a photo of the result. */
 const FinishDialog: React.FC<{
   report: Report;
   isOpen: boolean;
   onClose: () => void;
   onDone: () => void;
 }> = ({ report, isOpen, onClose, onDone }) => {
-  const { user } = useAuth();
   const { toast } = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
@@ -186,7 +191,7 @@ const FinishDialog: React.FC<{
         await reportService.uploadPhoto(report.id, photo.file);
         uploaded.current = true;
       }
-      return reportService.updateReportStatus(report.id, { status: 'resolved', note: note.trim() }, user!);
+      return reportService.updateReportStatus(report.id, { status: 'resolved', note: note.trim() });
     },
     onSuccess: () => {
       toast.success('The person who reported this has been told it is fixed.', 'Work order completed');

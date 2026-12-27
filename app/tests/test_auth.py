@@ -1,6 +1,6 @@
 """Authentication endpoint behaviour.
 
-Covers the six Phase 2 routes end-to-end through ``TestClient``, plus the
+Covers the six routes end-to-end through ``TestClient``, plus the
 authorisation invariants that must hold regardless of implementation:
 registration cannot choose a role, responses never carry password material,
 and token validation follows current stored state.

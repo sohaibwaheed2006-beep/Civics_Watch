@@ -1,3 +1,5 @@
+// A reported problem with its status, priority, category, photos and history.
+
 import 'json.dart';
 
 enum ReportStatus {
@@ -112,7 +114,6 @@ class Report {
     this.assignedWorkerName,
     this.deadlineAt,
     this.resolvedAt,
-    this.voteCount = 0,
     this.coverPhotoUrl,
     this.photoCount = 0,
     this.locationText,
@@ -121,7 +122,6 @@ class Report {
     this.aiPrioritySuggested,
     this.duplicateScore,
     this.duplicateOfReportId,
-    this.incidentClusterId,
     this.resolutionPhotoMatchScore,
     this.resolutionFlaggedForReview = false,
     this.resolutionReviewReason,
@@ -149,7 +149,6 @@ class Report {
   final String? assignedWorkerName;
   final DateTime? deadlineAt;
   final DateTime? resolvedAt;
-  final int voteCount;
 
   /// The first photo, for lists. Resolve with `ApiClient.resolveUrl`.
   final String? coverPhotoUrl;
@@ -160,7 +159,6 @@ class Report {
   final String? aiPrioritySuggested;
   final double? duplicateScore;
   final int? duplicateOfReportId;
-  final int? incidentClusterId;
   final double? resolutionPhotoMatchScore;
   final bool resolutionFlaggedForReview;
   final String? resolutionReviewReason;
@@ -197,7 +195,6 @@ class Report {
       assignedWorkerName: str(json['assigned_worker_name']),
       deadlineAt: dateOrNull(json['deadline_at'] ?? json['deadline']),
       resolvedAt: dateOrNull(json['resolved_at']),
-      voteCount: toInt(json['vote_count']),
       coverPhotoUrl: str(json['cover_photo_url']),
       photoCount: toInt(json['photo_count']),
       locationText: str(json['location_text']),
@@ -206,7 +203,6 @@ class Report {
       aiPrioritySuggested: str(json['ai_priority_suggested']),
       duplicateScore: doubleOrNull(json['duplicate_score']),
       duplicateOfReportId: intOrNull(json['duplicate_of_report_id']),
-      incidentClusterId: intOrNull(json['incident_cluster_id']),
       resolutionPhotoMatchScore: doubleOrNull(json['resolution_photo_match_score']),
       resolutionFlaggedForReview: toBool(json['resolution_flagged_for_review']),
       resolutionReviewReason: str(json['resolution_review_reason']),
@@ -274,20 +270,11 @@ class StatusHistoryEntry {
   );
 }
 
-class VoteState {
-  const VoteState({required this.count, required this.voted});
-  final int count;
-  final bool voted;
-
-  factory VoteState.fromJson(Json json) => VoteState(count: toInt(json['count']), voted: toBool(json['voted']));
-}
-
 /// Everything the detail screens show about one report.
 class ReportDetail {
-  const ReportDetail({required this.report, this.photos = const [], this.history = const [], this.votes});
+  const ReportDetail({required this.report, this.photos = const [], this.history = const []});
 
   final Report report;
   final List<ReportPhoto> photos;
   final List<StatusHistoryEntry> history;
-  final VoteState? votes;
 }

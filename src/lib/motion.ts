@@ -1,3 +1,7 @@
+/**
+ * Whether this device wants animations. Every animation of the site asks here
+ * first.
+ */
 import { useEffect, useState } from 'react';
 
 const REDUCED = '(prefers-reduced-motion: reduce)';

@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.enums import ReportPriority, ReportStatus, UserRole
 from app.db.base import utcnow
 from app.models.report import Report
-from app.services import spam_filter_service
+from app.services.reports import spam_filter_service
 
 BODY: dict[str, Any] = {
     "title": "Pothole outside the school gate",

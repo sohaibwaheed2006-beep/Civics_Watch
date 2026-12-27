@@ -1,3 +1,7 @@
+/**
+ * The admin writes to everybody, to all citizens or to all workers. It
+ * appears in the app and as a pop-up, and as an email if that is ticked.
+ */
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -34,6 +38,10 @@ const AUDIENCES: Record<Audience, string> = {
   workers: 'All workers and hospitals',
 };
 
+/**
+ * One change to an announcement: does it, says how it went and loads the list
+ * again.
+ */
 function useAnnouncementChange<T>(change: (value: T) => Promise<Announcement>, done: (result: Announcement) => string) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -48,6 +56,10 @@ function useAnnouncementChange<T>(change: (value: T) => Promise<Announcement>, d
   });
 }
 
+/**
+ * The form. It says how many people will get it, and is sent by holding the
+ * button.
+ */
 const AnnouncementForm: React.FC<{ setup: AnnouncementSetup }> = ({ setup }) => {
   const [form, setForm] = useState(EMPTY);
   const [errors, setErrors] = useState<Partial<Record<keyof AnnouncementFormData, string>>>({});
@@ -55,6 +67,7 @@ const AnnouncementForm: React.FC<{ setup: AnnouncementSetup }> = ({ setup }) => 
   const send = useAnnouncementChange(announcementService.send, ({ notified }) => `${plural(notified, 'person', 'people')} got it in the app.`);
 
   const { people = 0, emails = 0 } = setup.audiences.find((a) => a.audience === form.audience) ?? {};
+  // Checked as the press starts, so nobody holds the button for nothing.
   const isComplete = () => {
     const result = announcementSchema.safeParse(form);
     const found: typeof errors = {};
@@ -137,6 +150,7 @@ const AnnouncementForm: React.FC<{ setup: AnnouncementSetup }> = ({ setup }) => 
   );
 };
 
+/** One that was sent: how far the emails are, and a way to take it back. */
 const SentAnnouncement: React.FC<{ item: Announcement; locked: boolean }> = ({ item, locked }) => {
   const withdraw = useAnnouncementChange(announcementService.withdraw, () => 'It is gone from everybody’s notifications.');
   const resume = useAnnouncementChange(announcementService.resumeEmails, () => 'The remaining emails go out now.');
@@ -188,6 +202,7 @@ export const AdminAnnouncementsPage: React.FC = () => {
     queryKey: [KEY, 'list', page],
     queryFn: () => announcementService.list(page, PAGE_SIZE),
     placeholderData: keepPreviousData,
+    // While emails go out the numbers change every few seconds.
     refetchInterval: (query) => (query.state.data?.data.some((a) => a.emailStatus === 'sending') ? 4000 : 30000),
   });
   const locked = setup.data?.needsOwnPassword ?? true;

@@ -1,3 +1,5 @@
+// The moving parts: hold to confirm, switch, tabs, menu, search, loading.
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';

@@ -1,3 +1,8 @@
+/**
+ * Everything about disaster alerts that the emergency pages of all roles
+ * show: the running alerts, the emergency numbers, the precautions and the
+ * alerts of the past.
+ */
 import React, { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ExternalLink, History, PhoneCall, ShieldCheck } from 'lucide-react';

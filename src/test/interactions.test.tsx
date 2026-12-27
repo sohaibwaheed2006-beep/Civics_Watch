@@ -1,3 +1,7 @@
+/**
+ * Buttons, menus and fields that move: hold to confirm, tabs, search, switch
+ * and the like.
+ */
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';

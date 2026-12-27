@@ -1,3 +1,7 @@
+/**
+ * A row of tabs with a highlight that slides to the chosen one, and the panel
+ * that belongs to a tab.
+ */
 import React, { useRef } from 'react';
 import { cn } from '@/lib/utils';
 import { useGlide } from '@/hooks/use-glide';
@@ -26,8 +30,8 @@ export interface TabsProps<T extends string> {
   className?: string;
 }
 
-export const tabId = (group: string, value: string) => `${group}-tab-${value}`;
-export const panelId = (group: string, value: string) => `${group}-panel-${value}`;
+const tabId = (group: string, value: string) => `${group}-tab-${value}`;
+const panelId = (group: string, value: string) => `${group}-panel-${value}`;
 
 /** Segmented control whose highlight glides to the selected option. */
 export function Tabs<T extends string>({

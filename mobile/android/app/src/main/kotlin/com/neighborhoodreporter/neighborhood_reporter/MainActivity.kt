@@ -15,6 +15,11 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlin.concurrent.thread
 
+/**
+ * The Android side of the app. The screens are written in Dart (mobile/lib); this
+ * does the few things only Android can do: ring when somebody calls for help, ask
+ * for permission to show pop-ups, and open the app when a pop-up is tapped.
+ */
 class MainActivity : FlutterActivity() {
     // Kept, or it can be cleaned up in the middle of the sound.
     private var ringtone: Ringtone? = null

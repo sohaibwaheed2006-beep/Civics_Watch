@@ -23,15 +23,14 @@ __all__ = ["Base", "TimestampMixin", "utcnow"]
 def utcnow() -> datetime:
     """Current time as an aware UTC datetime.
 
-    Used for every timestamp so stored values are unambiguous. Note that
-    MySQL's ``DATETIME`` has no timezone storage: values go in as UTC and come
-    back naive, which is why nothing in the application should compare a
-    database timestamp against a local-time value.
+    Used for every timestamp so stored values are unambiguous. SQLite, which
+    the tests and the local demo use, forgets the timezone: values go in as UTC
+    and come back without one. Never compare them with a local time.
     """
     return datetime.now(timezone.utc)
 
 
-#: Explicit, deterministic constraint names. Without this, MySQL and SQLite
+#: Explicit, deterministic constraint names. Without this, Postgres and SQLite
 #: invent different names and an Alembic downgrade cannot reliably drop a
 #: constraint it did not name itself.
 NAMING_CONVENTION: dict[str, str] = {
@@ -53,7 +52,7 @@ class TimestampMixin:
     """``created_at`` / ``updated_at`` columns with UTC defaults.
 
     Defaults are applied in Python rather than by the database so the two
-    backends (MySQL in production, SQLite in tests) behave identically.
+    databases (Postgres online, SQLite in tests) behave identically.
     """
 
     created_at: Mapped[datetime] = mapped_column(

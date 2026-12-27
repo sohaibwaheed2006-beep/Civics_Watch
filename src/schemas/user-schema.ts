@@ -1,3 +1,4 @@
+/** The rules for the form that adds a worker. */
 import { z } from 'zod';
 
 export const createWorkerSchema = z.object({

@@ -1,3 +1,7 @@
+/**
+ * Everything of the emergency system: alerts, hospitals and calls for help.
+ * The server's side is in app/api/v1/endpoints/emergency.py.
+ */
 import { apiClient } from '@/lib/api-client';
 import { PaginatedResponse } from '@/types/api';
 import {

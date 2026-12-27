@@ -1,3 +1,4 @@
+/** Accounts as the admin sees them. */
 import { Role } from './auth';
 
 export interface UserListItem {
@@ -5,7 +6,6 @@ export interface UserListItem {
   email: string;
   fullName: string;
   role: Role;
-  avatarUrl?: string;
   phone?: string;
   departmentId?: string;
   departmentName?: string;
@@ -13,7 +13,6 @@ export interface UserListItem {
   hospitalName?: string | null;
   isActive: boolean;
   createdAt: string;
-  assignedTasksCount?: number;
 }
 
 export interface CreateWorkerPayload {

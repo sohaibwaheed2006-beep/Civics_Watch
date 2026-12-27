@@ -1,3 +1,7 @@
+/**
+ * Where a page is, for example "Admin Portal / Reports". Every step before it
+ * can be a link.
+ */
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronRight, Home } from 'lucide-react';

@@ -1,3 +1,5 @@
+// One message to the signed-in person.
+
 import 'json.dart';
 
 class AppNotification {

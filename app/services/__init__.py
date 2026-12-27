@@ -1,15 +1,13 @@
-"""Business logic layer.
+"""The rules of the application, sorted by topic.
 
-Services own the rules; routers own HTTP. A service receives already-validated
-input, enforces domain invariants, and raises the
-:class:`~app.core.exceptions.AppError` subclasses on failure - it never builds
-an HTTP response and never imports FastAPI.
+- ``accounts/``  - signing in, users, departments, limits of the demo accounts
+- ``reports/``   - reports from the photo to the repair, workers, statistics
+- ``ai/``        - reading texts and photos of reports
+- ``emergency/`` - disaster alerts, calls for help (SOS), hospitals
+- ``messages/``  - notices, pop-ups, emails, announcements
 
-- ``auth_service``       - registration, login, tokens, profile, password
-- ``user_service``       - user listing, lookup, role changes, admin guards
-- ``department_service`` - department listing, creation, updates
-
-Each takes the request's SQLAlchemy ``Session`` as its first argument and
-commits its own unit of work, so transaction boundaries are visible at the
-call site.
+How a service works: it gets checked input and the database session (``db``),
+applies the rules, and saves its own changes (``db.commit()``). When something
+is not allowed it raises an :class:`~app.core.exceptions.AppError`. It knows
+nothing about HTTP; that is the job of ``app/api``.
 """

@@ -1,3 +1,4 @@
+/** The person who is signed in, and what signing in and registering need. */
 export type Role = 'citizen' | 'admin' | 'worker';
 
 export interface User {
@@ -5,7 +6,6 @@ export interface User {
   email: string;
   fullName: string;
   role: Role;
-  avatarUrl?: string;
   phone?: string;
   departmentId?: string;
   departmentName?: string;
@@ -26,7 +26,6 @@ export interface RegisterData {
   fullName: string;
   email: string;
   password: string;
-  confirmPassword?: string;
   phone?: string;
 }
 
@@ -34,11 +33,4 @@ export interface AuthResponse {
   accessToken: string;
   tokenType: string;
   user: User;
-}
-
-export interface AuthState {
-  user: User | null;
-  token: string | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
 }

@@ -74,7 +74,6 @@ void main() {
       final detail = await s.reports.detail(mine.items.first.id);
       expect(detail.report.id, mine.items.first.id);
       expect(detail.history, isNotEmpty, reason: 'every report has an initial history row');
-      expect(detail.votes, isNotNull);
       for (final p in detail.photos) {
         expect(s.api.resolveUrl(p.url), startsWith('http'));
       }
@@ -216,8 +215,6 @@ void main() {
     expect(user.role, Role.admin);
 
     final analytics = await s.analytics.summary();
-    final leaderboard = await s.bonus.leaderboard();
-    final awards = await s.bonus.recent();
     final departments = await s.departments.list(includeInactive: true);
     final workers = await s.users.workers();
     final users = await s.users.list(search: 'example');
@@ -234,12 +231,10 @@ void main() {
     if (priority.items.isNotEmpty) {
       final id = priority.items.first.id;
       final suggestion = await s.ai.autoRoute(id);
-      final cluster = await s.ai.cluster(id);
-      expect(cluster.canonicalReportId, greaterThan(0));
       // ignore: avoid_print
       print(
         'triage #$id -> ${suggestion.departmentName ?? 'no dept'} / '
-        '${suggestion.worker?.workerName ?? 'no worker'}; cluster members ${cluster.members.length}',
+        '${suggestion.worker?.workerName ?? 'no worker'}',
       );
     }
     // ignore: avoid_print
@@ -248,7 +243,7 @@ void main() {
       '${analytics.overdueReports} overdue), on time ${analytics.onTimeRate}, '
       '${analytics.byStatus.length} statuses, ${analytics.overTime.length} days, '
       '${departments.length} departments, ${workers.length} active workers, '
-      '${users.totalItems} users matching "example", leaderboard ${leaderboard.length}, awards ${awards.length}',
+      '${users.totalItems} users matching "example"',
     );
   }, skip: skip);
 }

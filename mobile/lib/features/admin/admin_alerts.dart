@@ -1,3 +1,7 @@
+// The disaster alerts as an administrator sees them, on the emergency page:
+// one that waits for a decision, the ones that were sent, and the forms to
+// correct one or to warn people by hand.
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

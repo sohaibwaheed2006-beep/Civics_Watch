@@ -1,3 +1,4 @@
+/** The rules for a new report. */
 import { z } from 'zod';
 
 export const reportCategories = [
@@ -9,18 +10,6 @@ export const reportCategories = [
   'public_property',
   'other',
 ] as const;
-
-export const reportStatuses = [
-  'submitted',
-  'under_review',
-  'assigned',
-  'in_progress',
-  'resolved',
-  'rejected',
-  'reopened',
-] as const;
-
-export const reportPriorities = ['low', 'medium', 'high', 'urgent'] as const;
 
 export const createReportSchema = z.object({
   // Title and description are optional: they are suggested from the photo, and
@@ -49,23 +38,3 @@ export const createReportSchema = z.object({
 });
 
 export type CreateReportFormData = z.infer<typeof createReportSchema>;
-
-export const updateReportStatusSchema = z.object({
-  status: z.enum(reportStatuses, {
-    errorMap: () => ({ message: 'Select a valid status' }),
-  }),
-  note: z.string().max(1000).optional(),
-  resolutionEvidenceUrl: z.string().url('Invalid evidence URL').optional().or(z.literal('')),
-});
-
-export type UpdateReportStatusFormData = z.infer<typeof updateReportStatusSchema>;
-
-export const assignReportSchema = z.object({
-  workerId: z.string().min(1, 'Please select a field worker'),
-  departmentId: z.string().min(1, 'Department is required'),
-  priority: z.enum(reportPriorities).optional(),
-  deadline: z.string().optional(),
-  note: z.string().max(500).optional(),
-});
-
-export type AssignReportFormData = z.infer<typeof assignReportSchema>;

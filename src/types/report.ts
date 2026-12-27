@@ -1,3 +1,6 @@
+/**
+ * A report, its photos and its history, and what the forms and filters send.
+ */
 export type ReportStatus =
   | 'submitted'
   | 'under_review'
@@ -68,9 +71,6 @@ export interface Report {
   updatedAt: string;
   deadline?: string;
   resolvedAt?: string;
-  resolutionNote?: string;
-  resolutionEvidenceUrl?: string;
-  duplicateCandidateId?: string;
   // Automatic checks, when the backend ran them
   aiCategory?: string;
   aiConfidence?: number;
@@ -98,12 +98,10 @@ export interface CreateReportPayload {
 export interface UpdateReportStatusPayload {
   status: ReportStatus;
   note?: string;
-  resolutionEvidenceUrl?: string;
 }
 
 export interface AssignReportPayload {
   workerId: string;
-  departmentId?: string;
   priority?: ReportPriority;
   deadline?: string;
   note?: string;
@@ -115,7 +113,6 @@ export interface ReportFilterParams {
   category?: ReportCategory | 'all';
   priority?: ReportPriority | 'all';
   departmentId?: string | 'all';
-  citizenId?: string;
   assignedWorkerId?: string;
   /** Only reports no worker has been given. */
   unassigned?: boolean;

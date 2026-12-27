@@ -1,7 +1,6 @@
 """Router wiring.
 
-Guards the prefix contract that both developers share: the ``/api/v1`` segment
-is applied exactly once, by ``app.main``, and endpoint modules stay
+Guards the prefixes: the ``/api/v1`` segment is applied exactly once, by ``app.main``, and endpoint modules stay
 prefix-free.
 
 Implementation note
@@ -91,10 +90,9 @@ def test_aggregate_router_exists_and_is_unprefixed() -> None:
 # Where router.py mounts each domain router
 # ---------------------------------------------------------------------------
 def test_v1_router_mounts_the_core_domains() -> None:
-    """Core (Developer 1) and report-domain (Developer 2) routers are all mounted."""
+    """The routers of all topics are mounted."""
     mounts = _included_prefixes(router_module.api_router)
 
-    # Core domains must still be present; the report domain adds more mounts.
     assert len(mounts) >= 3, f"expected at least 3 mounted routers, got {len(mounts)}"
 
 
@@ -142,7 +140,7 @@ def test_no_path_segment_repeats_v1(app: FastAPI) -> None:
 def test_auth_routes_are_mounted_under_the_versioned_prefix(
     app: FastAPI, settings: Settings
 ) -> None:
-    """Phase 2 exposes the six auth routes, each exactly once."""
+    """The six auth routes are there, each exactly once."""
     paths = _effective_paths(app)
     prefix = settings.API_V1_PREFIX
 

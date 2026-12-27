@@ -1,6 +1,10 @@
-import { apiClient, isMockFallbackEnabled } from '@/lib/api-client';
-import { MockBackendAdapter } from '@/lib/mock-adapter';
+/**
+ * What the server's automatic helpers do: look at the photo of a new report,
+ * suggest a worker, and find reports about the same problem.
+ */
+import { apiClient } from '@/lib/api-client';
 import { parseApiError } from '@/lib/api-errors';
+import { fromServerCategory } from '@/lib/category-names';
 import { ReportCategory, ReportPriority } from '@/types/report';
 
 export interface VisionAutoFill {
@@ -36,19 +40,6 @@ export type PhotoAnalysis =
 const DEFAULT_RETAKE_REASON =
   "We couldn't spot a clear public issue in this photo. Retake it closer to the problem, in good light, with the issue filling the frame.";
 
-// The backend enum uses `garbage`; the frontend form/type uses
-// `garbage_waste`. Normalise in both directions at this boundary.
-function toFrontendCategory(value: string): ReportCategory {
-  return (value === 'garbage' ? 'garbage_waste' : value) as ReportCategory;
-}
-
-export interface ResolutionCheck {
-  matchScore: number;
-  looksFixed: boolean;
-  reason: string;
-  flaggedForReview: boolean;
-}
-
 export interface AutoRouteSuggestion {
   departmentId: number | null;
   departmentName: string | null;
@@ -81,7 +72,7 @@ export const aiService = {
       );
       const data: VisionAutoFill = {
         ...response.data,
-        category: toFrontendCategory(response.data.category as string),
+        category: fromServerCategory(response.data.category),
       };
       // `issueDetected` is absent on older backends; only an explicit false
       // (or a spam verdict) blocks the citizen.
@@ -117,29 +108,8 @@ export const aiService = {
 
   /** Admin: a suggested department and worker for a report. */
   async autoRoute(reportId: number | string): Promise<AutoRouteSuggestion> {
-    try {
-      const response = await apiClient.get<AutoRouteSuggestion>(
-        `/ai/reports/${reportId}/auto-route`
-      );
-      return response.data;
-    } catch (error) {
-      if (isMockFallbackEnabled()) {
-        return (await MockBackendAdapter.getAutoRoute(String(reportId))) as AutoRouteSuggestion;
-      }
-      throw error;
-    }
-  },
-
-  /** Admin: verify a resolution photo against the complaint. */
-  async verifyResolution(
-    reportId: number,
-    file: File
-  ): Promise<ResolutionCheck> {
-    const form = new FormData();
-    form.append('file', file);
-    const response = await apiClient.post<ResolutionCheck>(
-      `/ai/vision/verify-resolution/${reportId}`,
-      form
+    const response = await apiClient.get<AutoRouteSuggestion>(
+      `/ai/reports/${reportId}/auto-route`
     );
     return response.data;
   },

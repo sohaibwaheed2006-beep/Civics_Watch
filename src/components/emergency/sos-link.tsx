@@ -1,3 +1,7 @@
+/**
+ * The one small emergency line on a dashboard. A click opens the emergency
+ * section.
+ */
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Siren } from 'lucide-react';

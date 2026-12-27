@@ -1,3 +1,7 @@
+/**
+ * The reports a citizen sent. The list itself is
+ * components/reports/report-list.
+ */
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PlusCircle } from 'lucide-react';

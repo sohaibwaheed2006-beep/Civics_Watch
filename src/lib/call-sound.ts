@@ -1,3 +1,4 @@
+/** The sound for a new SOS at a hospital, and whether it is switched on. */
 const SOUND_KEY = 'sos-sound';
 
 /** On unless this computer switched it off: a missed call can cost a life. */

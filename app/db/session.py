@@ -30,7 +30,6 @@ __all__ = [
     "get_engine",
     "get_session_factory",
     "get_db",
-    "session_scope",
     "check_database_connection",
     "dispose_engine",
     "reset_engine",
@@ -141,18 +140,6 @@ def get_db() -> Iterator[Session]:
         session.close()
 
 
-def session_scope() -> Iterator[Session]:
-    """Context-manager form of :func:`get_db`, for scripts and CLI tasks.
-
-    Usage::
-
-        with contextlib.closing(next(session_scope())) as db: ...
-
-    Prefer :func:`get_db` inside request handlers.
-    """
-    return get_db()
-
-
 def check_database_connection() -> bool:
     """Attempt a trivial round-trip. Returns ``False`` instead of raising.
 
@@ -163,7 +150,7 @@ def check_database_connection() -> bool:
         with get_engine().connect() as connection:
             connection.execute(text("SELECT 1"))
         return True
-    except Exception as exc:  # noqa: BLE001 - deliberately broad
+    except Exception as exc:  # deliberately broad
         # Log the exception type and message only. The URL (and therefore the
         # password) is never included.
         logger.warning(

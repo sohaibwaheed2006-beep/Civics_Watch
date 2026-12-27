@@ -2,54 +2,38 @@ import { ReportCategory } from '@/types/report';
 
 // One photo per category, kept in public/images so nothing depends on another
 // website. Sources and licences: docs/PHOTO_CREDITS.md.
-export const CATEGORY_IMAGES: Record<ReportCategory, { url: string; alt: string }> = {
-  road_damage: { url: '/images/categories/road_damage.webp', alt: 'A pothole at the edge of a cracked road' },
-  streetlight: { url: '/images/categories/streetlight.webp', alt: 'Streetlights that are not lit' },
-  garbage_waste: { url: '/images/categories/garbage_waste.webp', alt: 'Rubbish bags piled around a full street bin' },
-  water_leak: { url: '/images/categories/water_leak.webp', alt: 'Water spraying from a broken pipe joint' },
-  drainage: { url: '/images/categories/drainage.webp', alt: 'Water standing around a roadside storm drain' },
-  public_property: { url: '/images/categories/public_property.webp', alt: 'A public walkway with missing boards' },
-  other: { url: '/images/categories/other.webp', alt: 'A fallen tree that has torn up the sidewalk' },
+export const CATEGORY_IMAGES: Record<ReportCategory, string> = {
+  road_damage: '/images/categories/road_damage.webp',
+  streetlight: '/images/categories/streetlight.webp',
+  garbage_waste: '/images/categories/garbage_waste.webp',
+  water_leak: '/images/categories/water_leak.webp',
+  drainage: '/images/categories/drainage.webp',
+  public_property: '/images/categories/public_property.webp',
+  other: '/images/categories/other.webp',
 };
 
-/** Keyed by the demo ids; real departments are matched by name below. */
-export const DEPARTMENT_IMAGES: Record<string, string> = {
-  'dept-1': '/images/departments/electrical.webp',
-  'dept-2': '/images/departments/plumbing.webp',
-  'dept-3': '/images/departments/general_works.webp',
+const DEPARTMENT_IMAGES = {
+  electrical: '/images/departments/electrical.webp',
+  plumbing: '/images/departments/plumbing.webp',
+  generalWorks: '/images/departments/general_works.webp',
 };
-
-export const USER_AVATARS: Record<string, string> = {};
 
 export function getCategoryCoverImage(category?: string | null): string {
   if (category && category in CATEGORY_IMAGES) {
-    return CATEGORY_IMAGES[category as ReportCategory].url;
+    return CATEGORY_IMAGES[category as ReportCategory];
   }
-  return CATEGORY_IMAGES.other.url;
+  return CATEGORY_IMAGES.other;
 }
 
-export function getDepartmentCoverImage(departmentId?: string | null, name?: string | null): string {
-  if (departmentId && DEPARTMENT_IMAGES[departmentId]) {
-    return DEPARTMENT_IMAGES[departmentId];
-  }
-  if (name) {
-    const lower = name.toLowerCase();
-    if (lower.includes('elect') || lower.includes('light')) return DEPARTMENT_IMAGES['dept-1'];
-    if (
-      lower.includes('plumb') ||
-      lower.includes('water') ||
-      lower.includes('sewer') ||
-      lower.includes('drain')
-    ) {
-      return DEPARTMENT_IMAGES['dept-2'];
-    }
-  }
-  // General Works / Roads / Waste / Parks and anything else fall back to the
-  // general-works banner.
-  return DEPARTMENT_IMAGES['dept-3'];
+/** A department's photo, picked by the words in its name. Anything else gets the general one. */
+export function getDepartmentCoverImage(name?: string | null): string {
+  const lower = (name ?? '').toLowerCase();
+  if (/elect|light/.test(lower)) return DEPARTMENT_IMAGES.electrical;
+  if (/plumb|water|sewer|drain/.test(lower)) return DEPARTMENT_IMAGES.plumbing;
+  return DEPARTMENT_IMAGES.generalWorks;
 }
 
-export function getCategorySvgDataUri(category?: string | null): string {
+function getCategorySvgDataUri(category?: string | null): string {
   const cat = category || 'other';
   const label =
     cat === 'road_damage'
@@ -89,8 +73,4 @@ export function handleImageFallback(e: React.SyntheticEvent<HTMLImageElement>, c
   if (target.src !== svgUri) {
     target.src = svgUri;
   }
-}
-
-export function getUserAvatar(_userId?: string | null, _role?: string | null): undefined {
-  return undefined;
 }

@@ -1,3 +1,4 @@
+/** A password field with an eye button to see what was typed. */
 import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { Input, InputProps } from './input';

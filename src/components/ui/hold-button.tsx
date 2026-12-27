@@ -1,3 +1,8 @@
+/**
+ * A button that has to be held for a moment. For things that cannot be taken
+ * back, such as sending an alert, so that nobody sets them off with one
+ * careless click. It also works with the keyboard.
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';

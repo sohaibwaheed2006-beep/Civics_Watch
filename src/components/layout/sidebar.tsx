@@ -1,3 +1,7 @@
+/**
+ * The menu. Its entries for each role are in lib/navigation. The emergency
+ * entry shows how much is waiting there.
+ */
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
@@ -119,7 +123,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed = false, onNavigat
           )}
           title={isCollapsed ? `${user.fullName} (${role.label})` : undefined}
         >
-          <Avatar name={user.fullName} src={user.avatarUrl} role={user.role} size="sm" />
+          <Avatar name={user.fullName} role={user.role} size="sm" />
           {!isCollapsed && (
             <div className="min-w-0 leading-tight">
               <p className="truncate text-xs font-semibold text-white">{user.fullName}</p>

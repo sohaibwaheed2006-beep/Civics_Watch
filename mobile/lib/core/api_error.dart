@@ -27,8 +27,6 @@ class ApiException implements Exception {
   final bool isNetworkError;
   final bool isTimeout;
 
-  bool get isAuthError => status == 401 || status == 403;
-
   @override
   String toString() => 'ApiException($status, $code): $message';
 

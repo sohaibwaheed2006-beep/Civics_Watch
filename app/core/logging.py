@@ -122,6 +122,7 @@ class RedactSecretsFilter(logging.Filter):
     )
 
     def filter(self, record: logging.LogRecord) -> bool:
+        """Blanks out passwords and keys before a line is written."""
         try:
             message = record.getMessage()
         except Exception:  # pragma: no cover - broken % args

@@ -9,7 +9,7 @@ none for hospital staff. This adds "Demo Hospital" and hospital@example.com
 with the same password as the other example accounts (see 0005).
 
 Real people never see this hospital, and their calls never go to it
-(``app/services/sos_service.py``).
+(``app/services/emergency/sos_service.py``).
 
 Nothing happens where the account already exists.
 """

@@ -1,3 +1,7 @@
+/**
+ * Search field, filters and sorting above a list of reports. What was chosen
+ * is kept in the address (hooks/use-list-filters).
+ */
 import React from 'react';
 import { LayoutGrid, List, RotateCcw, Search, X } from 'lucide-react';
 import {

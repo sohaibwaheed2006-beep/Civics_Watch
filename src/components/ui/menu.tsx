@@ -1,3 +1,8 @@
+/**
+ * Things that open under a button: Popover (any content), MenuItem (one line
+ * in a menu) and SelectMenu (choose one of a list). They open out of the
+ * button that was clicked, and close with Escape or a click elsewhere.
+ */
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown } from 'lucide-react';

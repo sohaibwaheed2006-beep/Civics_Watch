@@ -1,3 +1,7 @@
+/**
+ * The window in which the admin gives a report to a worker, with priority,
+ * deadline and a note.
+ */
 import React, { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { departmentService } from '@/services/department-service';

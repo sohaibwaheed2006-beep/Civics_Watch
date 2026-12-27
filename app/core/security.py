@@ -1,15 +1,10 @@
-"""Security primitives: JWT access tokens and credential comparison.
+"""Passwords, sign-in tokens and the code for a forgotten password.
 
-Phase 2 scope
--------------
-Access tokens only. No refresh tokens, no revocation list, no email
-verification - those are deliberately out of scope.
-
-Passwords are hashed with Argon2id, the current password-hashing
-recommendation. The earlier phase stored plain text as a temporary shortcut;
-now that credentials are written to a persistent database, that shortcut is
-gone - plaintext at rest is the one mistake that cannot be undone after the
-fact.
+- A password is never stored. Only its Argon2 hash is, from which nobody can
+  work the password out.
+- After signing in, the website or app keeps a token (a JWT) and sends it with
+  every request. The server signs it with ``SECRET_KEY``, so it cannot be
+  forged. It ends by itself after ``ACCESS_TOKEN_EXPIRE_MINUTES``.
 """
 
 from __future__ import annotations
@@ -84,9 +79,8 @@ def verify_password(plain_password: str, password_hash: str) -> bool:
     except VerifyMismatchError:
         return False
     except (InvalidHashError, VerificationError):
-        # The stored value is not a usable Argon2 hash - for example a row left
-        # over from the earlier plaintext phase. Refuse the login and flag it;
-        # that user needs a password reset.
+        # The stored value is not a usable Argon2 hash. Refuse the login and
+        # write it down; that user needs a password reset.
         logger.warning("Stored password hash is unreadable or not Argon2")
         return False
 

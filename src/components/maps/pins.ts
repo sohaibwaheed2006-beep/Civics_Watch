@@ -1,3 +1,7 @@
+/**
+ * Draws every marker on the maps, and puts those that are too close to each
+ * other into groups.
+ */
 import L from 'leaflet';
 import { ReportStatus } from '@/types/report';
 import { STATUS_DETAILS } from '@/lib/constants';
@@ -11,6 +15,7 @@ interface PinOptions {
   selected?: boolean;
 }
 
+/** Icons that were drawn already. A map of 500 reports needs only a handful. */
 const cache = new Map<string, L.DivIcon>();
 
 /** Teardrop pin in the colour of the report's status. */

@@ -59,6 +59,7 @@ class _PinPainter extends CustomPainter {
   @override
   bool shouldRepaint(_PinPainter oldDelegate) => false;
 }
+
 class _BrandName extends StatelessWidget {
   const _BrandName({required this.size, this.color, this.accent});
   final double size;

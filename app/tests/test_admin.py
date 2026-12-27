@@ -1,18 +1,11 @@
 """User and department administration endpoints.
 
-Covers the six routes added in this phase: access control, persistence, and
-the guards that stop an administrator locking everyone out.
+Covers the six routes: access control, persistence, and the guards that stop an administrator locking everyone out.
 """
 
 from __future__ import annotations
 
-import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy.orm import Session
-
-from app.core.enums import UserRole
-from app.models.department import Department
-from app.models.user import User
 
 
 # ---------------------------------------------------------------------------

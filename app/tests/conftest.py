@@ -1,17 +1,11 @@
-"""Shared pytest fixtures.
+"""What the tests share: a throwaway database, ready-made users, a client.
 
-The environment is pinned *before* ``app`` is imported so a developer's local
-``.env`` cannot change test outcomes. ``Settings`` reads the process
-environment first, and environment variables take precedence over the ``.env``
-file, so setting them here is sufficient.
+The settings are fixed *before* ``app`` is imported, so whatever stands in
+``.env`` cannot change a test, and no test can reach the real database, the
+online photo storage, an AI or a mailbox.
 
-Database
---------
-Tests run against a throwaway in-memory SQLite database, so the suite needs no
-MySQL server. Schema is created with ``Base.metadata.create_all`` - acceptable
-here because the database is discarded immediately. Alembic remains the only
-supported way to change a real schema; ``test_migrations.py`` covers that the
-migration and the models agree.
+The database and the photos of a test run are in a temporary folder that is
+deleted at the end.
 """
 
 from __future__ import annotations
@@ -40,7 +34,7 @@ os.environ["API_V1_PREFIX"] = "/api/v1"
 os.environ["SECRET_KEY"] = "test-only-secret-key-not-used-in-any-real-env"
 os.environ["ACCESS_TOKEN_EXPIRE_MINUTES"] = "60"
 os.environ["CORS_ORIGINS"] = "http://localhost:3000,http://localhost:5173"
-os.environ["UPLOAD_DIR"] = "uploads"
+os.environ["UPLOAD_DIR"] = str(Path(_TEST_DB_DIR) / "uploads")
 os.environ["MAX_UPLOAD_SIZE_MB"] = "5"
 # Override whatever .env holds: never touch a real database from a test.
 os.environ["DATABASE_URL"] = f"sqlite+pysqlite:///{_TEST_DB_PATH.as_posix()}"
@@ -49,7 +43,6 @@ os.environ["DB_ECHO"] = "false"
 # test uploads or deletes.
 os.environ["PHOTO_STORAGE_BACKEND"] = "local"
 os.environ["SUPABASE_URL"] = ""
-os.environ["SUPABASE_PUBLISHABLE_KEY"] = ""
 os.environ["SUPABASE_SECRET_KEY"] = ""
 # And no test may send a real email.
 os.environ["EMAIL_ENABLED"] = "false"
@@ -69,10 +62,8 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.core.config import Settings, get_settings  # noqa: E402
 from app.core.enums import UserRole  # noqa: E402
 from app.core.security import hash_password  # noqa: E402
-from app.db.base import Base  # noqa: E402
 from app.db.registry import target_metadata  # noqa: E402
 from app.db.session import (  # noqa: E402
-    get_db,
     get_engine,
     get_session_factory,
     reset_engine,
@@ -94,11 +85,10 @@ def settings() -> Settings:
 # ---------------------------------------------------------------------------
 @pytest.fixture(scope="session", autouse=True)
 def _create_schema(settings: Settings) -> Iterator[None]:
-    """Create the schema once, then delete the temporary database.
+    """Create the tables once, then delete the temporary folder.
 
-    ``create_all`` is acceptable here because the database is a throwaway
-    file. Alembic remains the only supported way to change a real schema;
-    ``test_migrations.py`` checks that the migration and the models agree.
+    ``create_all`` is only for this throwaway database. A real one is changed
+    by the migrations in ``app/migrations``.
     """
     target_metadata.create_all(bind=get_engine())
     yield

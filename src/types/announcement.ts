@@ -1,3 +1,4 @@
+/** An announcement by the admin, and what is ready for sending one. */
 import { EmailProgress } from './emergency';
 
 export type Audience = 'everyone' | 'citizens' | 'workers';

@@ -1,3 +1,7 @@
+/**
+ * Short messages in the corner: `toast.success('Saved')`, `toast.error(…)`.
+ * They disappear by themselves. components/ui/toast draws them.
+ */
 import React, { createContext, useContext, useState, useCallback } from 'react';
 
 export type ToastType = 'success' | 'error' | 'info' | 'warning';

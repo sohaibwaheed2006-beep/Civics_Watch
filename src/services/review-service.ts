@@ -1,3 +1,4 @@
+/** A citizen's rating of a finished repair. */
 import { apiClient } from '@/lib/api-client';
 
 export interface Review {

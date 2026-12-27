@@ -19,7 +19,7 @@ Route                                   Auth              Success status
 ======================================  ================  =================
 
 Handlers stay thin: validate via schema, delegate to
-:mod:`app.services.auth_service`, serialise with ``UserRead``. The rules live
+:mod:`app.services.accounts.auth_service`, serialise with ``UserRead``. The rules live
 in the service.
 """
 
@@ -39,7 +39,8 @@ from app.schemas.auth import (
 )
 from app.schemas.common import ErrorResponse, MessageResponse
 from app.schemas.user import UserProfileUpdate, UserRead
-from app.services import auth_service, demo_access, email_service
+from app.services.accounts import auth_service, demo_access
+from app.services.messages import email_service
 
 router = APIRouter()
 
@@ -293,9 +294,7 @@ def reset_password(
         "Acknowledges the logout. **The client must discard its token.**\n\n"
         "JWTs are stateless and self-contained: this endpoint cannot revoke "
         "one, so a token stays valid until its `exp` passes. Delete it from "
-        "storage on the client. Server-side revocation needs a token "
-        "denylist or short-lived access tokens paired with refresh tokens, "
-        "neither of which is in scope for this phase."
+        "storage on the client."
     ),
 )
 def logout(current_user: CurrentUser) -> MessageResponse:

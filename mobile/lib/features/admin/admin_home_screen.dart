@@ -1,3 +1,6 @@
+// The administrator's first page: the numbers of all reports, and the open
+// reports that matter most. Each number opens the reports it counted.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

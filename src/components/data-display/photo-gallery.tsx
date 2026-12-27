@@ -1,3 +1,7 @@
+/**
+ * Small photos of a report. A click opens the photo large; one that cannot be
+ * loaded says so.
+ */
 import React, { useState } from 'react';
 import { Eye, ImageIcon, ImageOff } from 'lucide-react';
 import { ReportAttachment } from '@/types/report';

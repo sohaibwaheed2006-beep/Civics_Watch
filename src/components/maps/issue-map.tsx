@@ -1,3 +1,8 @@
+/**
+ * The big map with every report: filters above it, a pin for each report in
+ * the colour of its status, one round marker where many are close together,
+ * and a card for the report that was clicked.
+ */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import L from 'leaflet';
 import { MapContainer, MapContainerProps, Marker, useMap, useMapEvents } from 'react-leaflet';
@@ -28,6 +33,7 @@ export interface IssueMapProps {
   defaultStatus?: StatusFilter;
 }
 
+/** The choices of a filter, with "all" as the first one. */
 const withAll = <T extends string>(all: string, values: readonly T[], label: (v: T) => string) => [
   { value: 'all', label: all },
   ...values.map((value) => ({ value: value as string, label: label(value) })),
@@ -40,8 +46,10 @@ const STATUSES = [
 const CATEGORIES = withAll('All Categories', CATEGORY_ORDER, (c) => CATEGORY_DETAILS[c].shortLabel);
 const PRIORITIES = withAll('All Priorities', PRIORITY_ORDER, (p) => PRIORITY_DETAILS[p].label);
 
+/** The smallest part of the map that holds all these reports. */
 const boundsOf = (reports: Report[]) => L.latLngBounds(reports.map((r) => [r.latitude, r.longitude]));
 
+/** "My Location" and "Show All", in the corner of the map. */
 const MapButtons: React.FC<{ reports: Report[]; onLocateError: (message: string) => void }> = ({
   reports, onLocateError,
 }) => {
@@ -94,6 +102,10 @@ const MapButtons: React.FC<{ reports: Report[]; onLocateError: (message: string)
   );
 };
 
+/**
+ * The pins. They are grouped again after every zoom; a click on a group zooms
+ * into it.
+ */
 const Pins: React.FC<{
   reports: Report[];
   selectedId?: string;
@@ -298,6 +310,7 @@ export const IssueMap: React.FC<IssueMapProps> = ({
   );
 };
 
+/** The report that was clicked, in short, with the way to its page. */
 const SelectedCard: React.FC<{ report: Report; mine: boolean; href: string; onClose: () => void }> = ({
   report, mine, href, onClose,
 }) => (

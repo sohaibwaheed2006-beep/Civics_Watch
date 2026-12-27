@@ -1,3 +1,4 @@
+/** The numbers behind the charts. */
 import { ReportCategory, ReportStatus } from './report';
 
 export interface StatusCount {

@@ -1,3 +1,4 @@
+/** The CivicWatch sign, with or without the name. */
 import React from 'react';
 import { Shield } from 'lucide-react';
 import { cn } from '@/lib/utils';

@@ -1,3 +1,8 @@
+/**
+ * One report, for a citizen. Their own: withdraw it before anybody has looked
+ * at it, reopen it when it was not really fixed, rate the repair. Somebody
+ * else's: support it with a vote.
+ */
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -40,6 +45,7 @@ export const CitizenReportDetailPage: React.FC = () => {
   );
 };
 
+/** The page once the report is loaded. */
 const ReportDetail: React.FC<{ report: Report }> = ({ report }) => {
   const { user } = useAuth();
   const { toast } = useToast();
@@ -51,7 +57,7 @@ const ReportDetail: React.FC<{ report: Report }> = ({ report }) => {
   const votes = report.upvotesCount;
 
   const upvote = useMutation({
-    mutationFn: () => reportService.toggleUpvote(report.id, user!),
+    mutationFn: () => reportService.toggleUpvote(report.id),
     onSuccess: (vote) => {
       queryClient.setQueryData<Report>(['report-detail', String(report.id)], (old) => (old ? { ...old, ...vote } : old));
     },
@@ -59,7 +65,7 @@ const ReportDetail: React.FC<{ report: Report }> = ({ report }) => {
   });
 
   const withdraw = useMutation({
-    mutationFn: () => reportService.deleteReport(report.id, user!),
+    mutationFn: () => reportService.deleteReport(report.id),
     onSuccess: () => {
       toast.success('Your report has been withdrawn.');
       queryClient.invalidateQueries({ queryKey: ['citizen-reports'] });
@@ -103,7 +109,7 @@ const ReportDetail: React.FC<{ report: Report }> = ({ report }) => {
             footer={<SubmittedAt report={report} />}
           >
             {report.status === 'resolved' && (
-              <ResolutionBox title="The field team marked this as resolved" note={findResolutionNote(report, history.data)}>
+              <ResolutionBox title="The field team marked this as resolved" note={findResolutionNote(history.data)}>
                 {canReopenReport(user, report) && (
                   <Button
                     variant="outline"
@@ -153,17 +159,17 @@ const ReportDetail: React.FC<{ report: Report }> = ({ report }) => {
   );
 };
 
+/** Asks what is still wrong before a finished report is opened again. */
 const ReopenDialog: React.FC<{ report: Report; isOpen: boolean; onClose: () => void }> = ({
   report, isOpen, onClose,
 }) => {
-  const { user } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const [note, setNote] = useState('');
   const [error, setError] = useState<string>();
 
   const reopen = useMutation({
-    mutationFn: () => reportService.updateReportStatus(report.id, { status: 'reopened', note: note.trim() }, user!),
+    mutationFn: () => reportService.updateReportStatus(report.id, { status: 'reopened', note: note.trim() }),
     onSuccess: () => {
       toast.success('Thank you. The city will take another look.', 'Report reopened');
       for (const key of ['report-detail', 'report-history', 'citizen-reports', 'map-reports']) {
@@ -218,6 +224,7 @@ const SCALE = [
   { value: '5', label: 'Great' },
 ];
 
+/** One to five for a finished repair. It can be changed later. */
 const RatingCard: React.FC<{ reportId: string }> = ({ reportId }) => {
   const { toast } = useToast();
   const queryClient = useQueryClient();

@@ -1,3 +1,7 @@
+/**
+ * The buttons under a call for help. A hospital can accept it, pass it on and
+ * close it; the admin can give it to another hospital and close it.
+ */
 import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { ArrowRightLeft, CheckCircle2, HeartPulse } from 'lucide-react';
@@ -27,6 +31,10 @@ function useCallChange<V, R>(change: (value: V) => Promise<R>, onDone?: (result:
 
 const ROW = 'flex flex-col gap-2 sm:flex-row sm:flex-wrap';
 
+/**
+ * "Help was given": closes the call, with a note for the caller if there is
+ * something to say.
+ */
 const CloseCall: React.FC<{ call: SosCall }> = ({ call }) => {
   const { toast } = useToast();
   const [open, setOpen] = useState(false);

@@ -30,7 +30,7 @@ from app.api.deps import AdminUser, DbSession, OwnAdmin, PaginationDep, Settings
 from app.core.enums import UserRole
 from app.schemas.common import ErrorResponse, Page
 from app.schemas.user import AdminUserUpdate, UserRead, UserRoleUpdate, WorkerCreate
-from app.services import demo_access, user_service
+from app.services.accounts import demo_access, user_service
 
 router = APIRouter()
 

@@ -1,3 +1,6 @@
+// Parts that the emergency page and the announcements page share: running a
+// change, why something is locked, and how far the emails are.
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 

@@ -1,3 +1,4 @@
+/** A drop-down field for forms, with its label, help text and error message. */
 import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';

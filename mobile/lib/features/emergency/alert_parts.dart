@@ -1,3 +1,7 @@
+// Parts that the emergency pages of all roles share: the emergency numbers,
+// the running alerts, what to do in each disaster, and the last alerts. Also
+// the one small SOS line on the home screens.
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';

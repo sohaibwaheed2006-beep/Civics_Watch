@@ -1,3 +1,4 @@
+/** The Alerts tab of the admin's emergency section. */
 import React, { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { Pencil, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
@@ -21,6 +22,10 @@ import { EditAlertDialog } from './alert-dialogs';
 
 const PAGE_SIZE = 5;
 
+/**
+ * One change to an alert: does it, says how it went and loads everything
+ * again.
+ */
 function useAlertChange(change: (id: number) => Promise<unknown>, done: string) {
   const { toast } = useToast();
   const refresh = useRefreshEmergency();
@@ -70,6 +75,7 @@ export const WaitingAlerts: React.FC<{ alerts: AdminAlert[]; accounts: number; l
   );
 };
 
+/** How far the emails of this alert are. */
 const AlertEmails: React.FC<{ alert: AdminAlert; locked: boolean }> = ({ alert, locked }) => {
   const resume = useAlertChange(emergencyService.resumeEmails, 'The remaining emails go out now.');
   if (alert.emailStatus === 'off') {
@@ -94,6 +100,7 @@ export const AlertsTab: React.FC<{ locked: boolean }> = ({ locked }) => {
     queryKey: [EMERGENCY_KEY, 'admin-alerts', page],
     queryFn: () => emergencyService.getAdminAlerts(page, PAGE_SIZE),
     placeholderData: keepPreviousData,
+    // While emails go out the numbers change every few seconds.
     refetchInterval: (query) => (query.state.data?.data.some((a) => a.emailStatus === 'sending') ? 4000 : 30000),
   });
 

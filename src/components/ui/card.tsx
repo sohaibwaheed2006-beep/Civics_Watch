@@ -1,3 +1,4 @@
+/** The white box with a thin border that most content sits in. */
 import React from 'react';
 import { cn } from '@/lib/utils';
 
@@ -65,13 +66,3 @@ export const CardContent: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
   children,
   ...props
 }) => <div className={cn('pt-4', className)} {...props}>{children}</div>;
-
-export const CardFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
-  className,
-  children,
-  ...props
-}) => (
-  <div className={cn('flex items-center pt-4 border-t border-slate-100 mt-4', className)} {...props}>
-    {children}
-  </div>
-);

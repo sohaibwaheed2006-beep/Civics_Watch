@@ -1,3 +1,6 @@
+// The main paths through the app: sign in, report a problem, follow it,
+// assign it, repair it.
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:neighborhood_reporter/ui/widgets/hold_button.dart';

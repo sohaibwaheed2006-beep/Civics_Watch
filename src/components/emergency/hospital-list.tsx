@@ -1,3 +1,7 @@
+/**
+ * The hospitals near a place, with distance, phone number, directions and
+ * whether they answer an SOS here.
+ */
 import React, { useState } from 'react';
 import { CheckCircle2, ChevronDown, Navigation, Phone, Siren } from 'lucide-react';
 import { formatDistance, telHref } from '@/lib/emergency';
@@ -97,6 +101,7 @@ export const HospitalList: React.FC<HospitalListProps> = ({ hospitals, chosenId,
   );
 };
 
+/** OpenStreetMap asks to be named wherever its hospitals are shown. */
 export const HospitalCredit: React.FC = () => (
   <p className="mt-4 border-t border-slate-100 pt-3 text-2xs text-slate-500">
     Hospital list ©{' '}

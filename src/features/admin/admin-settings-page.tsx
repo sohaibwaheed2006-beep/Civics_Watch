@@ -1,3 +1,7 @@
+/**
+ * The admin's own details, password and appearance, and whether the server
+ * answers.
+ */
 import React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { RefreshCw, Server, SunMoon } from 'lucide-react';

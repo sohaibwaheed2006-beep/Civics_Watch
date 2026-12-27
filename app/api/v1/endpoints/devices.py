@@ -19,7 +19,7 @@ from app.schemas.device import (
     PopupRead,
     WebKeyRead,
 )
-from app.services import popup_service
+from app.services.messages import popup_service
 
 router = APIRouter(responses={status.HTTP_401_UNAUTHORIZED: {"model": ErrorResponse}})
 

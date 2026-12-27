@@ -1,3 +1,5 @@
+// Reading the server's data, also when a part is missing or looks different.
+
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +24,6 @@ void main() {
       expect(r.status, ReportStatus.assigned);
       expect(r.priority, ReportPriority.high);
       expect(r.locationText, '12 Elm St');
-      expect(r.voteCount, 3);
       expect(r.assignedWorkerId, 4);
       expect(r.createdAt.toUtc(), DateTime.utc(2026, 11, 1, 10));
       expect(r.updatedAt.toUtc(), DateTime.utc(2026, 11, 2, 10));
@@ -87,7 +88,6 @@ void main() {
     final copy = User.decode(user.encode())!;
     expect(copy.role, Role.admin);
     expect(copy.fullName, 'Adam Admin');
-    expect(copy.initials, 'AA');
     expect(User.decode('not json'), isNull);
   });
 

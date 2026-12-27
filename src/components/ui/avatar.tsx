@@ -1,11 +1,14 @@
-import React, { useState } from 'react';
+/**
+ * The round picture of a person: the initials of the name, in the colour of
+ * the role.
+ */
+import React from 'react';
 import { cn } from '@/lib/utils';
 import { initials } from '@/lib/formatters';
 import { Role } from '@/types/auth';
 
 export interface AvatarProps {
   name?: string | null;
-  src?: string | null;
   role?: Role;
   size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
   className?: string;
@@ -27,11 +30,8 @@ const ROLE_COLORS: Record<Role | 'default', string> = {
   default: 'bg-ink-600 text-white',
 };
 
-/** Photo or initials. Always shown next to the name, so it is not read out. */
-export const Avatar: React.FC<AvatarProps> = ({ name, src, role, size = 'md', className, showBorder = false }) => {
-  const [failed, setFailed] = useState(false);
-  const showImage = Boolean(src) && !failed;
-
+/** Always shown next to the name, so screen readers skip it. */
+export const Avatar: React.FC<AvatarProps> = ({ name, role, size = 'md', className, showBorder = false }) => {
   return (
     <span
       aria-hidden="true"
@@ -39,15 +39,11 @@ export const Avatar: React.FC<AvatarProps> = ({ name, src, role, size = 'md', cl
         'relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold',
         SIZES[size],
         showBorder && 'shadow-sm ring-2 ring-white',
-        !showImage && ROLE_COLORS[role ?? 'default'],
+        ROLE_COLORS[role ?? 'default'],
         className
       )}
     >
-      {showImage ? (
-        <img src={src!} alt="" onError={() => setFailed(true)} className="h-full w-full object-cover" loading="lazy" />
-      ) : (
-        initials(name)
-      )}
+      {initials(name)}
     </span>
   );
 };

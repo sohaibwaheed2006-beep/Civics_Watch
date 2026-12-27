@@ -1,3 +1,5 @@
+// Tabs in a row with a marker that glides to the chosen one.
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 

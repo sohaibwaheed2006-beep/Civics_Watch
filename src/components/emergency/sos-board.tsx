@@ -1,3 +1,7 @@
+/**
+ * All calls for help beside the one that is chosen. Used at a hospital's desk
+ * and in the admin's SOS tab.
+ */
 import React, { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, History } from 'lucide-react';

@@ -1,3 +1,7 @@
+/**
+ * The citizen's own open SOS: how far it is, which hospital has it, messages,
+ * and a way to cancel it.
+ */
 import React from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Check, Navigation, Phone, PhoneCall, Siren } from 'lucide-react';

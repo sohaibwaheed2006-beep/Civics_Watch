@@ -1,3 +1,6 @@
+// Turns values into text for people: dates, deadlines, durations,
+// percentages.
+
 import 'package:intl/intl.dart';
 
 final _date = DateFormat('d MMM yyyy');
@@ -8,9 +11,6 @@ final _clock = DateFormat('HH:mm');
 String formatDate(DateTime? value) => value == null ? '—' : _date.format(value);
 
 String formatDateTime(DateTime? value) => value == null ? '—' : _dateTime.format(value);
-
-/// Day and time, or day and year once it is an older year.
-String formatShort(DateTime value) => value.year == DateTime.now().year ? _short.format(value) : _date.format(value);
 
 /// "22:42", with the day when it is not today.
 String formatClock(DateTime value) {

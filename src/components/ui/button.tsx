@@ -1,3 +1,8 @@
+/**
+ * Every button of the site. `variant` is the look, `size` the size,
+ * `isLoading` shows a turning circle and stops a second click.
+ * `buttonClasses` gives a link the same look.
+ */
 import React from 'react';
 import { cn } from '@/lib/utils';
 import { Loader2 } from 'lucide-react';

@@ -1,3 +1,8 @@
+/**
+ * The frame around every page of a signed-in person: menu on the left (a
+ * drawer on phones), header on top, the page itself, and the short messages
+ * in the corner.
+ */
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom';
 import { X } from 'lucide-react';
@@ -12,6 +17,10 @@ import { cn } from '@/lib/utils';
 
 const COLLAPSED_KEY = 'sidebar-collapsed';
 
+/**
+ * Whether this browser had the menu folded to icons. Some browsers forbid
+ * storing it.
+ */
 function readCollapsed(): boolean {
   try {
     return localStorage.getItem(COLLAPSED_KEY) === '1';
@@ -20,6 +29,7 @@ function readCollapsed(): boolean {
   }
 }
 
+/** Shown for the moment in which a page is still being downloaded. */
 const PageFallback: React.FC = () => (
   <div aria-hidden="true">
     <Skeleton className="mb-6 h-8 w-56" />
@@ -58,6 +68,8 @@ export const AppLayout: React.FC = () => {
   }, [pathname, navigationType]);
 
   useEffect(() => {
+    // While the drawer is open, Escape closes it and the page behind it
+    // stands still.
     if (!drawerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => e.key === 'Escape' && setDrawerOpen(false);
     document.body.style.overflow = 'hidden';

@@ -1,3 +1,8 @@
+/**
+ * The menus of each role, and the addresses of the pages. Pages take
+ * addresses from here, so that one can change without searching the whole
+ * site.
+ */
 import {
   BarChart3, Bell, Building, CheckCircle, ClipboardList, FileText, LayoutDashboard, LucideIcon, Map,
   Megaphone, PlusCircle, Settings, Siren, User, Users,
@@ -65,6 +70,7 @@ type WhoAmI = Pick<Account, 'role' | 'hospitalId'>;
 export const navFor = (user: WhoAmI) => (isHospitalStaff(user) ? HOSPITAL : NAV[user.role]);
 
 export const emergencyPath = (role: Role) => `/${role}/emergency`;
+/** The page a person starts on. */
 export const homePath = (user: WhoAmI) =>
   isHospitalStaff(user) ? emergencyPath(user.role) : `/${user.role}/dashboard`;
 
@@ -84,6 +90,7 @@ export const afterSignIn = (user: WhoAmI, state: SignInState | null) =>
 
 export const notificationsPath = (role: Role) => `/${role}/notifications`;
 export const profilePath = (role: Role) => (role === 'admin' ? '/admin/settings' : `/${role}/profile`);
+/** Each role has its own list of reports. */
 export const reportsPath = (role: Role) => (role === 'worker' ? '/worker/assignments' : `/${role}/reports`);
 export const reportPath = (role: Role, id: string | number) => `${reportsPath(role)}/${id}`;
 

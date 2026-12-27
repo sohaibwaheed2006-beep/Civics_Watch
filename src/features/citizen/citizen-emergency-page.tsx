@@ -1,3 +1,8 @@
+/**
+ * A citizen's emergency section: running alerts with their precautions, the
+ * hospitals nearby, and the form that sends an SOS. While a call is open, it
+ * takes the place of the form.
+ */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { History, Hospital as HospitalIcon, MapPin } from 'lucide-react';
@@ -44,6 +49,7 @@ export const CitizenEmergencyPage: React.FC = () => {
   }, [locate]);
 
   const call = now?.mySos ?? null;
+  // Hospitals are looked up around the call, or around the chosen place.
   const around = call ? { lat: call.latitude, lng: call.longitude } : place;
   const hospitals = useQuery({
     queryKey: [EMERGENCY_KEY, 'nearby', around?.lat, around?.lng],

@@ -1,3 +1,6 @@
+// Reports: lists, one report, a new one, photos, status changes and assigning
+// a worker.
+
 import 'package:dio/dio.dart';
 
 import '../core/api_client.dart';
@@ -92,22 +95,18 @@ class ReportService {
   Future<List<StatusHistoryEntry>> history(int id) async =>
       asList(await _api.get('/reports/$id/history')).map((e) => StatusHistoryEntry.fromJson(asJson(e))).toList();
 
-  Future<VoteState> votes(int id) async => VoteState.fromJson(asJson(await _api.get('/reports/$id/votes')));
-
-  /// The report plus its photos, history and vote state. Only the report
-  /// itself is required; the extras degrade to empty if they fail.
+  /// The report plus its photos and history. Only the report itself is
+  /// required; the extras degrade to empty if they fail.
   Future<ReportDetail> detail(int id) async {
     final report = await get(id);
     final results = await Future.wait<Object?>([
       photos(id).then<Object?>((v) => v, onError: (_) => const <ReportPhoto>[]),
       history(id).then<Object?>((v) => v, onError: (_) => const <StatusHistoryEntry>[]),
-      votes(id).then<Object?>((v) => v, onError: (_) => null),
     ]);
     return ReportDetail(
       report: report,
       photos: results[0] as List<ReportPhoto>,
       history: results[1] as List<StatusHistoryEntry>,
-      votes: results[2] as VoteState?,
     );
   }
 
@@ -181,9 +180,6 @@ class ReportService {
     if (notes != null && notes.trim().isNotEmpty) body['notes'] = notes.trim();
     await _api.post('/reports/$id/assign', body: body);
   }
-
-  /// Toggles the caller's vote. Voting on your own report is refused (403).
-  Future<VoteState> toggleUpvote(int id) async => VoteState.fromJson(asJson(await _api.post('/reports/$id/upvote')));
 
   /// Citizens may delete their own report only while it is still submitted.
   Future<void> delete(int id) async => _api.delete('/reports/$id');

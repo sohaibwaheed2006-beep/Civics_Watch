@@ -1,3 +1,4 @@
+/** The rules of the sign-in and register forms. */
 import { describe, it, expect } from 'vitest';
 import { loginSchema, registerSchema } from '@/schemas/auth-schema';
 import { createReportSchema, reportCategories } from '@/schemas/report-schema';

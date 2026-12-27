@@ -1,3 +1,4 @@
+/** How far a report is: its five stages as a line, and its dates. */
 import React from 'react';
 import { Check, CheckCircle2, Clock, LucideIcon, RotateCcw, UserCheck, Wrench, XCircle } from 'lucide-react';
 import { Report, ReportStatus } from '@/types/report';

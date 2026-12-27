@@ -1,3 +1,7 @@
+/**
+ * The first step of a new report: take or choose a photo, and what to do when
+ * it cannot be used.
+ */
 import React, { useRef, useState } from 'react';
 import { AlertTriangle, Camera, Loader2, MapPin, RefreshCw, ShieldAlert, UploadCloud } from 'lucide-react';
 import { cn } from '@/lib/utils';
