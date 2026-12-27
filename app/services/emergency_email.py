@@ -1,4 +1,4 @@
-"""The email about a flood or earthquake, to every account.
+"""The email about a disaster, to every account.
 
 It goes out in small batches from a background loop, not from a request. How
 far it got is stored with the alert, so a restart, a failed try or Gmail's
@@ -10,8 +10,9 @@ Gmail lets a normal account send to about 500 people a day.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from datetime import timedelta
+from dataclasses import asdict, dataclass
+from datetime import datetime, timedelta, timezone
+from html import escape
 from urllib.parse import urlsplit
 
 from sqlalchemy import or_, select, update
@@ -24,8 +25,8 @@ from app.db.base import utcnow
 from app.models.emergency import EmergencyAlert
 from app.models.user import User
 from app.services import notification_service
-from app.services.emergency_ai import ADVICE
 from app.services.email_service import send_email
+from app.services.emergency_guide import GUIDES, HELP_TITLE, NUMBERS, SOS_HINT, what_to_do
 
 logger = get_logger(__name__)
 
@@ -38,7 +39,6 @@ _LIMIT_WAIT = timedelta(hours=1)
 _MAX_TRIES = 10
 
 _LIMIT_REACHED = "Gmail's daily limit is reached. The rest is sent when it opens again."
-
 
 
 @dataclass(frozen=True, slots=True)
@@ -221,7 +221,8 @@ def _deliver_through_gmail(
                 "to": emails,
                 "title": _subject(alert),
                 "message": alert.message,
-                "advice": _advice(alert),
+                "advice": GUIDES[EmergencyKind(alert.kind)].precautions,
+                "numbers": [asdict(entry) for entry in NUMBERS],
                 "source": _source_line(alert),
             },
             timeout=90,
@@ -257,53 +258,52 @@ def _subject(alert: EmergencyAlert) -> str:
     return f"{practice}{alert.title}"[:160]
 
 
-def _advice(alert: EmergencyAlert) -> list[str]:
-    """What to do, without the lines the message already says."""
-    lines = ADVICE[EmergencyKind(alert.kind)]
-    said = alert.message.lower()
-    return [line for line in lines if line.lower() not in said] or list(lines)
+def _pakistan_time(value: datetime) -> str:
+    """"27 December 2026, 10:42 PM". Pakistan has no summer time."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=timezone.utc)
+    local = value.astimezone(timezone(timedelta(hours=5)))
+    return f"{local.day} {local:%B %Y}, {local:%I:%M %p}".replace(", 0", ", ")
 
 
 def _source_line(alert: EmergencyAlert) -> str:
-    return {
+    said = {
         AlertSource.USGS: "Reported by the US Geological Survey.",
         AlertSource.PMD: "Reported by the Pakistan Meteorological Department.",
         AlertSource.GDACS: "Reported by GDACS (United Nations and European Commission).",
         AlertSource.ADMIN: "Sent by the CivicWatch administrators.",
         AlertSource.PRACTICE: "This is only practice. Nothing has happened.",
     }[AlertSource(alert.source)]
+    return (
+        f"{said} Since {_pakistan_time(alert.started_at)}, valid until "
+        f"{_pakistan_time(alert.expires_at)} (Pakistan time)."
+    )
+
+
+_REASON = "You get this because you have a CivicWatch account."
 
 
 def _compose(alert: EmergencyAlert) -> tuple[str, str, str]:
-    from html import escape
-
-    advice = _advice(alert)
-    help_line = (
-        "If somebody is hurt, call 1122. You can also send an SOS to a nearby "
-        "hospital in the CivicWatch app or website, under Emergency."
+    kind = EmergencyKind(alert.kind)
+    text_body = "\n\n".join(
+        [alert.message, what_to_do(kind), _source_line(alert), _REASON]
     )
-    text_body = "\n".join(
-        [
-            alert.message,
-            "",
-            "What to do:",
-            *(f"- {line}" for line in advice),
-            "",
-            help_line,
-            "",
-            _source_line(alert),
-            "You get this because you have a CivicWatch account.",
-        ]
+    steps = "".join(f"<li>{escape(line)}</li>" for line in GUIDES[kind].precautions)
+    numbers = "".join(
+        f'<li><strong style="font-size:20px;">{escape(entry.number)}</strong> '
+        f"{escape(entry.name)}. {escape(entry.text)}</li>"
+        for entry in NUMBERS
     )
-    items = "".join(f"<li>{escape(line)}</li>" for line in advice)
     html_body = (
         '<!DOCTYPE html><html lang="en"><body style="margin:0;padding:16px;'
         "font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;"
         'color:#1e293b;">'
-        f'<p style="font-size:18px;color:#b91c1c;"><strong>{escape(_subject(alert))}'
-        f"</strong></p><p>{escape(alert.message)}</p><p><strong>What to do</strong></p>"
-        f"<ul>{items}</ul><p>{escape(help_line)}</p>"
-        f'<p style="font-size:13px;color:#64748b;">{escape(_source_line(alert))} You get '
-        "this because you have a CivicWatch account.</p></body></html>"
+        f'<h1 style="font-size:20px;color:#b91c1c;">{escape(_subject(alert))}</h1>'
+        f"<p>{escape(alert.message)}</p>"
+        f'<h2 style="font-size:16px;">What to do now</h2><ol>{steps}</ol>'
+        f'<h2 style="font-size:16px;color:#b91c1c;">{escape(HELP_TITLE)}</h2>'
+        f"<ul>{numbers}</ul><p>{escape(SOS_HINT)}</p>"
+        f'<p style="font-size:13px;color:#64748b;">{escape(_source_line(alert))}<br>'
+        f"{escape(_REASON)}</p></body></html>"
     )
     return _subject(alert), text_body, html_body

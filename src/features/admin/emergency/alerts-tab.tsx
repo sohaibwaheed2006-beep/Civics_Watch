@@ -5,7 +5,7 @@ import { EMERGENCY_KEY, useRefreshEmergency } from '@/hooks/use-emergency';
 import { useToast } from '@/hooks/use-toast';
 import { emergencyService } from '@/services/emergency-service';
 import { parseApiError } from '@/lib/api-errors';
-import { clockTime, isActiveAlert, KIND_DETAILS } from '@/lib/emergency';
+import { clockTime, isActiveAlert, kindDetails } from '@/lib/emergency';
 import { formatDateTime } from '@/lib/formatters';
 import { AdminAlert } from '@/types/emergency';
 import { Pagination } from '@/components/data-display/pagination';
@@ -131,14 +131,14 @@ export const AlertsTab: React.FC = () => {
         <EmptyState
           icon={ShieldCheck}
           title="No alert so far"
-          description="When a source reports a strong earthquake or a severe flood, the alert goes out by itself and shows up here."
+          description="When an official source reports a disaster, the alert goes out by itself and shows up here."
         />
       ) : (
         <div className="space-y-4">
           <ul className="space-y-4">
             {data.data.map((alert) => {
               const active = isActiveAlert(alert);
-              const { icon: Icon } = KIND_DETAILS[alert.kind];
+              const { icon: Icon } = kindDetails(alert.kind);
               return (
                 <li key={alert.id} className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">

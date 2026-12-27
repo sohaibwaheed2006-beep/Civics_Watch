@@ -93,13 +93,20 @@ class NotificationType(StrEnum):
 
 
 # ---------------------------------------------------------------------------
-# Emergencies: flood and earthquake alerts, and calls for medical help
+# Emergencies: alerts about natural disasters, and calls for medical help
 # ---------------------------------------------------------------------------
 class EmergencyKind(StrEnum):
     """Disasters the application warns about."""
 
     FLOOD = "flood"
     EARTHQUAKE = "earthquake"
+    CYCLONE = "cyclone"
+    STORM = "storm"
+    HEATWAVE = "heatwave"
+    SNOW = "snow"
+    LANDSLIDE = "landslide"
+    TSUNAMI = "tsunami"
+    WILDFIRE = "wildfire"
 
 
 class AlertSource(StrEnum):

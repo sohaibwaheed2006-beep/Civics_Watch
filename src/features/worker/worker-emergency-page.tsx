@@ -40,7 +40,7 @@ const HospitalDesk: React.FC = () => {
       <ActiveAlerts alerts={now?.alerts} compact />
       <SosBoard viewer="hospital" />
       <AlertHistory />
-      {now?.alerts.length === 0 && <SafetyAdvice />}
+      <SafetyAdvice />
     </div>
   );
 };
@@ -53,7 +53,7 @@ const WorkerView: React.FC = () => {
       <PageHeader
         breadcrumbs={[{ label: 'Worker Portal', href: '/worker/dashboard' }, { label: 'Emergency' }]}
         title="Emergency"
-        description="Flood and earthquake alerts, and who to phone. Your own safety comes before any repair."
+        description="Disaster alerts, what to do, and who to phone. Your own safety comes before any repair."
       />
       <EmergencyNumbers />
       {isError && !now ? (
@@ -64,7 +64,7 @@ const WorkerView: React.FC = () => {
         </SkeletonHandoff>
       )}
       <AlertHistory />
-      {now?.alerts.length === 0 && <SafetyAdvice />}
+      <SafetyAdvice />
     </div>
   );
 };

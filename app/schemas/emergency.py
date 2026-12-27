@@ -246,6 +246,9 @@ class EmergencyStatus(APIModel):
     hospitals: int
     connected_hospitals: int
     practice_allowed: bool
+    needs_own_password: bool = Field(
+        description="The administrator has the example password, so changes and calls are locked."
+    )
     answer_minutes: int
     sources: list[SourceRead]
     waiting: list[AdminAlertRead]

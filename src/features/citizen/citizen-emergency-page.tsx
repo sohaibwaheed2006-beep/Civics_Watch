@@ -58,7 +58,7 @@ export const CitizenEmergencyPage: React.FC = () => {
       <PageHeader
         breadcrumbs={[{ label: 'Citizen Portal', href: '/citizen/dashboard' }, { label: 'Emergency & SOS' }]}
         title="Emergency & SOS"
-        description="Flood and earthquake alerts, hospitals near you, and help with one button."
+        description="Disaster alerts and what to do, hospitals near you, and help with one button."
       />
       <EmergencyNumbers />
 
@@ -153,7 +153,7 @@ export const CitizenEmergencyPage: React.FC = () => {
                 <AlertHistory />
               </div>
             </div>
-            {now?.alerts.length === 0 && <SafetyAdvice />}
+            <SafetyAdvice />
           </div>
         </SkeletonHandoff>
       )}

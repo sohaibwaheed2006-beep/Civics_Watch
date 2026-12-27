@@ -1,10 +1,12 @@
-"""The official sources of flood and earthquake news.
+"""The official sources of news about natural disasters.
 
 * **USGS** publishes every earthquake a few minutes after it happens. Nobody
   can predict one, so an alert always comes after the shaking.
 * **Pakistan Meteorological Department (PMD)** publishes its warnings as CAP,
-  the international format for public alerts.
-* **GDACS** (United Nations and European Commission) lists large floods.
+  the international format for public alerts: floods, storms, heat, snow,
+  landslides, cyclones and tsunamis.
+* **GDACS** (United Nations and European Commission) lists large floods,
+  cyclones and forest fires.
 
 This module fetches, reads and judges. It holds no state and writes nothing:
 :mod:`app.services.emergency_service` decides what happens with an event.
@@ -33,7 +35,7 @@ __all__ = [
     "Event",
     "distance_km",
     "expected_shaking",
-    "fetch_gdacs_floods",
+    "fetch_gdacs",
     "fetch_pmd_warnings",
     "fetch_quakes",
     "read_gdacs",
@@ -80,7 +82,7 @@ class Event:
     longitude: float | None = None
     #: Set when a person must decide, with the reason.
     held_because: str | None = None
-    #: The source only mentions floods; ask the AI if this is a flood warning.
+    #: The source does not say plainly that this is a disaster; ask the AI.
     unclear: bool = False
 
 
@@ -202,8 +204,31 @@ def fetch_quakes(now: datetime) -> list[Event]:
 
 
 # ---------------------------------------------------------------------------
-# Floods (Pakistan Meteorological Department)
+# Weather warnings (Pakistan Meteorological Department)
 # ---------------------------------------------------------------------------
+#: What a bulletin is about, by its words. The first match wins, so "Torrential
+#: rains and river flooding" is a flood. Tried on every bulletin since 2025.
+_PMD_WORDS: tuple[tuple[EmergencyKind, re.Pattern[str]], ...] = tuple(
+    (kind, re.compile(words, re.I))
+    for kind, words in (
+        (EmergencyKind.TSUNAMI, r"tsunami"),
+        (EmergencyKind.CYCLONE, r"(?<!anti)(?<!anti-)cyclon(?!ic circulation)"),
+        (EmergencyKind.FLOOD, r"flood|\bglof\b"),
+        (EmergencyKind.LANDSLIDE, r"land ?slid|mud ?slid"),
+        (EmergencyKind.HEATWAVE, r"heat ?-?wave|extreme heat"),
+        # Nearly every winter forecast ends with "(snow over the hills)".
+        (EmergencyKind.SNOW, r"snow(?!\w* over the hills)|blizzard|avalanche|cold ?-?wave"),
+        (EmergencyKind.STORM, r"storm|thunder|torrential|hail|heavy ?(?:rain|falls?|downpour)"),
+    )
+)
+#: Rain and snow come every week, so only a severe warning about them counts.
+_EVERYDAY = (EmergencyKind.STORM, EmergencyKind.SNOW)
+
+
+def _kind_in(text: str) -> EmergencyKind | None:
+    return next((kind for kind, words in _PMD_WORDS if words.search(text)), None)
+
+
 def _tidy(text: str) -> str:
     return re.sub(r"\s+", " ", text.replace("\u2022", " ")).strip()
 
@@ -212,12 +237,14 @@ def _area_name(areas: list[str]) -> str:
     """The warning's own words, made readable: "North of Pakistan"."""
     name = ", ".join(dict.fromkeys(areas)) or "Pakistan"
     name = re.sub(r"\bthe country\b|\bcountry\b", "Pakistan", name)
+    name = re.sub(r"^(?:the )?whole Pakistan$", "All of Pakistan", name, flags=re.I)
     name = re.sub(r"\bG\.?B\b\.?", "Gilgit-Baltistan", name)
+    name = re.sub(r"\bkhyber(.)pakhtunkhwa\b", r"Khyber\1Pakhtunkhwa", name, flags=re.I)
     return (name[:1].upper() + name[1:])[:200]
 
 
 def read_pmd_warning(data: bytes, *, url: str, now: datetime) -> Event | None:
-    """One CAP file. ``None`` unless it is a severe warning that names floods."""
+    """One CAP file. ``None`` unless it warns about a disaster."""
     alert = _xml(data)
     info = alert.find(f"{_CAP}info")
     if info is None:
@@ -227,15 +254,21 @@ def read_pmd_warning(data: bytes, *, url: str, now: datetime) -> Event | None:
         return _tidy(element.findtext(f"{_CAP}{name}") or "")
 
     severity = of(info, "severity")
-    if severity not in ("Severe", "Extreme") or of(alert, "msgType") == "Cancel":
+    if severity not in ("Moderate", "Severe", "Extreme") or of(alert, "msgType") == "Cancel":
         return None
+    is_severe = severity != "Moderate"
     headline, name = of(info, "headline"), of(info, "event")
     if _DRILL.search(headline) or _DRILL.search(name):
         return None
     description = of(info, "description")
-    in_title = "flood" in f"{headline} {name}".lower()
     advice = of(info, "instruction")
-    if not in_title and "flood" not in f"{description} {advice}".lower():
+    named = _kind_in(f"{headline} {name}")
+    kind = named
+    if is_severe:
+        kind = named or _kind_in(f"{description} {advice}")
+    elif named in _EVERYDAY:
+        return None
+    if kind is None:
         return None
 
     issued = datetime.fromisoformat(of(alert, "sent"))
@@ -253,7 +286,7 @@ def read_pmd_warning(data: bytes, *, url: str, now: datetime) -> Event | None:
         begins = datetime.fromisoformat(onset)
         times = f"from {begins.day} {begins:%B %Y} {times}"
     return Event(
-        kind=EmergencyKind.FLOOD,
+        kind=kind,
         source=AlertSource.PMD,
         source_id=f"pmd:{of(alert, 'identifier')}"[:200],
         area=_area_name([area for area in areas if area]),
@@ -271,12 +304,12 @@ def read_pmd_warning(data: bytes, *, url: str, now: datetime) -> Event | None:
             if status == "Actual"
             else "The weather office marked this warning as a test."
         ),
-        unclear=not in_title,
+        unclear=named is None or not is_severe,
     )
 
 
 def fetch_pmd_warnings(now: datetime) -> list[Event]:
-    """Flood warnings among the latest PMD bulletins."""
+    """Warnings among the latest PMD bulletins."""
     feed = _xml(_get(PMD_URL))
     home = urlsplit(PMD_URL).netloc
     links = [(item.findtext("link") or "").strip() for item in feed.iter("item")]
@@ -310,10 +343,18 @@ def _pmd_file(link: str, now: datetime) -> Event | None:
 
 
 # ---------------------------------------------------------------------------
-# Floods (GDACS)
+# Large disasters (GDACS)
 # ---------------------------------------------------------------------------
+#: Its code, our kind, and what to call it.
+_GDACS_KINDS = {
+    "FL": (EmergencyKind.FLOOD, "large flood"),
+    "TC": (EmergencyKind.CYCLONE, "tropical cyclone"),
+    "WF": (EmergencyKind.WILDFIRE, "large forest fire"),
+}
+
+
 def read_gdacs(payload: dict[str, Any], *, now: datetime) -> list[Event]:
-    """Large floods GDACS says are going on in Pakistan now."""
+    """Large disasters GDACS says are going on in Pakistan now."""
     events = []
     for feature in payload.get("features", []):
         details = feature["properties"]
@@ -321,12 +362,13 @@ def read_gdacs(payload: dict[str, Any], *, now: datetime) -> list[Event]:
             country.get("iso3") for country in details.get("affectedcountries") or []
         } | {details.get("iso3")}
         if (
-            details.get("eventtype") != "FL"
+            details.get("eventtype") not in _GDACS_KINDS
             or "PAK" not in countries
             or details.get("alertlevel") not in ("Orange", "Red")
             or str(details.get("iscurrent")).lower() != "true"
         ):
             continue
+        kind, what = _GDACS_KINDS[details["eventtype"]]
         longitude, latitude = feature["geometry"]["coordinates"][:2]
         began = datetime.fromisoformat(details["fromdate"])
         began = began if began.tzinfo else began.replace(tzinfo=timezone.utc)
@@ -334,19 +376,24 @@ def read_gdacs(payload: dict[str, Any], *, now: datetime) -> list[Event]:
             (distance_km(latitude, longitude, lat, lng), town)
             for town, lat, lng, _city in _towns()
         )
-        near = away < 100
+        if kind == EmergencyKind.CYCLONE:
+            # The point is the middle of its whole path, not where it is now.
+            area, where = "Coast of Pakistan", "near the coast of Pakistan"
+        elif away < 100:
+            area, where = f"Around {town}", f"in Pakistan, around {town}"
+        else:
+            area, where = "Pakistan", "in Pakistan"
         events.append(
             Event(
-                kind=EmergencyKind.FLOOD,
+                kind=kind,
                 source=AlertSource.GDACS,
-                source_id=f"gdacs:FL{details['eventid']}",
-                area=f"Around {town}" if near else "Pakistan",
+                source_id=f"gdacs:{details['eventtype']}{details['eventid']}",
+                area=area,
                 facts=(
                     "The Global Disaster Alert and Coordination System of the "
-                    "United Nations and the European Commission reports a large "
-                    f"flood in Pakistan{f', around {town}' if near else ''}, "
-                    f"since {began.day} {began:%B %Y}. Its level is "
-                    f"{details['alertlevel']}."
+                    "United Nations and the European Commission reports a "
+                    f"{what} {where}, since {began.day} {began:%B %Y}. Its level "
+                    f"is {details['alertlevel']}."
                 ),
                 url=str((details.get("url") or {}).get("report") or ""),
                 issued_at=began,
@@ -359,15 +406,15 @@ def read_gdacs(payload: dict[str, Any], *, now: datetime) -> list[Event]:
     return events
 
 
-def fetch_gdacs_floods(now: datetime) -> list[Event]:
+def fetch_gdacs(now: datetime) -> list[Event]:
     data = _get(
         GDACS_URL,
         {
-            "eventlist": "FL",
+            "eventlist": ";".join(_GDACS_KINDS),
             "country": "Pakistan",
             "fromdate": f"{now - timedelta(days=30):%Y-%m-%d}",
             "todate": f"{now:%Y-%m-%d}",
         },
     )
-    # An empty answer (204) means there is no flood.
+    # An empty answer (204) means there is nothing.
     return read_gdacs(json.loads(data), now=now) if data.strip() else []

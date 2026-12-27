@@ -12,8 +12,8 @@ export const LIVE_MS = 8000;
 const CALM_MS = 30000;
 
 /**
- * Alerts, the user's own SOS and how many calls wait. Shared by the banner, the
- * menu and the pages. A failure stays silent: the pages that need the data show
+ * Alerts, the user's own SOS and how many calls wait. Shared by the menu and the
+ * emergency pages. A failure stays silent: the pages that need the data show
  * their own message, and the rest of the site must not suffer.
  */
 export function useEmergencyNow() {

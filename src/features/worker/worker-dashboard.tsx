@@ -7,6 +7,7 @@ import { reportService } from '@/services/report-service';
 import { isHospitalStaff, isOpenStatus, matchesStatus } from '@/lib/constants';
 import { homePath, reportPath } from '@/lib/navigation';
 import { StatusFilter } from '@/types/report';
+import { SosLink } from '@/components/emergency/sos-link';
 import { HERO_PRIMARY, HERO_SECONDARY, HeroBanner } from '@/components/layout/hero-banner';
 import { Reveal } from '@/components/motion/reveal';
 import { ReportCard } from '@/components/reports/report-card';
@@ -58,6 +59,7 @@ export const WorkerDashboard: React.FC = () => {
           </>
         }
       />
+      <SosLink role="worker" />
 
       {isError ? (
         <ErrorPanel onRetry={refetch} message="Your work orders did not load. Check your connection and try again." />

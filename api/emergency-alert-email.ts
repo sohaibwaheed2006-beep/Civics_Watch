@@ -3,7 +3,7 @@ import nodemailer from 'nodemailer';
 import { z } from 'zod';
 
 /**
- * Sends one flood or earthquake alert to a small batch of accounts through
+ * Sends one alert about a disaster to a small batch of accounts through
  * Gmail. Runs on Vercel because the API's host blocks Gmail's ports.
  *
  * Only the API may call it. It uses the same settings as
@@ -25,7 +25,14 @@ const requestSchema = z.object({
   to: z.array(z.string().email().max(254)).min(1).max(25),
   title: line(160),
   message: z.string().trim().min(1).max(1000),
+  /** Every precaution, from shared/emergency-guide.json. */
   advice: z.array(line(200)).min(1).max(6),
+  /** The API sends them all. Whatever happens, 1122 is in the email. */
+  numbers: z
+    .array(z.object({ number: line(20), name: line(60), text: line(100) }))
+    .min(1)
+    .max(6)
+    .default([{ number: '1122', name: 'Rescue 1122', text: 'Ambulance, fire and flood rescue' }]),
   source: line(200),
 });
 type Alert = z.infer<typeof requestSchema>;
@@ -121,17 +128,22 @@ export async function POST(request: Request): Promise<Response> {
   });
 }
 
-const HELP =
-  'If somebody is hurt, call 1122. You can also send an SOS to a nearby hospital in the CivicWatch app or website, under Emergency.';
+const HELP_TITLE = 'Injured, trapped or in any difficulty? Call now';
+const SOS = 'You can also send an SOS to a hospital near you in CivicWatch, under Emergency.';
+const PASS_ON = 'Not there yourself? Please tell the people you know in that area.';
 const REASON = 'You get this because you have a CivicWatch account.';
 
 // No link, as in the forgot-password email: Gmail distrusts those from a Gmail address.
-const asText = ({ message, advice, source }: Alert) => `${message}
+const asText = ({ message, advice, numbers, source }: Alert) => `${message}
 
-What to do:
-${advice.map((item) => `- ${item}`).join('\n')}
+WHAT TO DO NOW
+${advice.map((item, i) => `${i + 1}. ${item}`).join('\n')}
 
-${HELP}
+${HELP_TITLE.toUpperCase()}
+${numbers.map(({ number, name, text }) => `${number}  ${name}. ${text}`).join('\n')}
+
+${SOS}
+${PASS_ON}
 
 ${source}
 ${REASON}
@@ -140,14 +152,32 @@ ${REASON}
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
-const asHtml = ({ title, message, advice, source }: Alert) => `<!DOCTYPE html>
+const asHtml = ({ title, message, advice, numbers, source }: Alert) => `<!DOCTYPE html>
 <html lang="en">
-<body style="margin:0;padding:16px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1e293b;">
-  <p style="font-size:18px;color:#b91c1c;"><strong>${escape(title)}</strong></p>
-  <p>${escape(message)}</p>
-  <p><strong>What to do</strong></p>
-  <ul>${advice.map((item) => `<li>${escape(item)}</li>`).join('')}</ul>
-  <p>${HELP}</p>
-  <p style="font-size:13px;color:#64748b;">${escape(source)}<br>${REASON}</p>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title></head>
+<body style="margin:0;padding:16px 8px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:#1e293b;">
+<div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+  <div style="background:#b91c1c;color:#ffffff;padding:20px 24px;">
+    <p style="margin:0;font-size:14px;">CivicWatch emergency alert</p>
+    <h1 style="margin:4px 0 0;font-size:22px;line-height:1.3;">${escape(title)}</h1>
+  </div>
+  <div style="padding:24px;">
+    <p style="margin:0;">${escape(message)}</p>
+    <h2 style="margin:24px 0 8px;font-size:18px;">What to do now</h2>
+    <ol style="margin:0;padding-left:24px;">${advice.map((item) => `<li style="margin:0 0 8px;">${escape(item)}</li>`).join('')}</ol>
+    <div style="margin:24px 0;padding:16px 20px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;">
+      <h2 style="margin:0 0 8px;font-size:18px;color:#991b1b;">${HELP_TITLE}</h2>
+      <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${numbers
+        .map(
+          ({ number, name, text }) =>
+            `<tr><td style="padding:6px 16px 6px 0;font-size:24px;font-weight:bold;color:#b91c1c;">${escape(number)}</td><td style="padding:6px 0;font-size:15px;line-height:1.4;"><strong>${escape(name)}</strong><br>${escape(text)}</td></tr>`,
+        )
+        .join('')}</table>
+      <p style="margin:12px 0 0;font-size:15px;">${SOS}</p>
+    </div>
+    <p style="margin:0;">${PASS_ON}</p>
+    <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e2e8f0;font-size:13px;color:#64748b;">${escape(source)}<br>${REASON}</p>
+  </div>
+</div>
 </body>
 </html>`;

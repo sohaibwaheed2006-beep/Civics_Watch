@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, CheckCircle2, History } from 'lucide-react';
 import { EMERGENCY_KEY, LIVE_MS } from '@/hooks/use-emergency';
 import { emergencyService } from '@/services/emergency-service';
+import { parseApiError } from '@/lib/api-errors';
 import { inShort, SOS_STATUS_DETAILS, URGENCY_DETAILS } from '@/lib/emergency';
 import { formatRelativeTime } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
@@ -66,7 +67,7 @@ export const SosBoard: React.FC<{ viewer: 'hospital' | 'admin' }> = ({ viewer })
   const [firstId, setFirstId] = useState<number | null>(null);
   const boardRef = useRef<HTMLDivElement>(null);
 
-  const { data, isLoading, isError, refetch } = useQuery({
+  const { data, isLoading, error, refetch } = useQuery({
     queryKey: [EMERGENCY_KEY, 'sos', show],
     queryFn: () => emergencyService.getCalls(show === 'open', 1, SHOWN),
     refetchInterval: show === 'open' ? LIVE_MS : false,
@@ -102,8 +103,9 @@ export const SosBoard: React.FC<{ viewer: 'hospital' | 'admin' }> = ({ viewer })
         ]}
       />
 
-      {isError ? (
-        <ErrorPanel onRetry={refetch} message="The calls did not load. Check your connection and try again." />
+      {error ? (
+        // The server's own words: it may be a lost connection or a missing permission.
+        <ErrorPanel title="The calls did not load" message={parseApiError(error).message} onRetry={refetch} />
       ) : (
         <SkeletonHandoff loading={isLoading} label="Loading calls" skeleton={<RowsSkeleton rows={3} />}>
           {!current ? (

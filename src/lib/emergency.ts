@@ -1,41 +1,41 @@
-import { Activity, Bandage, CircleHelp, HeartPulse, LifeBuoy, LucideIcon, Waves } from 'lucide-react';
+import {
+  Activity, Bandage, CircleHelp, CloudLightning, Flame, HeartPulse, LifeBuoy, LucideIcon, Mountain, Ship, Snowflake,
+  ThermometerSun, Tornado, Waves,
+} from 'lucide-react';
 import { BadgeProps } from '@/components/ui/badge';
 import { plural } from '@/lib/formatters';
 import {
   AlertSource, EmergencyAlert, EmergencyKind, SosCall, SosNeed, SosStatus, SosUrgency,
 } from '@/types/emergency';
+import guide from '../../shared/emergency-guide.json';
 
 type BadgeVariant = NonNullable<BadgeProps['variant']>;
 
-/** Free numbers that work from every phone in Pakistan. */
-export const EMERGENCY_NUMBERS: { number: string; name: string; text?: string }[] = [
-  { number: '1122', name: 'Rescue 1122', text: 'Ambulance, fire and flood rescue' },
-  { number: '115', name: 'Edhi', text: 'Ambulance' },
-  { number: '15', name: 'Police' },
-];
+/** The numbers that are also in the alert emails. */
+export const EMERGENCY_NUMBERS = guide.numbers;
+export const HELP_TITLE = 'Injured, trapped or in any difficulty? Call now';
 
-// The same advice as in the alert emails (ADVICE in app/services/emergency_ai.py),
-// from the public guides of ready.gov.
-export const KIND_DETAILS: Record<EmergencyKind, { label: string; icon: LucideIcon; advice: string[] }> = {
-  flood: {
-    label: 'Flood',
-    icon: Waves,
-    advice: [
-      'Move to higher ground or a higher floor.',
-      'Do not walk, swim or drive through flood water.',
-      'Do not touch electrical equipment when you are wet or standing in water.',
-    ],
-  },
-  earthquake: {
-    label: 'Earthquake',
-    icon: Activity,
-    advice: [
-      'Smaller earthquakes can follow. When it shakes, drop to the ground, get under something strong and hold on.',
-      'Stay out of damaged buildings.',
-      'Outside, keep away from walls, trees and power lines.',
-    ],
-  },
+const KIND_ICONS: Record<EmergencyKind, LucideIcon> = {
+  flood: Waves,
+  earthquake: Activity,
+  cyclone: Tornado,
+  storm: CloudLightning,
+  heatwave: ThermometerSun,
+  snow: Snowflake,
+  landslide: Mountain,
+  tsunami: Ship,
+  wildfire: Flame,
 };
+
+export const KINDS = Object.keys(guide.kinds) as EmergencyKind[];
+
+/** Name, icon and precautions. The emails read the same precautions. */
+export const kindDetails = (kind: EmergencyKind) => ({
+  label: guide.kinds[kind].name,
+  icon: KIND_ICONS[kind],
+  precautions: guide.kinds[kind].precautions,
+  guideUrl: guide.kinds[kind].guide,
+});
 
 export const SOURCE_NAMES: Record<AlertSource, string> = {
   usgs: 'US Geological Survey',

@@ -1,15 +1,16 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Bell, CheckCircle2, Clock, FileText, Map, MapPin, PlusCircle, Siren, Wrench } from 'lucide-react';
+import { ArrowRight, Bell, CheckCircle2, Clock, FileText, Map, MapPin, PlusCircle, Wrench } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { reportService } from '@/services/report-service';
 import { notificationService } from '@/services/notification-service';
 import { CATEGORY_IMAGES, handleImageFallback } from '@/lib/category-images';
 import { matchesStatus } from '@/lib/constants';
 import { formatRelativeTime } from '@/lib/formatters';
-import { NEW_REPORT_PATH, notificationLink, reportPath } from '@/lib/navigation';
+import { isEmergencyNotice, NEW_REPORT_PATH, notificationLink, reportPath } from '@/lib/navigation';
 import { ReportCategory, StatusFilter } from '@/types/report';
+import { SosLink } from '@/components/emergency/sos-link';
 import { HERO_PRIMARY, HERO_SECONDARY, HeroBanner } from '@/components/layout/hero-banner';
 import { Reveal } from '@/components/motion/reveal';
 import { ReportCard } from '@/components/reports/report-card';
@@ -47,7 +48,8 @@ export const CitizenDashboard: React.FC = () => {
   const reports = data?.data ?? [];
   const total = data?.total ?? reports.length;
   const count = (filter: StatusFilter) => reports.filter((r) => matchesStatus(r.status, filter)).length;
-  const unread = notifications.filter((n) => !n.isRead).slice(0, 3);
+  // Alerts and SOS news belong to the emergency page, not here.
+  const unread = notifications.filter((n) => !n.isRead && !isEmergencyNotice(n)).slice(0, 3);
 
   return (
     <div className="space-y-6">
@@ -72,25 +74,7 @@ export const CitizenDashboard: React.FC = () => {
           </>
         }
       />
-
-      <Link
-        to="/citizen/emergency"
-        className="group flex items-center gap-4 rounded-2xl border border-rose-200 bg-rose-50 p-4 shadow-sm transition-colors hover:border-rose-400 sm:px-5"
-      >
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-rose-600 text-white">
-          <Siren className="h-6 w-6" aria-hidden="true" />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-bold text-rose-900">Emergency &amp; SOS</span>
-          <span className="mt-0.5 block text-xs leading-relaxed text-rose-800 sm:text-sm">
-            Somebody hurt or ill in a flood or an earthquake? Call the nearest hospital for help with one button.
-          </span>
-        </span>
-        <ArrowRight
-          className="h-5 w-5 shrink-0 text-rose-700 transition-transform group-hover:translate-x-0.5 motion-reduce:group-hover:translate-x-0"
-          aria-hidden="true"
-        />
-      </Link>
+      <SosLink role="citizen" />
 
       <section aria-labelledby="by-category" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
@@ -188,7 +172,7 @@ export const CitizenDashboard: React.FC = () => {
 
           <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
             {unread.length === 0 ? (
-              <p className="p-6 text-center text-xs text-slate-500">You're all caught up. No unread notifications.</p>
+              <p className="p-6 text-center text-xs text-slate-500">You're all caught up. Nothing new about your reports.</p>
             ) : (
               <ul className="divide-y divide-slate-100">
                 {unread.map((n) => {

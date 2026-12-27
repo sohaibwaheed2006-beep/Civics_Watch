@@ -4,7 +4,7 @@ Three small loops, each in a thread of its own so that a slow source cannot
 hold up a call for help:
 
 * calls: pass on what no hospital answered;
-* sources: look for new earthquakes and flood warnings;
+* sources: look for new earthquakes, weather warnings and other disasters;
 * emails: send what is waiting.
 
 Runs in production, or with ``EMERGENCY_WATCH_ENABLED``. Exactly one server per database
@@ -51,7 +51,7 @@ _SOURCES: tuple[
 ] = (
     (AlertSource.USGS, lambda now: emergency_feeds.fetch_quakes(now), timedelta(minutes=2)),
     (AlertSource.PMD, lambda now: emergency_feeds.fetch_pmd_warnings(now), timedelta(minutes=5)),
-    (AlertSource.GDACS, lambda now: emergency_feeds.fetch_gdacs_floods(now), timedelta(minutes=30)),
+    (AlertSource.GDACS, lambda now: emergency_feeds.fetch_gdacs(now), timedelta(minutes=30)),
 )
 
 _health: dict[AlertSource, SourceHealth] = {
@@ -107,7 +107,7 @@ class Watcher:
     def start(self) -> None:
         for thread in self._threads:
             thread.start()
-        logger.info("Watching for floods and earthquakes")
+        logger.info("Watching for natural disasters")
 
     def stop(self) -> None:
         self._stop.set()

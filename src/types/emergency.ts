@@ -1,4 +1,7 @@
-export type EmergencyKind = 'flood' | 'earthquake';
+import type guide from '../../shared/emergency-guide.json';
+
+/** The disasters of the shared guide. The server checks that it knows the same ones. */
+export type EmergencyKind = keyof typeof guide.kinds;
 export type AlertSource = 'usgs' | 'pmd' | 'gdacs' | 'admin' | 'practice';
 
 export interface EmergencyAlert {
@@ -125,6 +128,8 @@ export interface EmergencyStatus {
   hospitals: number;
   connectedHospitals: number;
   practiceAllowed: boolean;
+  /** The administrator still has the example password: changes and calls are locked. */
+  needsOwnPassword: boolean;
   answerMinutes: number;
   sources: {
     source: AlertSource;

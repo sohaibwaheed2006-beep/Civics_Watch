@@ -1,4 +1,4 @@
-"""Flood and earthquake alerts.
+"""Alerts about natural disasters.
 
 An official source reports an event, :func:`handle_event` decides, and
 :func:`announce` tells everybody: a notice in the app at once, and an email
@@ -10,6 +10,7 @@ that the rules hold back.
 from __future__ import annotations
 
 import uuid
+from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Sequence
@@ -35,6 +36,7 @@ from app.models.notification import Notification
 from app.models.user import User
 from app.services import emergency_ai, emergency_email, notification_service
 from app.services.emergency_feeds import Event, distance_km
+from app.services.emergency_guide import what_to_do
 
 logger = get_logger(__name__)
 
@@ -53,8 +55,9 @@ __all__ = [
     "waiting_alerts",
 ]
 
-#: Alerts that may go out by themselves in a day. A faulty source must not be
-#: able to send everybody email after email.
+#: Alerts one source may send by itself in a day. A faulty one must not be able
+#: to send everybody email after email, and three storm warnings must not hold
+#: back an earthquake.
 _AUTOMATIC_PER_DAY = 3
 _AUTOMATIC = (AlertSource.USGS, AlertSource.PMD, AlertSource.GDACS)
 
@@ -80,13 +83,18 @@ def _is_example_password(password_hash: str) -> bool:
     return verify_password(_EXAMPLE_PASSWORD, password_hash)
 
 
+def is_locked(settings: Settings, admin: User) -> bool:
+    """Whether this administrator has to choose an own password first."""
+    return settings.is_production and _is_example_password(admin.password_hash)
+
+
 def require_own_password(settings: Settings, admin: User) -> None:
     """Online, keep an administrator with the example password out.
 
     Anybody can read that password in the public code. With it they could send
     a false alarm to every account, or read where people who called for help are.
     """
-    if settings.is_production and _is_example_password(admin.password_hash):
+    if is_locked(settings, admin):
         raise PermissionDeniedError(
             "Your account still has the example password. Change it on your "
             "profile page first. Automatic alerts work without this."
@@ -241,14 +249,14 @@ def _reason_to_hold(db: Session, event: Event, now: datetime) -> str | None:
     if event.source in _AUTOMATIC:
         sent = db.scalar(
             select(func.count(EmergencyAlert.id)).where(
-                EmergencyAlert.source.in_(_AUTOMATIC),
+                EmergencyAlert.source == event.source,
                 EmergencyAlert.announced_at > now - timedelta(days=1),
             )
         )
         if (sent or 0) >= _AUTOMATIC_PER_DAY:
             return (
-                f"{_AUTOMATIC_PER_DAY} automatic alerts already went out in the "
-                "last 24 hours."
+                f"This source already sent {_AUTOMATIC_PER_DAY} alerts in the last "
+                "24 hours."
             )
     return None
 
@@ -263,21 +271,26 @@ def handle_event(
     """
     now = utcnow()
     known = _known_alert(db, event, now)
+    not_clear = None
+    if known is None and event.unclear:
+        danger = emergency_ai.main_danger(settings, event)
+        if danger is None:
+            not_clear = "The bulletin does not say plainly that this is a disaster."
+        elif danger != event.kind:
+            event = replace(event, kind=danger)
+            known = _known_alert(db, event, now)
     if known is not None:
-        # The same flood goes on: keep the alert, move its end.
+        # The same disaster goes on: keep the alert, move its end.
         if (
             known.ended_at is None
-            and event.kind == EmergencyKind.FLOOD
+            and event.kind != EmergencyKind.EARTHQUAKE
             and as_utc(known.expires_at) < event.expires_at
         ):
             known.expires_at = event.expires_at
             db.commit()
         return None
 
-    hold = _reason_to_hold(db, event, now)
-    if hold is None and event.unclear:
-        if not emergency_ai.is_flood_warning(settings, event):
-            hold = "The bulletin mentions floods, but it is mainly about rain."
+    hold = _reason_to_hold(db, event, now) or not_clear
     message, by_ai = emergency_ai.write_message(settings, event)
 
     replaced = _replaced_alerts(db, event, now)
@@ -351,7 +364,9 @@ def _tell_everybody(
     db: Session, settings: Settings, alert: EmergencyAlert, now: datetime
 ) -> None:
     alert.announced_at = now
-    _notify_all(db, title=alert.title, message=alert.message)
+    _notify_all(
+        db, title=alert.title, message=f"{alert.message}\n\n{what_to_do(alert.kind)}"
+    )
     # Hospitals get a second notice: their work starts now.
     for user_id in db.scalars(
         select(User.id).where(
@@ -481,19 +496,56 @@ def resume_emails(db: Session, settings: Settings, alert: EmergencyAlert) -> Eme
 # ---------------------------------------------------------------------------
 # Practice
 # ---------------------------------------------------------------------------
+_PRACTICE: dict[EmergencyKind, tuple[str, str]] = {
+    EmergencyKind.FLOOD: (
+        "Punjab",
+        "Flash flooding is expected in the nullahs of the rivers Ravi and Chenab, and "
+        "urban flooding in Lahore, Sialkot and Gujranwala. River Ravi at Shahdara may "
+        "reach high flood level.",
+    ),
+    EmergencyKind.CYCLONE: (
+        "Coast of Sindh",
+        "A tropical cyclone in the Arabian Sea is moving towards the coast of Sindh. "
+        "Very strong wind, heavy rain and high waves are expected in Karachi, Thatta "
+        "and Badin.",
+    ),
+    EmergencyKind.STORM: (
+        "Upper Punjab and Islamabad",
+        "Thunderstorm with strong wind, hail and heavy rain in Islamabad, Rawalpindi, "
+        "Jhelum and Chakwal. The wind may damage weak roofs, walls and electric poles.",
+    ),
+    EmergencyKind.HEATWAVE: (
+        "Sindh and southern Punjab",
+        "Heatwave in Jacobabad, Sukkur, Multan and Bahawalpur. Day temperatures are "
+        "likely to stay far above normal.",
+    ),
+    EmergencyKind.SNOW: (
+        "Murree and Galliyat",
+        "Heavy snowfall in Murree, Galliyat, Naran and Kaghan. Roads may be closed and "
+        "visitors may be stranded.",
+    ),
+    EmergencyKind.LANDSLIDE: (
+        "Kashmir and Gilgit-Baltistan",
+        "Landslides after heavy rain in Muzaffarabad, Neelum valley, Hunza and Diamir. "
+        "The Karakoram Highway may be blocked.",
+    ),
+    EmergencyKind.TSUNAMI: (
+        "Coast of Balochistan",
+        "Tsunami warning for the coast of Balochistan after a strong earthquake under "
+        "the Arabian Sea. High waves may reach Gwadar, Pasni and Ormara.",
+    ),
+    EmergencyKind.WILDFIRE: (
+        "Margalla Hills, Islamabad",
+        "A large forest fire in the Margalla Hills. The wind is driving it towards the "
+        "villages at the edge of the forest.",
+    ),
+}
+
+
 def practice_event(kind: EmergencyKind) -> Event:
-    """A made-up event in Lahore that takes the same road as a real one."""
+    """A made-up event that takes the same road as a real one."""
     now = utcnow()
-    if kind == EmergencyKind.FLOOD:
-        until = now + timedelta(days=2)
-        area, magnitude = "Punjab", None
-        facts = (
-            "The Pakistan Meteorological Department warns: Flash flooding in the "
-            "nullahs of the rivers Ravi and Chenab. The warning is valid until "
-            f"{until.day} {until:%B %Y}. Urban flooding is expected in Lahore, "
-            "Sialkot and Gujranwala. River Ravi at Shahdara may reach high flood level."
-        )
-    else:
+    if kind == EmergencyKind.EARTHQUAKE:
         until = now + timedelta(hours=24)
         area, magnitude = "Lahore", 5.8
         facts = (
@@ -501,6 +553,11 @@ def practice_event(kind: EmergencyKind) -> Event:
             "Pakistan time today, about 12 km from Lahore, 15 km deep. It was "
             "measured by the US Geological Survey."
         )
+    else:
+        until = now + timedelta(days=2)
+        area, what = _PRACTICE[kind]
+        magnitude = None
+        facts = f"{what} The warning is valid until {until.day} {until:%B %Y}."
     return Event(
         kind=kind,
         source=AlertSource.PRACTICE,

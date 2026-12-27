@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { POST } from '../../api/emergency-alert-email';
+import guide from '../../shared/emergency-guide.json';
 
 const sendMail = vi.fn();
 vi.mock('nodemailer', () => ({
@@ -11,6 +12,11 @@ const body = {
   title: 'Flood warning: Punjab',
   message: 'Flooding is expected in Punjab. Move to higher ground now.',
   advice: ['Move to higher ground or a higher floor.', 'Do not walk through flood water.'],
+  numbers: [
+    { number: '1122', name: 'Rescue 1122', text: 'Ambulance, fire and flood rescue' },
+    { number: '115', name: 'Edhi', text: 'Ambulance' },
+    { number: '15', name: 'Police', text: 'Danger or crime' },
+  ],
   source: 'Reported by the Pakistan Meteorological Department.',
 };
 const ask = (content: unknown = body, secret = 'shared-secret') =>
@@ -48,10 +54,24 @@ describe('emergency email function', () => {
     expect(email.subject).toBe(body.title);
     for (const part of [email.text, email.html]) {
       expect(part).toContain(body.message);
-      expect(part).toContain('1122');
+      for (const line of body.advice) expect(part).toContain(line);
+      for (const { number, name } of body.numbers) {
+        expect(part).toContain(number);
+        expect(part).toContain(name);
+      }
       expect(part).toContain(body.source);
       expect(part).not.toMatch(/https?:|href|www\./);
     }
+  });
+
+  it('names 1122 even if the API sends no numbers', async () => {
+    const { numbers: _numbers, ...older } = body;
+    expect((await ask(older)).status).toBe(200);
+    expect(sendMail.mock.calls[0][0].html).toContain('1122');
+  });
+
+  it.each(Object.entries(guide.kinds))('accepts the whole guide for: %s', async (_kind, { precautions }) => {
+    expect((await ask({ ...body, advice: precautions, numbers: guide.numbers })).status).toBe(200);
   });
 
   it('shows text as text', async () => {

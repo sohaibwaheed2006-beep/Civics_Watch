@@ -1,4 +1,4 @@
-"""Emergencies: hospitals, flood and earthquake alerts, and calls for help."""
+"""Emergencies: hospitals, alerts about disasters, and calls for help."""
 
 from __future__ import annotations
 
@@ -85,7 +85,7 @@ class Hospital(TimestampMixin, Base):
 
 
 class EmergencyAlert(TimestampMixin, Base):
-    """One flood or earthquake, and the message sent to everybody about it."""
+    """One natural disaster, and the message sent to everybody about it."""
 
     __tablename__ = "emergency_alerts"
     __table_args__ = ({"comment": "Flood and earthquake alerts."},)

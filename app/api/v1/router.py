@@ -86,7 +86,7 @@ api_router.include_router(reviews.router, prefix="/reports", tags=["Reviews"])
 api_router.include_router(bonus.router, prefix="/bonus", tags=["Worker Bonus"])
 
 # ---------------------------------------------------------------------------
-# Emergencies (flood and earthquake alerts, hospitals, calls for help)
+# Emergencies (disaster alerts, hospitals, calls for help)
 # ---------------------------------------------------------------------------
 api_router.include_router(emergency.router, prefix="/emergency", tags=["Emergency"])
 

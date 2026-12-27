@@ -86,10 +86,12 @@ export const profilePath = (role: Role) => (role === 'admin' ? '/admin/settings'
 export const reportsPath = (role: Role) => (role === 'worker' ? '/worker/assignments' : `/${role}/reports`);
 export const reportPath = (role: Role, id: string | number) => `${reportsPath(role)}/${id}`;
 
+export const isEmergencyNotice = (n: Notification) => n.type === 'emergency_alert' || n.type === 'sos';
+
 /** The page a notification is about, if there is one. */
 export function notificationLink(role: Role, n: Notification): string | null {
   if (n.reportId) return reportPath(role, n.reportId);
-  return n.type === 'emergency_alert' || n.type === 'sos' ? emergencyPath(role) : null;
+  return isEmergencyNotice(n) ? emergencyPath(role) : null;
 }
 
 /** Turn-by-turn directions in Google Maps. */

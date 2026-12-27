@@ -215,7 +215,7 @@ class Settings(BaseSettings):
     #: Lifetime of an email-verification link. Longer, since it is low-risk.
     EMAIL_VERIFICATION_TOKEN_EXPIRE_HOURS: int = 48
 
-    # --- Emergencies (flood and earthquake) -------------------------------
+    # --- Emergencies (natural disasters) ----------------------------------
     #: Watch the official sources, email everybody and pass unanswered calls
     #: for help on. Unset means: only in production. It belongs on for exactly
     #: one running server per database.
@@ -479,7 +479,7 @@ class Settings(BaseSettings):
 
     @property
     def watches_emergencies(self) -> bool:
-        """Whether this server runs the flood and earthquake watch."""
+        """Whether this server runs the disaster watch."""
         if self.EMERGENCY_WATCH_ENABLED is None:
             return self.is_production
         return self.EMERGENCY_WATCH_ENABLED

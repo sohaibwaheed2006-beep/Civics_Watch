@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Hospital, Mail, Megaphone, Power, Radio, Siren } from 'lucide-react';
+import { Hospital, KeyRound, Mail, Megaphone, Power, Radio, Siren } from 'lucide-react';
 import { EMERGENCY_KEY, useEmergencyNow, useRefreshEmergency } from '@/hooks/use-emergency';
 import { useToast } from '@/hooks/use-toast';
 import { emergencyService } from '@/services/emergency-service';
 import { parseApiError } from '@/lib/api-errors';
-import { KIND_DETAILS, SOURCE_NAMES } from '@/lib/emergency';
+import { kindDetails, KINDS, SOURCE_NAMES } from '@/lib/emergency';
 import { formatRelativeTime } from '@/lib/formatters';
+import { profilePath } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
-import { EmergencyKind, EmergencyStatus } from '@/types/emergency';
+import { EmergencyStatus } from '@/types/emergency';
+import { SafetyAdvice } from '@/components/emergency/alerts';
 import { SosBoard } from '@/components/emergency/sos-board';
-import { Button } from '@/components/ui/button';
+import { Button, buttonClasses } from '@/components/ui/button';
 import { ErrorPanel } from '@/components/ui/error-panel';
 import { ConfirmationDialog } from '@/components/ui/modal';
 import { PageHeader } from '@/components/ui/page-header';
@@ -63,7 +65,7 @@ const AutomaticSystem: React.FC<{ status: EmergencyStatus }> = ({ status }) => {
       <div className="grid gap-6 lg:grid-cols-2">
         <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-slate-600 marker:font-semibold marker:text-teal-600">
           <li>It reads the official sources day and night. Only they can start an alert, the AI never does.</li>
-          <li>The AI writes the message from the facts, and every account gets it by email and in the app.</li>
+          <li>The AI writes the message from the facts. Every account gets it by email and in the app, with the precautions and the emergency numbers.</li>
           <li>Hospitals are told to get ready. Each SOS is rated and given to the nearest one that is not too busy.</li>
           <li>
             Nobody answers in {status.answerMinutes} minutes? The next hospital gets it. If none is left, the caller is told
@@ -114,7 +116,7 @@ const AutomaticSystem: React.FC<{ status: EmergencyStatus }> = ({ status }) => {
         onClose={() => setPausing(false)}
         onConfirm={() => change.mutate(false)}
         title="Stop automatic alerts?"
-        description="A flood or an earthquake would then wait for you, also at night. SOS calls keep working by themselves."
+        description="A disaster alert would then wait for you, also at night. SOS calls keep working by themselves."
         confirmText="Hold to stop them"
         variant="danger"
         isLoading={change.isPending}
@@ -136,11 +138,11 @@ const PracticeCard: React.FC = () => {
     <SectionCard
       title="Practice"
       icon={Megaphone}
-      description="This is a test database, so you can see the whole thing happen. No real person gets anything."
+      description="This is a test database, so you can see the whole thing happen. No real person gets anything. Pretend there is one of these:"
     >
-      <div className="flex flex-wrap gap-2">
-        {(Object.keys(KIND_DETAILS) as EmergencyKind[]).map((kind) => {
-          const { label, icon: Icon } = KIND_DETAILS[kind];
+      <div role="group" aria-label="Practice" className="flex flex-wrap gap-2">
+        {KINDS.map((kind) => {
+          const { label, icon: Icon } = kindDetails(kind);
           return (
             <Button
               key={kind}
@@ -150,7 +152,7 @@ const PracticeCard: React.FC = () => {
               disabled={practice.isPending}
               leftIcon={<Icon className="h-4 w-4 text-rose-600" aria-hidden="true" />}
             >
-              Pretend there is {kind === 'flood' ? 'a' : 'an'} {label.toLowerCase()}
+              {label}
             </Button>
           );
         })}
@@ -158,6 +160,20 @@ const PracticeCard: React.FC = () => {
     </SectionCard>
   );
 };
+
+const OwnPasswordFirst: React.FC = () => (
+  <section className="flex flex-col gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-900 sm:flex-row sm:items-center">
+    <KeyRound className="h-6 w-6 shrink-0 text-amber-600" aria-hidden="true" />
+    <div className="min-w-0 flex-1">
+      <h2 className="text-base font-bold">Choose your own password first</h2>
+      <p className="mt-1 text-sm leading-relaxed">
+        You still have the example password, which anybody can look up. Until you change it, SOS calls, alerts by hand
+        and hospital accounts are locked. Automatic alerts go out anyway.
+      </p>
+    </div>
+    <Link to={profilePath('admin')} className={buttonClasses('primary', 'md', 'shrink-0')}>Change my password</Link>
+  </section>
+);
 
 export const AdminEmergencyPage: React.FC = () => {
   const [params, setParams] = useSearchParams();
@@ -170,6 +186,7 @@ export const AdminEmergencyPage: React.FC = () => {
   });
   const asked = params.get('tab') as Tab;
   const tab: Tab = TABS.includes(asked) ? asked : 'alerts';
+  const locked = Boolean(status?.needsOwnPassword);
 
   return (
     <div className="space-y-6">
@@ -178,7 +195,7 @@ export const AdminEmergencyPage: React.FC = () => {
         title="Emergency Control"
         description="The system runs by itself. Step in only when something is wrong."
         actions={
-          <Button variant="outline" onClick={() => setWarning(true)} leftIcon={<Megaphone className="h-4 w-4 text-rose-600" aria-hidden="true" />}>
+          <Button variant="outline" disabled={locked} onClick={() => setWarning(true)} leftIcon={<Megaphone className="h-4 w-4 text-rose-600" aria-hidden="true" />}>
             Warn everybody by hand
           </Button>
         }
@@ -199,6 +216,7 @@ export const AdminEmergencyPage: React.FC = () => {
         >
           {status && (
             <div className="space-y-6">
+              {locked && <OwnPasswordFirst />}
               <WaitingAlerts alerts={status.waiting} accounts={status.emailAccounts} />
               <div className={STATS_GRID}>
                 <StatCard label="Active alerts" value={now?.alerts.length ?? '–'} icon={Megaphone} tone={now?.alerts.length ? 'rose' : 'slate'} href="?tab=alerts" />
@@ -229,6 +247,8 @@ export const AdminEmergencyPage: React.FC = () => {
           {tab === 'alerts' ? <AlertsTab /> : tab === 'sos' ? <SosBoard viewer="admin" /> : <HospitalsTab />}
         </TabPanel>
       </div>
+
+      <SafetyAdvice />
 
       <StartAlertDialog isOpen={warning} onClose={() => setWarning(false)} accounts={status?.emailAccounts ?? 0} />
     </div>

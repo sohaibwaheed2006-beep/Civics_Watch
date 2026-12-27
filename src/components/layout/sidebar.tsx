@@ -29,12 +29,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isCollapsed = false, onNavigat
 
   if (!user) return null;
   const role = roleDetails(user);
-  // What waits on the emergency page: calls, decisions, or the user's own SOS.
-  const waiting = now
-    ? user.role === 'citizen'
-      ? now.alerts.length + (now.mySos ? 1 : 0)
-      : now.openCalls + now.waitingAlerts
-    : 0;
+  // What there is to see on the emergency page: running alerts, the user's own
+  // SOS, calls for help, and alerts an administrator has to decide about.
+  const waiting = now ? now.alerts.length + (now.mySos ? 1 : 0) + now.openCalls + now.waitingAlerts : 0;
 
   return (
     <div className="flex h-full flex-col border-r border-white/10 bg-forest">

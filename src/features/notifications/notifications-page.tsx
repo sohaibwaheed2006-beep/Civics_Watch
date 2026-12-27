@@ -8,7 +8,7 @@ import { notificationService } from '@/services/notification-service';
 import { parseApiError } from '@/lib/api-errors';
 import { isHospitalStaff } from '@/lib/constants';
 import { formatDateTime, formatRelativeTime } from '@/lib/formatters';
-import { notificationLink } from '@/lib/navigation';
+import { isEmergencyNotice, notificationLink } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { Role } from '@/types/auth';
 import { Notification } from '@/types/notification';
@@ -24,7 +24,7 @@ const PAGE = 20;
 
 const COPY: Record<Role | 'hospital', { description: string; empty: string }> = {
   citizen: {
-    description: 'What is happening with the problems you reported, and flood and earthquake alerts.',
+    description: 'What is happening with the problems you reported, and disaster alerts.',
     empty: 'You will hear here when someone reviews, repairs or replies to a report of yours.',
   },
   worker: {
@@ -32,7 +32,7 @@ const COPY: Record<Role | 'hospital', { description: string; empty: string }> = 
     empty: 'You will hear here when an administrator gives you a work order.',
   },
   hospital: {
-    description: 'Calls for help that came to your hospital, and flood and earthquake alerts.',
+    description: 'Calls for help that came to your hospital, and disaster alerts.',
     empty: 'You will hear here when somebody near your hospital sends an SOS.',
   },
   admin: {
@@ -55,6 +55,24 @@ function groupByDay(items: Notification[]) {
   }
   return groups.filter((g) => g.items.length > 0);
 }
+
+/** An alert brings its precautions along, after an empty line. They fold away once read. */
+const NoticeText: React.FC<{ message: string; isNew: boolean }> = ({ message, isNew }) => {
+  const [first, ...more] = message.split('\n\n');
+  return (
+    <div className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">
+      <p>{first}</p>
+      {more.length > 0 && (
+        <details open={isNew} className="relative z-10 mt-2">
+          <summary className="w-fit cursor-pointer rounded font-semibold text-slate-800">
+            What to do and who to call
+          </summary>
+          <p className="mt-1.5 whitespace-pre-line">{more.join('\n\n')}</p>
+        </details>
+      )}
+    </div>
+  );
+};
 
 export const NotificationsPage: React.FC = () => {
   const { user } = useAuth();
@@ -137,7 +155,7 @@ export const NotificationsPage: React.FC = () => {
                   <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
                     {group.items.map((n) => {
                       const link = notificationLink(user.role, n);
-                      const isEmergency = n.type === 'emergency_alert' || n.type === 'sos';
+                      const isEmergency = isEmergencyNotice(n);
                       const Icon = isEmergency ? Siren : Bell;
                       return (
                         <li
@@ -179,7 +197,7 @@ export const NotificationsPage: React.FC = () => {
                                 </span>
                               )}
                             </p>
-                            <p className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">{n.message}</p>
+                            <NoticeText message={n.message} isNew={!n.isRead} />
                             <p className="mt-2 flex items-center gap-3 text-2xs text-slate-500">
                               <span title={formatDateTime(n.createdAt)}>{formatRelativeTime(n.createdAt)}</span>
                               {link && (

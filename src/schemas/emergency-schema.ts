@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { KINDS } from '@/lib/emergency';
+import { EmergencyKind } from '@/types/emergency';
 
 // Same rules as the server (app/schemas/emergency.py).
 const phone = z
@@ -19,7 +21,7 @@ export const sosSchema = z.object({
 export type SosField = keyof z.infer<typeof sosSchema>;
 
 export const alertSchema = z.object({
-  kind: z.enum(['flood', 'earthquake']),
+  kind: z.enum(KINDS as [EmergencyKind, ...EmergencyKind[]]),
   area: z.string().trim().min(2, 'Name the area').max(100, 'At most 100 letters'),
   message: z
     .string()

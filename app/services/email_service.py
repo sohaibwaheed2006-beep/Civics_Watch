@@ -1,6 +1,6 @@
 """Outbound email: how a message leaves, and the password-reset message.
 
-The only other email is the flood and earthquake warning
+The only other email is the disaster warning
 (:mod:`app.services.emergency_email`).
 
 It goes through Gmail by way of the website when ``PASSWORD_RESET_EMAIL_SECRET``

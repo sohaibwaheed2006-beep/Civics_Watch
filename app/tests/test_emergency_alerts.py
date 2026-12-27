@@ -17,6 +17,7 @@ from app.services import (
     emergency_ai,
     emergency_email,
     emergency_feeds,
+    emergency_guide,
     emergency_service,
     emergency_watch,
 )
@@ -138,11 +139,44 @@ def test_a_bulletin_that_only_mentions_floods_is_unclear() -> None:
 
 
 @pytest.mark.parametrize(
+    ("headline", "kind"),
+    [
+        ("Torrential Rains and Riverine flood in Chenab", EmergencyKind.FLOOD),
+        ("GLOF expected in Gilgit-Baltistan", EmergencyKind.FLOOD),
+        ("Rain thundershowers with Heavy falls (snow over the hills)", EmergencyKind.STORM),
+        ("Heavy rain/snowfall in Murree and Galliyat", EmergencyKind.SNOW),
+        ("Heatwave conditions over the country", EmergencyKind.HEATWAVE),
+        ("Cyclonic storm in the Arabian Sea", EmergencyKind.CYCLONE),
+        ("Landslides expected on the Karakoram Highway", EmergencyKind.LANDSLIDE),
+        ("Tsunami warning for the Makran coast", EmergencyKind.TSUNAMI),
+    ],
+)
+def test_the_title_says_which_disaster_it_is(headline, kind) -> None:
+    event = _warning(headline=headline, event="Press Release", description="Take care.")
+    assert event is not None and event.kind == kind and not event.unclear
+
+
+def test_a_moderate_warning_goes_to_the_ai_unless_it_is_everyday_weather() -> None:
+    fields = {"severity": "Moderate", "event": "Press Release", "description": "Take care."}
+    heat = _warning(headline="Heatwave conditions from 8th to 12th June", **fields)
+    assert heat is not None and heat.kind == EmergencyKind.HEATWAVE and heat.unclear
+    for everyday in ("Rain-wind/thunderstorm predicted", "Rain/snowfall predicted"):
+        assert _warning(headline=everyday, **fields) is None
+
+
+def test_area_names_are_readable() -> None:
+    assert _warning(area="Whole country").area == "All of Pakistan"
+    assert _warning(area="Northern parts of khyber pakhtunkhwa").area == (
+        "Northern parts of Khyber Pakhtunkhwa"
+    )
+
+
+@pytest.mark.parametrize(
     "fields",
     [
-        {"severity": "Moderate"},
+        {"severity": "Minor"},
         {"headline": "Test GLOF Alert Flash flood"},
-        {"headline": "Rain", "event": "Weather", "description": "Rain and wind."},
+        {"headline": "Rain", "event": "Weather", "description": "Light rain and wind."},
         {"expires": "2026-08-18T10:00:00+05:00"},
         {"status": "Draft"},
     ],
@@ -200,7 +234,7 @@ def _gdacs(**fields):
     }
 
 
-def test_gdacs_floods() -> None:
+def test_gdacs_disasters() -> None:
     (event,) = emergency_feeds.read_gdacs(_gdacs(), now=NOW)
     assert event.source_id == "gdacs:FL1103435"
     assert event.area.startswith("Around ")
@@ -210,9 +244,14 @@ def test_gdacs_floods() -> None:
         {"iscurrent": "false"},
         {"alertlevel": "Green"},
         {"iso3": "IND", "affectedcountries": [{"iso3": "IND"}]},
-        {"eventtype": "TC"},
+        {"eventtype": "EQ"},  # USGS is faster and says more
     ):
         assert emergency_feeds.read_gdacs(_gdacs(**other), now=NOW) == []
+
+    (cyclone,) = emergency_feeds.read_gdacs(_gdacs(eventtype="TC"), now=NOW)
+    assert (cyclone.kind, cyclone.area) == (EmergencyKind.CYCLONE, "Coast of Pakistan")
+    (fire,) = emergency_feeds.read_gdacs(_gdacs(eventtype="WF"), now=NOW)
+    assert fire.kind == EmergencyKind.WILDFIRE and "forest fire" in fire.facts
 
 
 # ---------------------------------------------------------------------------
@@ -259,6 +298,20 @@ def test_an_event_tells_everybody_without_a_person(db, make_user) -> None:
     assert _notices(db, citizen) == _notices(db, admin) == ["Flood warning: Punjab"]
     assert _notices(db, gone) == []
     assert [a.id for a in emergency_service.active_alerts(db)] == [alert.id]
+
+
+def test_the_notice_has_every_precaution_and_number(db, make_user) -> None:
+    citizen = make_user(email="c@example.com")
+    alert = _handle(db, kind=EmergencyKind.HEATWAVE, area="Sindh")
+
+    notice = db.scalar(select(Notification.message).where(Notification.user_id == citizen.id))
+    assert alert.title == "Heatwave warning: Sindh"
+    # The website folds away what comes after the first empty line.
+    assert notice.split("\n\n")[0] == alert.message
+    for line in emergency_guide.GUIDES[EmergencyKind.HEATWAVE].precautions:
+        assert line in notice
+    for number in ("1122", "115", "15"):
+        assert f"\u2022 {number}: " in notice
 
 
 def test_the_same_event_is_announced_once(db, make_user) -> None:
@@ -353,13 +406,56 @@ def test_a_clear_warning_replaces_one_that_waits(db) -> None:
 def test_a_faulty_source_cannot_flood_everybody_with_alerts(db) -> None:
     alerts = [_handle(db, source_id=f"pmd:{i}", area=f"Area {i}") for i in range(4)]
     assert [bool(a.announced_at) for a in alerts] == [True, True, True, False]
+    # The other sources can still warn.
+    quake = _handle(
+        db,
+        kind=EmergencyKind.EARTHQUAKE,
+        source=AlertSource.USGS,
+        source_id="usgs:1",
+        magnitude=6.4,
+        latitude=27.8,
+        longitude=66.6,
+    )
+    assert quake.announced_at
 
 
 def test_an_unclear_bulletin_goes_out_only_if_the_ai_says_so(db, monkeypatch) -> None:
     held = _handle(db, unclear=True)
     assert held.announced_at is None
-    monkeypatch.setattr(emergency_ai, "is_flood_warning", lambda settings, event: True)
-    assert _handle(db, source_id="pmd:2", area="Sindh", unclear=True).announced_at
+    monkeypatch.setattr(
+        emergency_ai, "main_danger", lambda settings, event: EmergencyKind.STORM
+    )
+    storm = _handle(db, source_id="pmd:2", area="Sindh", unclear=True)
+    assert storm.announced_at and storm.title == "Storm warning: Sindh"
+    # The next bulletin about it is unclear in the same way, and already covered.
+    assert _handle(db, source_id="pmd:3", area="Sindh", unclear=True) is None
+
+
+@pytest.mark.parametrize(
+    ("answers", "danger"),
+    [
+        ([{"danger": "heatwave"}], EmergencyKind.HEATWAVE),
+        ([{"danger": "none"}], None),
+        ([{"danger": "earthquake"}, {"danger": "flood"}], EmergencyKind.FLOOD),
+        ([], None),
+    ],
+)
+def test_the_ai_names_the_main_danger(monkeypatch, answers, danger) -> None:
+    monkeypatch.setattr(emergency_ai, "_answers", lambda *a: iter(answers))
+    assert emergency_ai.main_danger(get_settings(), _event()) == danger
+
+
+def test_the_guide_covers_every_disaster_and_fits_the_email() -> None:
+    import json
+
+    content = json.loads(
+        (emergency_feeds.BACKEND_DIR / "shared" / "emergency-guide.json").read_text("utf-8")
+    )
+    assert list(content["kinds"]) == [kind.value for kind in EmergencyKind]
+    for guide in emergency_guide.GUIDES.values():
+        assert 5 <= len(guide.precautions) <= 6
+        assert all(len(line) <= 200 for line in guide.precautions)
+    assert [entry.number for entry in emergency_guide.NUMBERS] == ["1122", "115", "15"]
 
 
 # ---------------------------------------------------------------------------
@@ -453,22 +549,38 @@ def test_every_account_gets_the_email_once(db, make_user, monkeypatch, mail_sett
 
     assert website.to == people
     assert website.body["title"] == "Flood warning: Punjab"
-    assert website.body["source"] == "Reported by the Pakistan Meteorological Department."
+    source = website.body["source"]
+    assert source.startswith("Reported by the Pakistan Meteorological Department. Since ")
+    assert source.endswith("(Pakistan time).") and len(source) <= 200
+    guide = emergency_guide.GUIDES[EmergencyKind.FLOOD]
+    assert list(website.body["advice"]) == list(guide.precautions)
+    assert [entry["number"] for entry in website.body["numbers"]] == ["1122", "115", "15"]
     db.refresh(alert)
     assert (alert.email_status, alert.email_sent, alert.email_failed) == ("done", 7, 0)
     _drain(db, mail_settings)
     assert len(website.to) == 7
 
 
-def test_the_email_does_not_repeat_the_advice_of_the_message() -> None:
-    lines = emergency_ai.ADVICE[EmergencyKind.FLOOD]
-
-    def advice(message: str) -> list[str]:
-        return emergency_email._advice(EmergencyAlert(kind=EmergencyKind.FLOOD, message=message))
-
-    assert advice("High flood in the Ravi.") == list(lines)
-    assert advice(f"High flood in the Ravi. {lines[0]}") == list(lines[1:])
-    assert advice(" ".join(lines)) == list(lines)
+def test_the_email_over_smtp_says_the_same() -> None:
+    alert = EmergencyAlert(
+        kind=EmergencyKind.SNOW,
+        title="Snow and cold warning: Murree",
+        message="Heavy <snow> in Murree.",
+        source=AlertSource.PMD,
+        started_at=datetime(2026, 12, 27, 4, 5, tzinfo=timezone.utc),
+        expires_at=datetime(2026, 12, 28, 17, 42),  # as SQLite gives it back
+    )
+    subject, text, html = emergency_email._compose(alert)
+    assert subject == alert.title
+    for part in (text, html):
+        for line in emergency_guide.GUIDES[EmergencyKind.SNOW].precautions:
+            assert line in part
+        for number in ("1122", "115", "15"):
+            assert number in part
+        assert "27 December 2026, 9:05 AM" in part
+        assert "28 December 2026, 10:42 PM" in part
+        assert "http" not in part
+    assert "<snow>" not in html
 
 
 def test_gmails_limit_only_delays_the_rest(db, make_user, monkeypatch, mail_settings) -> None:
@@ -605,6 +717,10 @@ def test_online_the_public_password_opens_nothing(client, api_prefix, make_user,
         assert "example password" in refused.json()["error"]["message"]
         assert client.get(f"{api_prefix}/emergency/sos", headers=public).status_code == 403
         assert client.get(f"{api_prefix}/emergency/sos", headers=own).status_code == 200
+        # The page tells the administrator about it before anything is pressed.
+        for who, locked in ((public, True), (own, False)):
+            status = client.get(f"{api_prefix}/emergency/status", headers=who).json()
+            assert status["needs_own_password"] is locked
         started = client.post(f"{api_prefix}/emergency/alerts", headers=own, json=body)
         assert started.status_code == 201
         # And nobody can be scared with a made-up earthquake online.
@@ -616,7 +732,7 @@ def test_online_the_public_password_opens_nothing(client, api_prefix, make_user,
         client.app.dependency_overrides.clear()
 
 
-@pytest.mark.parametrize("kind", ["flood", "earthquake"])
+@pytest.mark.parametrize("kind", [kind.value for kind in EmergencyKind])
 def test_practice_takes_the_same_road(client, api_prefix, admin_headers, kind) -> None:
     for _ in range(4):  # can be repeated, and does not use up the daily number
         answer = client.post(
@@ -637,7 +753,7 @@ def test_one_broken_source_does_not_stop_the_others(db, monkeypatch) -> None:
 
     monkeypatch.setattr(emergency_feeds, "fetch_quakes", broken)
     monkeypatch.setattr(emergency_feeds, "fetch_pmd_warnings", lambda now: [_event()])
-    monkeypatch.setattr(emergency_feeds, "fetch_gdacs_floods", lambda now: [])
+    monkeypatch.setattr(emergency_feeds, "fetch_gdacs", lambda now: [])
     monkeypatch.setattr(
         emergency_watch,
         "_health",

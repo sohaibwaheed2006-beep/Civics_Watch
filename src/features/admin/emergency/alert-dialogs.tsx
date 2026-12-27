@@ -4,7 +4,7 @@ import { useRefreshEmergency } from '@/hooks/use-emergency';
 import { useToast } from '@/hooks/use-toast';
 import { emergencyService } from '@/services/emergency-service';
 import { parseApiError } from '@/lib/api-errors';
-import { KIND_DETAILS } from '@/lib/emergency';
+import { kindDetails, KINDS } from '@/lib/emergency';
 import { plural } from '@/lib/formatters';
 import { AlertFormData, alertSchema } from '@/schemas/emergency-schema';
 import { AdminAlert, EmergencyKind } from '@/types/emergency';
@@ -12,7 +12,7 @@ import { Button } from '@/components/ui/button';
 import { HoldButton } from '@/components/ui/hold-button';
 import { Input } from '@/components/ui/input';
 import { Modal } from '@/components/ui/modal';
-import { Tabs } from '@/components/ui/tabs';
+import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 
 type Errors = Partial<Record<keyof AlertFormData, string>>;
@@ -74,11 +74,13 @@ export const StartAlertDialog: React.FC<{ isOpen: boolean; onClose: () => void; 
       description="Only for something the official sources have not reported yet. It goes out at once."
     >
       <div className="space-y-4">
-        <Tabs
-          label="Kind of alert"
+        <Select
+          label="Disaster"
+          required
           value={kind}
-          onChange={setKind}
-          items={(Object.keys(KIND_DETAILS) as EmergencyKind[]).map((value) => ({ value, label: KIND_DETAILS[value].label }))}
+          onChange={(e) => setKind(e.target.value as EmergencyKind)}
+          options={KINDS.map((value) => ({ value, label: kindDetails(value).label }))}
+          helperText="Its precautions and the emergency numbers are added for you."
         />
         <Input
           label="Area"
@@ -96,7 +98,7 @@ export const StartAlertDialog: React.FC<{ isOpen: boolean; onClose: () => void; 
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           error={errors.message}
-          helperText="Leave it empty for the standard message with the area and what to do."
+          helperText="Leave it empty for the standard message with the disaster and the area."
         />
         <Input
           label="Hours it lasts"

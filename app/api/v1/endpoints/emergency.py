@@ -192,6 +192,7 @@ def get_status(db: DbSession, admin: AdminUser, settings: SettingsDep) -> Emerge
         or 0,
         connected_hospitals=len(sos_service.connected_ids(db)),
         practice_allowed=settings.practice_alerts_allowed,
+        needs_own_password=emergency_service.is_locked(settings, admin),
         answer_minutes=settings.SOS_ANSWER_MINUTES,
         sources=[
             SourceRead.model_validate(source) for source in emergency_watch.source_health()
