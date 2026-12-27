@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/api_error.dart';
 import '../../models/department.dart';
+import '../../models/emergency.dart';
 import '../../models/user.dart';
 import '../../services/services.dart';
 import '../../state/auth_controller.dart';
@@ -13,8 +14,8 @@ import '../../ui/widgets/hold_button.dart';
 import '../../ui/widgets/paged_list.dart';
 import '../../ui/widgets/pill_tabs.dart';
 import '../../ui/widgets/skeleton.dart';
-import '../auth/auth_scaffold.dart';
 import '../common/note_sheet.dart';
+import 'create_worker_sheet.dart';
 
 class AdminUsersScreen extends StatefulWidget {
   const AdminUsersScreen({super.key});
@@ -44,7 +45,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     final created = await showModalBottomSheet<User>(
       context: context,
       isScrollControlled: true,
-      builder: (_) => _CreateWorkerSheet(departments: _departments.where((d) => d.isActive).toList()),
+      builder: (_) => CreateWorkerSheet(departments: _departments.where((d) => d.isActive).toList()),
     );
     if (created != null && mounted) {
       showSnack(context, 'Worker account created for ${created.fullName}.');
@@ -155,9 +156,10 @@ class _UserTile extends StatelessWidget {
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        RoleBadge(user.role, dense: true),
+                        RoleBadge(user, dense: true),
                         if (!user.isActive) const Pill(label: 'Suspended', color: AppColors.rose, dense: true),
-                        if (department != null) Pill(label: department!, color: AppColors.indigo, dense: true),
+                        if (user.hospitalName ?? department case final place?)
+                          Pill(label: place, color: AppColors.indigo, dense: true),
                       ],
                     ),
                   ],
@@ -216,10 +218,18 @@ class _ManageUserSheet extends StatefulWidget {
 class _ManageUserSheetState extends State<_ManageUserSheet> {
   late Role _role = widget.user.role;
   late int? _departmentId = widget.user.departmentId;
+  late bool _atHospital = widget.user.isHospitalStaff;
+  late Hospital? _hospital = widget.user.hospitalId == null
+      ? null
+      : Hospital(id: widget.user.hospitalId!, name: widget.user.hospitalName ?? 'Hospital');
   bool _saving = false;
   String? _error;
 
-  bool get _changed => _role != widget.user.role || (_role == Role.worker && _departmentId != widget.user.departmentId);
+  bool get _placeChanged => _atHospital
+      ? _hospital?.id != widget.user.hospitalId
+      : widget.user.isHospitalStaff || _departmentId != widget.user.departmentId;
+
+  bool get _changed => _role != widget.user.role || (_role == Role.worker && _placeChanged);
 
   Future<void> _save(Map<String, dynamic> changes, String done) async {
     setState(() {
@@ -237,13 +247,15 @@ class _ManageUserSheetState extends State<_ManageUserSheet> {
   }
 
   void _saveRole() {
-    if (_role == Role.worker && _departmentId == null) {
-      setState(() => _error = 'Choose a department for the field worker.');
+    if (_role == Role.worker && (_atHospital ? _hospital == null : _departmentId == null)) {
+      setState(() => _error = _atHospital ? 'Choose a hospital.' : 'Choose a department for the field worker.');
       return;
     }
     _save({
       if (_role != widget.user.role) 'role': _role.value,
-      if (_role == Role.worker && _departmentId != widget.user.departmentId) 'department_id': _departmentId,
+      // The server takes the other workplace away by itself.
+      if (_role == Role.worker && _placeChanged)
+        if (_atHospital) 'hospital_id': _hospital!.id else 'department_id': _departmentId,
     }, '${widget.user.fullName} was updated.');
   }
 
@@ -251,7 +263,6 @@ class _ManageUserSheetState extends State<_ManageUserSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final u = widget.user;
-    final deptIds = widget.departments.map((d) => d.id).toSet();
     return SheetBody(
       title: u.fullName,
       message: u.phone == null ? u.email : '${u.email}\n${u.phone}',
@@ -276,18 +287,14 @@ class _ManageUserSheetState extends State<_ManageUserSheet> {
           ),
           if (_role == Role.worker) ...[
             const SizedBox(height: 16),
-            DropdownButtonFormField<int>(
-              initialValue: deptIds.contains(_departmentId) ? _departmentId : null,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Department'),
-              items: [
-                for (final d in widget.departments)
-                  DropdownMenuItem(
-                    value: d.id,
-                    child: Text(d.name, overflow: TextOverflow.ellipsis),
-                  ),
-              ],
-              onChanged: (v) => setState(() => _departmentId = v),
+            WorkplaceField(
+              atHospital: _atHospital,
+              onAtHospital: (v) => setState(() => _atHospital = v),
+              departments: widget.departments,
+              departmentId: _departmentId,
+              onDepartment: (v) => setState(() => _departmentId = v),
+              hospital: _hospital,
+              onHospital: (v) => setState(() => _hospital = v),
             ),
           ],
           const SizedBox(height: 16),
@@ -316,121 +323,4 @@ class _ManageUserSheetState extends State<_ManageUserSheet> {
       ],
     );
   }
-}
-
-class _CreateWorkerSheet extends StatefulWidget {
-  const _CreateWorkerSheet({required this.departments});
-  final List<Department> departments;
-
-  @override
-  State<_CreateWorkerSheet> createState() => _CreateWorkerSheetState();
-}
-
-class _CreateWorkerSheetState extends State<_CreateWorkerSheet> {
-  final _form = GlobalKey<FormState>();
-  final _name = TextEditingController();
-  final _email = TextEditingController();
-  final _password = TextEditingController();
-  final _phone = TextEditingController();
-  int? _departmentId;
-  bool _saving = false;
-  String? _error;
-  Map<String, String> _fieldErrors = const {};
-
-  @override
-  void dispose() {
-    for (final c in [_name, _email, _password, _phone]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() {
-      _error = null;
-      _fieldErrors = const {};
-    });
-    if (!_form.currentState!.validate()) return;
-    setState(() => _saving = true);
-    try {
-      final user = await context.read<Services>().users.createWorker(
-        fullName: _name.text,
-        email: _email.text,
-        password: _password.text,
-        phone: _phone.text,
-        departmentId: _departmentId!,
-      );
-      if (mounted) Navigator.pop(context, user);
-    } catch (e) {
-      final error = ApiException.from(e);
-      if (mounted) {
-        setState(() {
-          _error = error.message;
-          _fieldErrors = error.fieldErrors;
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Form(
-    key: _form,
-    child: SheetBody(
-      title: 'New field worker',
-      message: 'They can sign in right away with this temporary password.',
-      children: [
-        if (_error != null) ...[InfoBanner(kind: BannerKind.error, message: _error!), const SizedBox(height: 12)],
-        TextFormField(
-          controller: _name,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(labelText: 'Full name', errorText: _fieldErrors['full_name']),
-          validator: Validators.fullName,
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          autocorrect: false,
-          textInputAction: TextInputAction.next,
-          decoration: InputDecoration(labelText: 'Email', errorText: _fieldErrors['email']),
-          validator: Validators.email,
-        ),
-        const SizedBox(height: 12),
-        PasswordField(
-          controller: _password,
-          label: 'Temporary password',
-          helper: 'At least 8 characters. They can change it later.',
-          errorText: _fieldErrors['password'],
-          validator: Validators.newPassword,
-        ),
-        const SizedBox(height: 12),
-        TextFormField(
-          controller: _phone,
-          keyboardType: TextInputType.phone,
-          decoration: InputDecoration(labelText: 'Phone (optional)', errorText: _fieldErrors['phone']),
-          validator: Validators.optionalPhone,
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<int>(
-          initialValue: _departmentId,
-          isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Department'),
-          items: [
-            for (final d in widget.departments)
-              DropdownMenuItem(
-                value: d.id,
-                child: Text(d.name, overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: (v) => setState(() => _departmentId = v),
-          validator: (v) => v == null ? 'Choose a department.' : null,
-        ),
-        const SizedBox(height: 18),
-        SubmitButton(label: 'Create worker', busy: _saving, onPressed: _save),
-      ],
-    ),
-  );
 }

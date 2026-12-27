@@ -19,6 +19,7 @@ import '../../ui/widgets/hero_card.dart';
 import '../../ui/widgets/motion.dart';
 import '../../ui/widgets/report_tile.dart';
 import '../../ui/widgets/skeleton.dart';
+import '../emergency/alert_parts.dart';
 
 class _HomeData {
   const _HomeData(this.reports, this.notifications);
@@ -73,7 +74,8 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
         builder: (context, data, reload) {
           final reports = data.reports.items;
           int count(ReportView view) => reports.where(view.matches).length;
-          final unread = data.notifications.where((n) => !n.isRead).take(3).toList();
+          // Emergencies have their own section.
+          final unread = data.notifications.where((n) => !n.isRead && !n.isEmergency).take(3).toList();
 
           return RefreshIndicator(
             onRefresh: reload,
@@ -107,6 +109,8 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                const SosLine(),
                 const SectionHeader('Report by category'),
                 CategoryPhotoGrid(
                   // Anything else starts from the button above.

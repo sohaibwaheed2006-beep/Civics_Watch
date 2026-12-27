@@ -30,22 +30,31 @@ class UserService {
     return Paged.fromJson(data, User.fromJson);
   }
 
-  /// Active workers, optionally limited to one department (for dispatch).
-  Future<List<User>> workers({int? departmentId}) async =>
-      (await list(role: Role.worker, departmentId: departmentId, isActive: true, pageSize: 100)).items;
+  /// Active field workers, optionally limited to one department (for dispatch).
+  /// Hospital staff are workers to the server too, but they repair nothing.
+  Future<List<User>> workers({int? departmentId}) async => (await list(
+    role: Role.worker,
+    departmentId: departmentId,
+    isActive: true,
+    pageSize: 100,
+  )).items.where((u) => !u.isHospitalStaff).toList();
 
+  /// For a department, which fixes reports, or for a hospital, which answers
+  /// calls for help.
   Future<User> createWorker({
     required String fullName,
     required String email,
     required String password,
-    required int departmentId,
+    int? departmentId,
+    int? hospitalId,
     String? phone,
   }) async {
     final body = <String, dynamic>{
       'full_name': fullName.trim(),
       'email': email.trim(),
       'password': password,
-      'department_id': departmentId,
+      'department_id': ?departmentId,
+      'hospital_id': ?hospitalId,
     };
     if (phone != null && phone.trim().isNotEmpty) body['phone'] = phone.trim();
     return User.fromJson(asJson(await _api.post('/users/workers', body: body)));

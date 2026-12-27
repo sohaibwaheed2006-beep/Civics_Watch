@@ -26,7 +26,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, status
 
-from app.api.deps import AdminUser, CurrentUser, DbSession, PaginationDep
+from app.api.deps import CurrentUser, DbSession, OwnAdmin, PaginationDep
 from app.schemas.common import ErrorResponse, Page
 from app.repositories import department_repository
 from app.schemas.department import (
@@ -154,7 +154,7 @@ def list_departments(
     ),
 )
 def create_department(
-    db: DbSession, admin: AdminUser, payload: DepartmentCreate
+    db: DbSession, admin: OwnAdmin, payload: DepartmentCreate
 ) -> DepartmentRead:
     department = department_service.create_department(
         db, actor=admin, payload=payload
@@ -192,7 +192,7 @@ def create_department(
 )
 def update_department(
     db: DbSession,
-    admin: AdminUser,
+    admin: OwnAdmin,
     payload: DepartmentUpdate,
     department_id: Annotated[
         int, Path(ge=1, description="Target department ID.")

@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { notificationService } from '@/services/notification-service';
 import { isHospitalStaff, roleDetails, ROLE_DETAILS } from '@/lib/constants';
-import { DEMO_ACCOUNTS, DEMO_PASSWORD, SHOW_DEMO_ACCOUNTS } from '@/lib/demo-accounts';
+import { DEMO_ACCOUNTS, DEMO_PASSWORD, isDemoAccount, SHOW_DEMO_ACCOUNTS } from '@/lib/demo-accounts';
 import { formatRelativeTime } from '@/lib/formatters';
 import { homePath, notificationLink, notificationsPath, profilePath, reportsPath } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
@@ -245,7 +245,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
                 My Profile &amp; Settings
               </MenuItem>
 
-              {SHOW_DEMO_ACCOUNTS && (
+              {SHOW_DEMO_ACCOUNTS && isDemoAccount(user) && (
                 <div role="group" aria-label="Switch account" className="mt-1.5 rounded-xl bg-slate-50 p-1.5">
                   <p className="flex items-center gap-1.5 px-1.5 pb-1 text-2xs font-semibold uppercase tracking-wider text-slate-500">
                     <UserCog className="h-3 w-3" aria-hidden="true" />

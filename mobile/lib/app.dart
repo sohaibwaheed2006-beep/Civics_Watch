@@ -8,6 +8,7 @@ import 'core/settings.dart';
 import 'router.dart';
 import 'services/services.dart';
 import 'state/auth_controller.dart';
+import 'state/emergency_state.dart';
 import 'state/unread_notifications.dart';
 import 'ui/theme.dart';
 
@@ -42,6 +43,11 @@ class _CivicWatchAppState extends State<CivicWatchApp> {
         ChangeNotifierProvider<AuthController>.value(value: widget.auth),
         ChangeNotifierProvider<UnreadNotifications>(
           create: (_) => UnreadNotifications(widget.services.notifications, widget.auth),
+        ),
+        // Not lazy: a hospital must hear a call before anybody opens its page.
+        ChangeNotifierProvider<EmergencyState>(
+          lazy: false,
+          create: (_) => EmergencyState(widget.services.emergency, widget.auth, widget.settings),
         ),
       ],
       child: Consumer<AppSettings>(

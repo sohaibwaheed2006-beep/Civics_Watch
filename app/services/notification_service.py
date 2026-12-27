@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Sequence
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, not_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.enums import NotificationType, UserRole
@@ -16,7 +16,7 @@ from app.core.exceptions import NotFoundError, PermissionDeniedError
 from app.core.logging import get_logger
 from app.db.base import utcnow
 from app.models.notification import Notification
-from app.models.user import User
+from app.models.user import DEMO_DOMAIN, User
 
 logger = get_logger(__name__)
 
@@ -62,17 +62,22 @@ def notify_admins(
     message: str,
     report_id: int | None = None,
     exclude_user_id: int | None = None,
+    demo: bool | None = None,
 ) -> int:
     """Tell every active admin. Returns how many were told.
 
     Everyone who can act is told, not just the first admin on record: that one
     may be on leave. ``exclude_user_id`` leaves out the admin who caused it.
+    ``demo`` tells only demo administrators, or only real ones.
     """
     stmt = select(User.id).where(
         User.role == UserRole.ADMIN, User.is_active.is_(True)
     )
     if exclude_user_id is not None:
         stmt = stmt.where(User.id != exclude_user_id)
+    if demo is not None:
+        is_demo = User.email.endswith(DEMO_DOMAIN)
+        stmt = stmt.where(is_demo if demo else not_(is_demo))
     admin_ids = db.execute(stmt).scalars().all()
     for admin_id in admin_ids:
         create_notification(

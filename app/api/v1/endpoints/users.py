@@ -26,11 +26,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, status
 
-from app.api.deps import AdminUser, DbSession, PaginationDep
+from app.api.deps import AdminUser, DbSession, OwnAdmin, PaginationDep, SettingsDep
 from app.core.enums import UserRole
 from app.schemas.common import ErrorResponse, Page
 from app.schemas.user import AdminUserUpdate, UserRead, UserRoleUpdate, WorkerCreate
-from app.services import user_service
+from app.services import demo_access, user_service
 
 router = APIRouter()
 
@@ -71,6 +71,7 @@ _NOT_FOUND: dict[int | str, dict[str, object]] = {
 def list_users(
     db: DbSession,
     admin: AdminUser,
+    settings: SettingsDep,
     pagination: PaginationDep,
     role: Annotated[
         UserRole | None, Query(description="Only users with this role.")
@@ -102,7 +103,7 @@ def list_users(
         descending=pagination.descending,
     )
     return Page[UserRead].create(
-        items=[UserRead.model_validate(user) for user in items],
+        items=[demo_access.hide_contact(settings, admin, user) for user in items],
         page=pagination.page,
         page_size=pagination.page_size,
         total_items=total,
@@ -133,7 +134,7 @@ def list_users(
 )
 def create_worker(
     db: DbSession,
-    admin: AdminUser,
+    admin: OwnAdmin,
     payload: WorkerCreate,
 ) -> UserRead:
     worker = user_service.create_worker(db, actor=admin, payload=payload)
@@ -155,10 +156,11 @@ def create_worker(
 def get_user(
     db: DbSession,
     admin: AdminUser,
+    settings: SettingsDep,
     user_id: Annotated[int, Path(ge=1, description="Target user ID.")],
 ) -> UserRead:
     user = user_service.get_user(db, user_id)
-    return UserRead.model_validate(user)
+    return demo_access.hide_contact(settings, admin, user)
 
 
 @router.patch(
@@ -196,7 +198,7 @@ def get_user(
 )
 def update_user_role(
     db: DbSession,
-    admin: AdminUser,
+    admin: OwnAdmin,
     payload: UserRoleUpdate,
     user_id: Annotated[int, Path(ge=1, description="Target user ID.")],
 ) -> UserRead:
@@ -232,7 +234,7 @@ def update_user_role(
 )
 def update_user(
     db: DbSession,
-    admin: AdminUser,
+    admin: OwnAdmin,
     payload: AdminUserUpdate,
     user_id: Annotated[int, Path(ge=1, description="Target user ID.")],
 ) -> UserRead:

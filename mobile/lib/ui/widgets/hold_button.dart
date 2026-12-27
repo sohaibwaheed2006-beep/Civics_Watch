@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme.dart';
 
-enum HoldTone { danger, primary }
+/// [sos] is filled with red from the start: the one button to find in a hurry.
+enum HoldTone { danger, primary, sos }
 
 enum _Phase { idle, holding, hint, armed }
 
@@ -23,6 +24,7 @@ class HoldButton extends StatefulWidget {
     this.holdingLabel = 'Keep holding…',
     this.duration = const Duration(milliseconds: 1100),
     this.busy = false,
+    this.canStart,
   });
 
   final String label;
@@ -31,6 +33,10 @@ class HoldButton extends StatefulWidget {
   final HoldTone tone;
   final Duration duration;
   final bool busy;
+
+  /// Asked before a hold begins. False stops it, for a form that is not filled
+  /// in yet and now shows what is missing.
+  final bool Function()? canStart;
 
   /// Null disables the button.
   final VoidCallback? onConfirm;
@@ -66,12 +72,14 @@ class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateM
   }
 
   void _start() {
-    if (!_enabled) return;
+    if (!_enabled || !_mayStart()) return;
     _hint?.cancel();
     HapticFeedback.selectionClick();
     setState(() => _phase = _Phase.holding);
     _fill.forward(from: 0);
   }
+
+  bool _mayStart() => widget.canStart?.call() ?? true;
 
   void _cancel() {
     if (_phase != _Phase.holding) return;
@@ -89,7 +97,7 @@ class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateM
 
   /// Screen readers and switch access send an action, not a press.
   void _activate() {
-    if (!_enabled) return;
+    if (!_enabled || !_mayStart()) return;
     if (_phase == _Phase.armed) {
       _confirm();
     } else {
@@ -107,9 +115,15 @@ class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final danger = widget.tone == HoldTone.danger;
-    final fill = danger ? const Color(0xFFC8193F) : const Color(0xFF0B857A);
-    final tone = Tone.of(context, danger ? AppColors.rose : AppColors.teal);
+    final sos = widget.tone == HoldTone.sos;
+    final fill = switch (widget.tone) {
+      HoldTone.danger => const Color(0xFFC8193F),
+      HoldTone.primary => const Color(0xFF0B857A),
+      HoldTone.sos => const Color(0xFF7F0F2A),
+    };
+    final tone = sos
+        ? const Tone(background: Color(0xFFC8193F), border: Color(0xFFC8193F), text: Colors.white)
+        : Tone.of(context, widget.tone == HoldTone.danger ? AppColors.rose : AppColors.teal);
     final radius = BorderRadius.circular(AppRadius.control);
 
     Widget content(Color color) => Padding(
@@ -148,7 +162,7 @@ class _HoldButtonState extends State<HoldButton> with SingleTickerProviderStateM
         onTapUp: _enabled ? (_) => _cancel() : null,
         onTapCancel: _enabled ? _cancel : null,
         child: Container(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: BoxConstraints(minHeight: sos ? 58 : 48),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             color: _enabled ? tone.background : theme.colorScheme.surface,

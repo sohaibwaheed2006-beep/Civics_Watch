@@ -29,8 +29,8 @@ import { AddWorkerDialog } from '../add-worker-dialog';
 
 const PAGE_SIZE = 10;
 
-/** Which hospitals people see, and which have somebody to answer an SOS. */
-export const HospitalsTab: React.FC = () => {
+/** Which hospitals people see, and which have somebody to answer an SOS. Only to look at when `locked`. */
+export const HospitalsTab: React.FC<{ locked: boolean }> = ({ locked }) => {
   const { toast } = useToast();
   const refresh = useRefreshEmergency();
   const [text, setText] = useState('');
@@ -85,7 +85,7 @@ export const HospitalsTab: React.FC = () => {
             { value: 'all', label: 'All hospitals' },
           ]}
         />
-        <Button variant="outline" onClick={() => setEditing('new')} leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>
+        <Button variant="outline" disabled={locked} onClick={() => setEditing('new')} leftIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>
           Add hospital
         </Button>
       </div>
@@ -131,12 +131,13 @@ export const HospitalsTab: React.FC = () => {
                     <Switch
                       label={`${h.name} is shown and can get calls`}
                       checked={h.isActive}
-                      disabled={setActive.isPending}
+                      disabled={locked || setActive.isPending}
                       onChange={() => setActive.mutate(h)}
                     />
                     <Button
                       size="sm"
                       variant="outline"
+                      disabled={locked}
                       onClick={() => setEditing(h)}
                       aria-label={`Edit ${h.name}`}
                       leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -146,7 +147,7 @@ export const HospitalsTab: React.FC = () => {
                     <Button
                       size="sm"
                       variant="outline"
-                      disabled={!h.isActive}
+                      disabled={locked || !h.isActive}
                       onClick={() => setStaffing(h)}
                       aria-label={`Add staff to ${h.name}`}
                       leftIcon={<UserPlus className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />}

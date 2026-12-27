@@ -33,7 +33,7 @@ from app.core.logging import get_logger, get_request_id
 from app.core.security import decode_access_token
 from app.db.session import get_db
 from app.models.user import User
-from app.services import auth_service
+from app.services import auth_service, demo_access
 
 logger = get_logger(__name__)
 
@@ -44,6 +44,7 @@ __all__ = [
     "DbSession",
     "CurrentUser",
     "AdminUser",
+    "OwnAdmin",
     "get_db",
     "get_pagination_params",
     "get_request_id_dep",
@@ -148,6 +149,16 @@ require_staff = require_roles(UserRole.ADMIN, UserRole.WORKER)
 
 #: Annotated form of :data:`require_admin`, for endpoints that need the record.
 AdminUser = Annotated[User, Depends(require_admin)]
+
+
+def require_own_admin(admin: AdminUser, settings: SettingsDep) -> User:
+    """An administrator, but not the demo one that every visitor can use."""
+    demo_access.refuse_shared(settings, admin)
+    return admin
+
+
+#: For changes that touch real people.
+OwnAdmin = Annotated[User, Depends(require_own_admin)]
 
 
 # ---------------------------------------------------------------------------

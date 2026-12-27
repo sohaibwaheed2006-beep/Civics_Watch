@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 final _date = DateFormat('d MMM yyyy');
 final _dateTime = DateFormat('d MMM yyyy, HH:mm');
 final _short = DateFormat('d MMM, HH:mm');
+final _clock = DateFormat('HH:mm');
 
 String formatDate(DateTime? value) => value == null ? '—' : _date.format(value);
 
@@ -10,6 +11,13 @@ String formatDateTime(DateTime? value) => value == null ? '—' : _dateTime.form
 
 /// Day and time, or day and year once it is an older year.
 String formatShort(DateTime value) => value.year == DateTime.now().year ? _short.format(value) : _date.format(value);
+
+/// "22:42", with the day when it is not today.
+String formatClock(DateTime value) {
+  final now = DateTime.now();
+  final today = value.year == now.year && value.month == now.month && value.day == now.day;
+  return (today ? _clock : _short).format(value);
+}
 
 /// "just now", "5 min ago", "3 h ago", "2 days ago", then the date.
 String formatRelative(DateTime? value, {DateTime? now}) {

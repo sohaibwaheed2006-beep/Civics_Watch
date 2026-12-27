@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/emergency.dart';
 import '../models/report.dart';
 import '../models/user.dart';
 import 'theme.dart';
@@ -116,6 +117,59 @@ extension RoleUi on Role {
     Role.citizen => '/citizen/report/$id',
     Role.admin => '/admin/report/$id',
     Role.worker => '/worker/order/$id',
+  };
+}
+
+/// Where hospital staff differ from the workers they are to the server.
+extension UserUi on User {
+  String get homePath => isHospitalStaff ? '/hospital/desk' : role.homePath;
+
+  /// The emergency section of this person.
+  String get emergencyPath => switch (role) {
+    Role.citizen => '/citizen/emergency',
+    Role.admin => '/admin/more/emergency',
+    Role.worker => isHospitalStaff ? homePath : '/worker/emergency',
+  };
+}
+
+extension EmergencyKindUi on EmergencyKind? {
+  IconData get icon => switch (this) {
+    EmergencyKind.flood => Icons.flood_outlined,
+    EmergencyKind.earthquake => Icons.vibration,
+    EmergencyKind.cyclone => Icons.cyclone,
+    EmergencyKind.storm => Icons.thunderstorm_outlined,
+    EmergencyKind.heatwave => Icons.thermostat,
+    EmergencyKind.snow => Icons.ac_unit,
+    EmergencyKind.landslide => Icons.landslide_outlined,
+    EmergencyKind.tsunami => Icons.tsunami,
+    EmergencyKind.wildfire => Icons.local_fire_department_outlined,
+    null => Icons.warning_amber_rounded,
+  };
+}
+
+extension SosNeedUi on SosNeed {
+  IconData get icon => switch (this) {
+    SosNeed.injured => Icons.personal_injury_outlined,
+    SosNeed.ill => Icons.sick_outlined,
+    SosNeed.trapped => Icons.support_outlined,
+    SosNeed.other => Icons.help_outline,
+  };
+}
+
+extension SosUrgencyUi on SosUrgency {
+  Color get color => switch (this) {
+    SosUrgency.critical => AppColors.rose,
+    SosUrgency.high => AppColors.amber,
+    SosUrgency.normal => AppColors.teal,
+  };
+}
+
+extension SosStatusUi on SosStatus {
+  Color get color => switch (this) {
+    SosStatus.sent => AppColors.amber,
+    SosStatus.accepted => AppColors.blue,
+    SosStatus.completed => AppColors.emerald,
+    SosStatus.cancelled => AppColors.slate,
   };
 }
 

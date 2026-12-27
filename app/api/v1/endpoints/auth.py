@@ -39,7 +39,7 @@ from app.schemas.auth import (
 )
 from app.schemas.common import ErrorResponse, MessageResponse
 from app.schemas.user import UserProfileUpdate, UserRead
-from app.services import auth_service, email_service
+from app.services import auth_service, demo_access, email_service
 
 router = APIRouter()
 
@@ -156,7 +156,9 @@ def update_current_user(
     payload: UserProfileUpdate,
     current_user: CurrentUser,
     db: DbSession,
+    settings: SettingsDep,
 ) -> UserRead:
+    demo_access.refuse_shared(settings, current_user)
     user = auth_service.update_own_profile(db, current_user.id, payload)
     return UserRead.model_validate(user)
 
@@ -190,7 +192,9 @@ def change_password(
     payload: ChangePasswordRequest,
     current_user: CurrentUser,
     db: DbSession,
+    settings: SettingsDep,
 ) -> MessageResponse:
+    demo_access.refuse_shared(settings, current_user)
     auth_service.change_password(db, current_user.id, payload)
     return MessageResponse(message="Password changed successfully.")
 

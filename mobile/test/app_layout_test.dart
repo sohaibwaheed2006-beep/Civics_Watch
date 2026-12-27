@@ -11,6 +11,7 @@ void main() {
       '/citizen/home',
       '/citizen/reports',
       '/citizen/map',
+      '/citizen/emergency',
       '/citizen/alerts',
       '/citizen/profile',
       '/citizen/new-report',
@@ -19,16 +20,19 @@ void main() {
       '/worker/home',
       '/worker/orders',
       '/worker/map',
+      '/worker/emergency',
       '/worker/alerts',
       '/worker/profile',
       '/worker/order/11',
     ],
+    'hospital': ['/hospital/desk', '/hospital/alerts', '/hospital/profile'],
     'admin': [
       '/admin/home',
       '/admin/reports',
       '/admin/map',
       '/admin/alerts',
       '/admin/more',
+      '/admin/more/emergency',
       '/admin/more/assignments',
       '/admin/more/departments',
       '/admin/more/users',
@@ -48,7 +52,7 @@ void main() {
         expect(find.text('Try again'), findsNothing, reason: path);
         // Scroll through, so parts below the fold are laid out too.
         final lists = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down);
-        for (var i = 0; i < 6 && lists.evaluate().isNotEmpty; i++) {
+        for (var i = 0; i < 8 && lists.evaluate().isNotEmpty; i++) {
           await tester.drag(lists.first, const Offset(0, -500), warnIfMissed: false);
           await tester.pump(const Duration(milliseconds: 100));
           expect(tester.takeException(), isNull, reason: '$path, scrolled');

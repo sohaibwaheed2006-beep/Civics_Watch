@@ -31,12 +31,15 @@ export interface SosFormProps {
   chosen: NearHospital | null;
   onClearChosen: () => void;
   defaultPhone: string;
+  /** Goes to a demo hospital, not to a real one. */
+  isDemo?: boolean;
   onSent: () => void;
 }
 
 /** A call for medical help. As few taps as possible, and nothing sent by accident. */
 export const SosForm: React.FC<SosFormProps> = ({
-  place, onPlace, locate, locating, locationError, hospitals, chosen, onClearChosen, defaultPhone, onSent,
+  place, onPlace, locate, locating, locationError, hospitals, chosen, onClearChosen, defaultPhone, isDemo,
+  onSent,
 }) => {
   const refresh = useRefreshEmergency();
   const [need, setNeed] = useState<SosNeed>();
@@ -92,6 +95,15 @@ export const SosForm: React.FC<SosFormProps> = ({
       description="The nearest hospital that answers here gets it at once. If it is busy or does not answer, the next one gets it."
     >
       <div className="space-y-6">
+        {isDemo && (
+          <p className="flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden="true" />
+            <span>
+              <span className="font-semibold">This is a demo account. No real hospital gets this SOS,</span> only the demo
+              hospital, and other testers can read it. In a real emergency phone 1122.
+            </span>
+          </p>
+        )}
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-slate-700">What happened?</legend>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">

@@ -32,7 +32,7 @@ function useAlertChange(change: (id: number) => Promise<unknown>, done: string) 
 }
 
 /** Alerts the rules held back. The one thing here that waits for a person. */
-export const WaitingAlerts: React.FC<{ alerts: AdminAlert[]; accounts: number }> = ({ alerts, accounts }) => {
+export const WaitingAlerts: React.FC<{ alerts: AdminAlert[]; accounts: number; locked: boolean }> = ({ alerts, accounts, locked }) => {
   const [editing, setEditing] = useState<AdminAlert | null>(null);
   const send = useAlertChange(emergencyService.sendAlert, 'Everybody is being warned now.');
   const drop = useAlertChange(emergencyService.endAlert, 'The alert was dropped. Nobody was warned.');
@@ -52,12 +52,13 @@ export const WaitingAlerts: React.FC<{ alerts: AdminAlert[]; accounts: number }>
             <HoldButton
               onConfirm={() => send.mutate(alert.id)}
               isLoading={send.isPending}
+              disabled={locked}
               icon={<Send className="h-4 w-4" aria-hidden="true" />}
             >
               {accounts > 0 ? `Hold to send it to all accounts` : 'Hold to send it'}
             </HoldButton>
-            <Button variant="outline" onClick={() => drop.mutate(alert.id)} isLoading={drop.isPending}>Do not send it</Button>
-            <Button variant="outline" onClick={() => setEditing(alert)} leftIcon={<Pencil className="h-4 w-4" aria-hidden="true" />}>
+            <Button variant="outline" disabled={locked} onClick={() => drop.mutate(alert.id)} isLoading={drop.isPending}>Do not send it</Button>
+            <Button variant="outline" disabled={locked} onClick={() => setEditing(alert)} leftIcon={<Pencil className="h-4 w-4" aria-hidden="true" />}>
               Correct it
             </Button>
           </div>
@@ -68,7 +69,7 @@ export const WaitingAlerts: React.FC<{ alerts: AdminAlert[]; accounts: number }>
   );
 };
 
-const EmailProgress: React.FC<{ alert: AdminAlert }> = ({ alert }) => {
+const EmailProgress: React.FC<{ alert: AdminAlert; locked: boolean }> = ({ alert, locked }) => {
   const resume = useAlertChange(emergencyService.resumeEmails, 'The remaining emails go out now.');
   if (alert.emailStatus === 'off') {
     return <p className="text-xs text-slate-500">No emails. They are not set up on this server.</p>;
@@ -104,7 +105,7 @@ const EmailProgress: React.FC<{ alert: AdminAlert }> = ({ alert }) => {
       </div>
       {alert.emailProblem && <p className="text-xs text-amber-800">{alert.emailProblem}</p>}
       {isActiveAlert(alert) && (alert.emailStatus === 'stopped' || alert.emailProblem) && alert.emailStatus !== 'done' && (
-        <Button size="sm" variant="outline" onClick={() => resume.mutate(alert.id)} isLoading={resume.isPending}>
+        <Button size="sm" variant="outline" disabled={locked} onClick={() => resume.mutate(alert.id)} isLoading={resume.isPending}>
           Send the rest now
         </Button>
       )}
@@ -112,8 +113,8 @@ const EmailProgress: React.FC<{ alert: AdminAlert }> = ({ alert }) => {
   );
 };
 
-/** What was sent, how far the emails are, and a way to correct or end it. */
-export const AlertsTab: React.FC = () => {
+/** What was sent, how far the emails are, and a way to correct or end it, unless `locked`. */
+export const AlertsTab: React.FC<{ locked: boolean }> = ({ locked }) => {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<AdminAlert | null>(null);
   const end = useAlertChange(emergencyService.endAlert, 'The alert has ended. Everybody gets a notice.');
@@ -156,18 +157,19 @@ export const AlertsTab: React.FC = () => {
                   <p className="mt-2 text-xs text-slate-500">
                     Sent {formatDateTime(alert.announcedAt)}. <AlertFacts alert={alert} />
                   </p>
-                  <div className="mt-4"><EmailProgress alert={alert} /></div>
+                  <div className="mt-4"><EmailProgress alert={alert} locked={locked} /></div>
                   {active && (
                     <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={locked}
                         onClick={() => setEditing(alert)}
                         leftIcon={<Pencil className="h-3.5 w-3.5" aria-hidden="true" />}
                       >
                         Correct it
                       </Button>
-                      <HoldButton size="sm" onConfirm={() => end.mutate(alert.id)} isLoading={end.isPending}>
+                      <HoldButton size="sm" disabled={locked} onConfirm={() => end.mutate(alert.id)} isLoading={end.isPending}>
                         Hold to end the alert
                       </HoldButton>
                     </div>

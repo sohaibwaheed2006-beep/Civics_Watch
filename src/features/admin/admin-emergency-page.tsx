@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Hospital, KeyRound, Mail, Megaphone, Power, Radio, Siren } from 'lucide-react';
+import { Hospital, KeyRound, Mail, Megaphone, Power, Radio, ShieldAlert, Siren } from 'lucide-react';
+import { useAuth } from '@/hooks/use-auth';
 import { EMERGENCY_KEY, useEmergencyNow, useRefreshEmergency } from '@/hooks/use-emergency';
 import { useToast } from '@/hooks/use-toast';
 import { emergencyService } from '@/services/emergency-service';
 import { parseApiError } from '@/lib/api-errors';
+import { isDemoAccount } from '@/lib/demo-accounts';
 import { kindDetails, KINDS, SOURCE_NAMES } from '@/lib/emergency';
 import { formatRelativeTime } from '@/lib/formatters';
 import { profilePath } from '@/lib/navigation';
@@ -57,7 +59,7 @@ const AutomaticSystem: React.FC<{ status: EmergencyStatus }> = ({ status }) => {
           label={status.autoAlerts ? 'Alerts go out by themselves' : 'Alerts wait for you'}
           showLabel
           checked={status.autoAlerts}
-          disabled={change.isPending}
+          disabled={change.isPending || status.needsOwnPassword}
           onChange={(on) => (on ? change.mutate(true) : setPausing(true))}
         />
       }
@@ -161,6 +163,20 @@ const PracticeCard: React.FC = () => {
   );
 };
 
+/** Everybody can sign in as the demo administrator, so what reaches real people is closed to it. */
+const DemoAdministrator: React.FC = () => (
+  <section className="flex gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-900">
+    <ShieldAlert className="h-6 w-6 shrink-0 text-amber-600" aria-hidden="true" />
+    <div className="min-w-0">
+      <h2 className="text-base font-bold">You are the demo administrator</h2>
+      <p className="mt-1 text-sm leading-relaxed">
+        Look at everything, and handle the SOS calls of demo accounts. Alerts to everybody, hospitals and the switch below
+        need a real administrator.
+      </p>
+    </div>
+  </section>
+);
+
 const OwnPasswordFirst: React.FC = () => (
   <section className="flex flex-col gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-900 sm:flex-row sm:items-center">
     <KeyRound className="h-6 w-6 shrink-0 text-amber-600" aria-hidden="true" />
@@ -176,6 +192,7 @@ const OwnPasswordFirst: React.FC = () => (
 );
 
 export const AdminEmergencyPage: React.FC = () => {
+  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [warning, setWarning] = useState(false);
   const { data: now } = useEmergencyNow();
@@ -216,8 +233,8 @@ export const AdminEmergencyPage: React.FC = () => {
         >
           {status && (
             <div className="space-y-6">
-              {locked && <OwnPasswordFirst />}
-              <WaitingAlerts alerts={status.waiting} accounts={status.emailAccounts} />
+              {locked && (isDemoAccount(user) ? <DemoAdministrator /> : <OwnPasswordFirst />)}
+              <WaitingAlerts alerts={status.waiting} accounts={status.emailAccounts} locked={locked} />
               <div className={STATS_GRID}>
                 <StatCard label="Active alerts" value={now?.alerts.length ?? '–'} icon={Megaphone} tone={now?.alerts.length ? 'rose' : 'slate'} href="?tab=alerts" />
                 <StatCard label="SOS without an answer" value={now?.openCalls ?? '–'} icon={Siren} tone={now?.openCalls ? 'rose' : 'slate'} href="?tab=sos" />
@@ -244,7 +261,13 @@ export const AdminEmergencyPage: React.FC = () => {
           ]}
         />
         <TabPanel group="Emergency" value={tab}>
-          {tab === 'alerts' ? <AlertsTab /> : tab === 'sos' ? <SosBoard viewer="admin" /> : <HospitalsTab />}
+          {tab === 'alerts' ? (
+            <AlertsTab locked={locked} />
+          ) : tab === 'sos' ? (
+            <SosBoard viewer="admin" />
+          ) : (
+            <HospitalsTab locked={locked} />
+          )}
         </TabPanel>
       </div>
 

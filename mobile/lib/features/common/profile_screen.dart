@@ -69,7 +69,7 @@ class ProfileHeaderCard extends StatelessWidget {
                       style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                     const SizedBox(height: 7),
-                    RoleBadge(user.role, dense: true),
+                    RoleBadge(user, dense: true),
                   ],
                 ),
               ),
@@ -78,7 +78,10 @@ class ProfileHeaderCard extends StatelessWidget {
           const SizedBox(height: 14),
           const Divider(),
           const SizedBox(height: 6),
-          if (user.role == Role.worker) _DepartmentRow(departmentId: user.departmentId),
+          if (user.isHospitalStaff)
+            InfoRow(icon: Icons.local_hospital_outlined, label: 'Hospital', value: user.hospitalName ?? 'Not recorded')
+          else if (user.role == Role.worker)
+            _DepartmentRow(departmentId: user.departmentId),
           InfoRow(icon: Icons.phone_outlined, label: 'Phone', value: user.phone ?? 'Not recorded'),
           InfoRow(icon: Icons.event_outlined, label: 'Member since', value: formatDate(user.createdAt)),
         ],

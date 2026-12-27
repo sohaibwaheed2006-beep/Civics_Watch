@@ -255,6 +255,17 @@ void main() {
       expect(authRedirect(status: AuthStatus.signedIn, role: Role.worker, location: '/worker/order/3'), isNull);
       expect(authRedirect(status: AuthStatus.signedIn, role: Role.admin, location: '/admin/more/users'), isNull);
     });
+
+    test('hospital staff have their own pages, and nobody else gets there', () {
+      String? go(Role role, String location, {bool isHospital = false}) =>
+          authRedirect(status: AuthStatus.signedIn, role: role, isHospital: isHospital, location: location);
+      expect(go(Role.worker, '/login', isHospital: true), '/hospital/desk');
+      expect(go(Role.worker, '/hospital/desk', isHospital: true), isNull);
+      expect(go(Role.worker, '/worker/home', isHospital: true), '/hospital/desk');
+      expect(go(Role.worker, '/hospital/desk'), '/worker/home');
+      expect(go(Role.citizen, '/hospital/desk'), '/citizen/home');
+      expect(go(Role.admin, '/hospital/desk'), '/admin/home');
+    });
   });
 
   test('server URL normalisation', () {

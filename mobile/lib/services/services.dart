@@ -4,6 +4,7 @@ import 'analytics_service.dart';
 import 'auth_service.dart';
 import 'bonus_service.dart';
 import 'department_service.dart';
+import 'emergency_service.dart';
 import 'geocoding_service.dart';
 import 'notification_service.dart';
 import 'report_service.dart';
@@ -17,6 +18,7 @@ class Services {
       reports = ReportService(api),
       users = UserService(api),
       departments = DepartmentService(api),
+      emergency = EmergencyService(api),
       notifications = NotificationService(api),
       analytics = AnalyticsService(api),
       ai = AiService(api),
@@ -29,6 +31,7 @@ class Services {
   final ReportService reports;
   final UserService users;
   final DepartmentService departments;
+  final EmergencyService emergency;
   final NotificationService notifications;
   final AnalyticsService analytics;
   final AiService ai;

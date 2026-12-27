@@ -46,10 +46,12 @@ Future<String?> askForNote(
   required String action,
   String label = 'Note (optional)',
   bool hold = false,
+  int maxLength = 1000,
 }) => showModalBottomSheet<String>(
   context: context,
   isScrollControlled: true,
-  builder: (_) => _NoteSheet(title: title, message: message, action: action, label: label, hold: hold),
+  builder: (_) =>
+      _NoteSheet(title: title, message: message, action: action, label: label, hold: hold, maxLength: maxLength),
 );
 
 class _NoteSheet extends StatefulWidget {
@@ -59,12 +61,14 @@ class _NoteSheet extends StatefulWidget {
     required this.action,
     required this.label,
     required this.hold,
+    required this.maxLength,
   });
   final String title;
   final String message;
   final String action;
   final String label;
   final bool hold;
+  final int maxLength;
 
   @override
   State<_NoteSheet> createState() => _NoteSheetState();
@@ -88,7 +92,7 @@ class _NoteSheetState extends State<_NoteSheet> {
     children: [
       TextField(
         controller: _note,
-        maxLength: 1000,
+        maxLength: widget.maxLength,
         minLines: 2,
         maxLines: 4,
         textCapitalization: TextCapitalization.sentences,

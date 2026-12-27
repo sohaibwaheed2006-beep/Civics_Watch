@@ -81,12 +81,14 @@ class CategoryPill extends StatelessWidget {
 }
 
 class RoleBadge extends StatelessWidget {
-  const RoleBadge(this.role, {super.key, this.dense = false});
-  final Role role;
+  const RoleBadge(this.user, {super.key, this.dense = false});
+  final User user;
   final bool dense;
 
   @override
-  Widget build(BuildContext context) => Pill(label: role.label, color: role.color, icon: role.icon, dense: dense);
+  Widget build(BuildContext context) => user.isHospitalStaff
+      ? Pill(label: 'Hospital staff', color: AppColors.sky, icon: Icons.local_hospital_outlined, dense: dense)
+      : Pill(label: user.role.label, color: user.role.color, icon: user.role.icon, dense: dense);
 }
 
 /// A rounded square with an icon on a tint of its colour.

@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { CallRing } from '@/components/emergency/call-ring';
+import { Header } from '@/components/layout/header';
 import { Sidebar } from '@/components/layout/sidebar';
 import { AdminDashboard } from '@/features/admin/admin-dashboard';
 import { AdminEmergencyPage } from '@/features/admin/admin-emergency-page';
@@ -112,6 +113,33 @@ describe('who sees what', () => {
   it('dials the first number only', () => {
     expect(telHref('042-3666 1216; 0300 1234567')).toBe('tel:04236661216');
     expect(telHref('+92 (42) 3666 1216')).toBe('tel:+924236661216');
+  });
+});
+
+describe('demo accounts', () => {
+  const stranger = person({ email: 'ahmed@city.gov.pk' });
+
+  it('warns testers that no real hospital gets their SOS', async () => {
+    now();
+    for (const someone of [citizen, stranger]) {
+      user = someone;
+      const { unmount } = open(<CitizenEmergencyPage />);
+      await screen.findByText('What happened?');
+      expect(screen.queryAllByText(/no real hospital gets this sos/i)).toHaveLength(someone === citizen ? 1 : 0);
+      unmount();
+    }
+  });
+
+  it('offers to change between them only to somebody who uses one', async () => {
+    vi.spyOn(notificationService, 'getNotifications').mockResolvedValue([]);
+    for (const someone of [citizen, stranger]) {
+      user = someone;
+      const { unmount } = open(<Header onToggleSidebar={vi.fn()} onOpenMobileMenu={vi.fn()} />);
+      await userEvent.click(screen.getByRole('button', { name: /account menu/i }));
+      expect(await screen.findByText('Sign Out')).toBeInTheDocument();
+      expect(screen.queryAllByRole('group', { name: /switch account/i })).toHaveLength(someone === citizen ? 1 : 0);
+      unmount();
+    }
   });
 });
 
@@ -344,7 +372,26 @@ describe('AdminEmergencyPage', () => {
     await waitFor(() => expect(send.mock.calls[0]?.[0]).toBe(5));
   });
 
+  it('tells the demo administrator what is closed to everybody', async () => {
+    status({ needsOwnPassword: true });
+    open(<AdminEmergencyPage />, '/admin/emergency?tab=sos');
+    expect(await screen.findByText('You are the demo administrator')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /change my password/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /warn everybody by hand/i })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: /alerts go out by themselves/i })).toBeDisabled();
+    expect(await screen.findByText('Nobody is waiting for help')).toBeInTheDocument();
+  });
+
+  it('shows the demo administrator a running alert without a way to end it', async () => {
+    status({ needsOwnPassword: true });
+    vi.spyOn(emergencyService, 'getAdminAlerts').mockResolvedValue(page([adminAlert()]));
+    open(<AdminEmergencyPage />, '/admin/emergency?tab=alerts');
+    expect(await screen.findByRole('button', { name: /hold to end the alert/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /correct it/i })).toBeDisabled();
+  });
+
   it('says why it is locked while the example password is in use', async () => {
+    user = person({ role: 'admin', email: 'boss@city.gov.pk' });
     status({ needsOwnPassword: true });
     vi.spyOn(emergencyService, 'getCalls').mockRejectedValue(
       new AxiosError('Forbidden', undefined, undefined, null, {

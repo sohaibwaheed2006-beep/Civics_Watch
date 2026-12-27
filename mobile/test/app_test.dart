@@ -7,7 +7,10 @@ import 'app_harness.dart';
 void main() {
   testWidgets('signed out: opens on the sign-in screen and validates the form', (tester) async {
     await pumpApp(tester);
-    expect(find.text('Demo accounts'), findsOneWidget);
+    expect(find.text('Just looking? Try a demo account'), findsOneWidget);
+    for (final role in ['Citizen', 'Admin', 'Worker', 'Hospital']) {
+      expect(find.widgetWithText(OutlinedButton, role), findsOneWidget);
+    }
     await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
     await tester.pump();
     expect(find.text('Enter your email address.'), findsOneWidget);

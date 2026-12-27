@@ -11,6 +11,7 @@ import '../../ui/theme.dart';
 import '../../ui/widgets/async_loader.dart';
 import '../../ui/widgets/common.dart';
 import '../../ui/widgets/report_tile.dart';
+import '../emergency/alert_parts.dart';
 
 class _AdminHomeData {
   const _AdminHomeData({required this.analytics, required this.unassigned, required this.priority});
@@ -92,6 +93,8 @@ class _AdminHomeScreenState extends State<AdminHomeScreen> {
                     ],
                   ),
                 ),
+                const SizedBox(height: 12),
+                const SosLine(),
                 const SizedBox(height: 14),
                 KpiGrid(
                   children: [

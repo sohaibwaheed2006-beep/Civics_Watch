@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'features/admin/admin_analytics_screen.dart';
 import 'features/admin/admin_assignments_screen.dart';
 import 'features/admin/admin_departments_screen.dart';
+import 'features/admin/admin_emergency_screen.dart';
 import 'features/admin/admin_home_screen.dart';
 import 'features/admin/admin_more_screen.dart';
 import 'features/admin/admin_report_detail_screen.dart';
@@ -21,6 +22,9 @@ import 'features/common/map_screen.dart';
 import 'features/common/notifications_screen.dart';
 import 'features/common/profile_screen.dart';
 import 'features/common/report_parts.dart';
+import 'features/emergency/citizen_emergency_screen.dart';
+import 'features/emergency/hospital_desk_screen.dart';
+import 'features/emergency/worker_emergency_screen.dart';
 import 'features/shell/role_shell.dart';
 import 'features/worker/worker_home_screen.dart';
 import 'features/worker/worker_order_detail_screen.dart';
@@ -35,14 +39,21 @@ const _publicPaths = {'/login', '/register', '/forgot-password', '/reset-passwor
 
 /// Where a request for [location] should go, given the session. Pure, so it
 /// is unit-tested directly.
-String? authRedirect({required AuthStatus status, required Role? role, required String location}) {
+String? authRedirect({
+  required AuthStatus status,
+  required Role? role,
+  bool isHospital = false,
+  required String location,
+}) {
   if (status == AuthStatus.unknown) return location == '/splash' ? null : '/splash';
   if (status == AuthStatus.signedOut || role == null) {
     return _publicPaths.contains(location) ? null : '/login';
   }
   // Signed in: public pages, the splash and other roles' areas go home.
-  if (location == '/splash' || location == '/' || _publicPaths.contains(location)) return role.homePath;
-  if (!location.startsWith(role.pathPrefix)) return role.homePath;
+  final home = isHospital ? '/hospital/desk' : role.homePath;
+  final area = isHospital ? '/hospital' : role.pathPrefix;
+  if (location == '/splash' || location == '/' || _publicPaths.contains(location)) return home;
+  if (!location.startsWith(area)) return home;
   return null;
 }
 
@@ -72,8 +83,12 @@ GoRouter buildRouter(AuthController auth) {
     navigatorKey: rootKey,
     initialLocation: '/splash',
     refreshListenable: auth,
-    redirect: (context, state) =>
-        authRedirect(status: auth.status, role: auth.user?.role, location: state.matchedLocation),
+    redirect: (context, state) => authRedirect(
+      status: auth.status,
+      role: auth.user?.role,
+      isHospital: auth.user?.isHospitalStaff ?? false,
+      location: state.matchedLocation,
+    ),
     routes: [
       GoRoute(path: '/', redirect: (_, _) => '/splash'),
       GoRoute(path: '/splash', builder: (_, _) => const SplashScreen()),
@@ -90,11 +105,12 @@ GoRouter buildRouter(AuthController auth) {
 
       // --- Citizen ---------------------------------------------------------
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => RoleShell(shell: shell, role: Role.citizen),
+        builder: (_, _, shell) => RoleShell(shell: shell, tabs: kShellTabs[Role.citizen]!),
         branches: [
           StatefulShellBranch(routes: [tab('/citizen/home', const CitizenHomeScreen())]),
           StatefulShellBranch(routes: [list('/citizen/reports', (view) => CitizenReportsScreen(view: view))]),
           StatefulShellBranch(routes: [tab('/citizen/map', const MapScreen())]),
+          StatefulShellBranch(routes: [tab('/citizen/emergency', const CitizenEmergencyScreen())]),
           StatefulShellBranch(routes: [tab('/citizen/alerts', const NotificationsScreen())]),
           StatefulShellBranch(routes: [tab('/citizen/profile', const ProfileScreen())]),
         ],
@@ -115,11 +131,12 @@ GoRouter buildRouter(AuthController auth) {
 
       // --- Field worker ----------------------------------------------------
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => RoleShell(shell: shell, role: Role.worker),
+        builder: (_, _, shell) => RoleShell(shell: shell, tabs: kShellTabs[Role.worker]!),
         branches: [
           StatefulShellBranch(routes: [tab('/worker/home', const WorkerHomeScreen())]),
           StatefulShellBranch(routes: [list('/worker/orders', (view) => WorkerOrdersScreen(view: view))]),
           StatefulShellBranch(routes: [tab('/worker/map', const MapScreen())]),
+          StatefulShellBranch(routes: [tab('/worker/emergency', const WorkerEmergencyScreen())]),
           StatefulShellBranch(routes: [tab('/worker/alerts', const NotificationsScreen())]),
           StatefulShellBranch(routes: [tab('/worker/profile', const ProfileScreen())]),
         ],
@@ -130,9 +147,19 @@ GoRouter buildRouter(AuthController auth) {
         builder: (_, state) => detail(state, (id) => WorkerOrderDetailScreen(id: id)),
       ),
 
+      // --- Hospital staff --------------------------------------------------
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => RoleShell(shell: shell, tabs: kHospitalTabs),
+        branches: [
+          StatefulShellBranch(routes: [tab('/hospital/desk', const HospitalDeskScreen())]),
+          StatefulShellBranch(routes: [tab('/hospital/alerts', const NotificationsScreen())]),
+          StatefulShellBranch(routes: [tab('/hospital/profile', const ProfileScreen())]),
+        ],
+      ),
+
       // --- Administrator ---------------------------------------------------
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => RoleShell(shell: shell, role: Role.admin),
+        builder: (_, _, shell) => RoleShell(shell: shell, tabs: kShellTabs[Role.admin]!),
         branches: [
           StatefulShellBranch(routes: [tab('/admin/home', const AdminHomeScreen())]),
           StatefulShellBranch(routes: [list('/admin/reports', (view) => AdminReportsScreen(view: view))]),
@@ -144,6 +171,7 @@ GoRouter buildRouter(AuthController auth) {
                 '/admin/more',
                 const AdminMoreScreen(),
                 routes: [
+                  GoRoute(path: 'emergency', builder: (_, _) => const AdminEmergencyScreen()),
                   GoRoute(path: 'assignments', builder: (_, _) => const AdminAssignmentsScreen()),
                   GoRoute(path: 'departments', builder: (_, _) => const AdminDepartmentsScreen()),
                   GoRoute(path: 'users', builder: (_, _) => const AdminUsersScreen()),

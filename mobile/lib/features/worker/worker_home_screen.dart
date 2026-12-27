@@ -18,6 +18,7 @@ import '../../ui/widgets/hero_card.dart';
 import '../../ui/widgets/maps.dart';
 import '../../ui/widgets/net_image.dart';
 import '../../ui/widgets/skeleton.dart';
+import '../emergency/alert_parts.dart';
 
 class _WorkerHomeData {
   const _WorkerHomeData(this.orders, this.departmentName);
@@ -117,7 +118,9 @@ class _WorkerHomeScreenState extends State<WorkerHomeScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                const SosLine(),
+                const SizedBox(height: 14),
                 KpiGrid(
                   children: [
                     KpiTile(

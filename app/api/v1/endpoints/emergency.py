@@ -69,14 +69,20 @@ def _checked_admin(admin: AdminUser, settings: SettingsDep) -> User:
 
 
 def _checked_user(user: CurrentUser, settings: SettingsDep) -> User:
-    if UserRole(user.role) == UserRole.ADMIN:
+    # The demo administrator only ever sees the calls of demo accounts.
+    if UserRole(user.role) == UserRole.ADMIN and not user.is_demo:
         emergency_service.require_own_password(settings, user)
     return user
+
+
+def _checked_call_admin(admin: AdminUser, settings: SettingsDep) -> User:
+    return _checked_user(admin, settings)
 
 
 EmergencyAdmin = Annotated[User, Depends(_checked_admin)]
 #: Anybody signed in, for the endpoints that show or change calls for help.
 CallUser = Annotated[User, Depends(_checked_user)]
+CallAdmin = Annotated[User, Depends(_checked_call_admin)]
 AlertId = Annotated[int, Path(ge=1)]
 CallId = Annotated[int, Path(ge=1)]
 
@@ -190,7 +196,10 @@ def get_status(db: DbSession, admin: AdminUser, settings: SettingsDep) -> Emerge
             select(func.count(Hospital.id)).where(Hospital.is_active.is_(True))
         )
         or 0,
-        connected_hospitals=len(sos_service.connected_ids(db)),
+        # Online, the demo hospital helps nobody.
+        connected_hospitals=len(
+            sos_service.connected_ids(db, demo=settings.practice_alerts_allowed)
+        ),
         practice_allowed=settings.practice_alerts_allowed,
         needs_own_password=emergency_service.is_locked(settings, admin),
         answer_minutes=settings.SOS_ANSWER_MINUTES,
@@ -354,7 +363,7 @@ def nearby_hospitals(
     return [
         _read_near(hospital, away, answers)
         for hospital, away, answers in sos_service.nearby_hospitals(
-            db, latitude=latitude, longitude=longitude, limit=limit
+            db, latitude=latitude, longitude=longitude, limit=limit, demo=user.is_demo
         )
     ]
 
@@ -505,7 +514,7 @@ def pass_on_sos(db: DbSession, user: CallUser, call_id: CallId) -> MessageRespon
 )
 def assign_sos(
     db: DbSession,
-    admin: EmergencyAdmin,
+    admin: CallAdmin,
     settings: SettingsDep,
     call_id: CallId,
     payload: SosAssign,

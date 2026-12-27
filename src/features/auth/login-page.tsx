@@ -123,7 +123,8 @@ export const LoginPage: React.FC = () => {
 
         {SHOW_DEMO_ACCOUNTS && (
           <div className="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:bg-black/20">
-            <p className="mb-2.5 font-semibold text-slate-800">Demo accounts: pick one to fill in the form</p>
+            <p className="font-semibold text-slate-800">Just looking? Try a demo account</p>
+            <p className="mb-2.5 mt-0.5 text-slate-500">Pick a role, then press Sign In.</p>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {DEMO_ACCOUNTS.map(({ icon: Icon, label, email }) => (
                 <button

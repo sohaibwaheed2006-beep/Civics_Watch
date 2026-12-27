@@ -103,6 +103,38 @@ void main() {
     print('worker #${user.id} (dept ${user.departmentId}): ${queue.totalItems} orders');
   }, skip: skip);
 
+  test('emergency: what every role reads', () async {
+    final (citizen, _) = await signIn('citizen@example.com');
+    final now = await citizen.emergency.now();
+    final alerts = await citizen.emergency.alerts();
+    final nearby = await citizen.emergency.nearbyHospitals(31.52, 74.35);
+    final mine = await citizen.emergency.calls(open: false);
+    expect(now.openCalls, 0);
+    expect(nearby, isNotEmpty);
+    expect(nearby.map((h) => h.distanceKm).toList(), nearby.map((h) => h.distanceKm).toList()..sort());
+
+    final (hospital, staff) = await signIn('hospital@example.com');
+    expect(staff.isHospitalStaff, isTrue);
+    expect(staff.hospitalName, isNotEmpty);
+    final desk = await hospital.emergency.calls(open: true);
+
+    final (admin, _) = await signIn('admin@example.com');
+    final status = await admin.emergency.status();
+    final sent = await admin.emergency.adminAlerts();
+    final connected = await admin.emergency.hospitals(connected: true);
+    final found = await admin.emergency.hospitals(search: 'lahore');
+    expect(status.sources, hasLength(3));
+    expect(connected.items.every((h) => h.staffCount > 0), isTrue);
+    expect(found.totalItems, greaterThan(0));
+    expect((await admin.users.workers()).any((w) => w.isHospitalStaff), isFalse);
+    // ignore: avoid_print
+    print(
+      'emergency: ${now.alerts.length} running, ${alerts.totalItems} alerts, ${sent.totalItems} for the admin, '
+      '${nearby.length} hospitals near Lahore, ${mine.totalItems} earlier calls, ${desk.totalItems} at the desk, '
+      '${connected.totalItems} connected, ${found.totalItems} found, locked ${status.needsOwnPassword}',
+    );
+  }, skip: skip);
+
   // Real AI: sends the web app's sample photos through the app's own photo
   // analysis. POST /ai/vision/analyze stores nothing, but each photo is one
   // Gemini call on the backend's key.

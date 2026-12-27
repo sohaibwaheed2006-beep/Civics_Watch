@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/auth_controller.dart';
+import '../../state/emergency_state.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/common.dart';
 
@@ -10,6 +11,7 @@ class AdminMoreScreen extends StatelessWidget {
   const AdminMoreScreen({super.key});
 
   static const _entries = [
+    ('Emergency Control', 'Disaster alerts, SOS calls and hospitals', Icons.sos, AppColors.rose, 'emergency'),
     (
       'Dispatch & assignments',
       'Active work orders, workload and deadlines',
@@ -24,7 +26,7 @@ class AdminMoreScreen extends StatelessWidget {
       AppColors.indigo,
       'departments',
     ),
-    ('Users', 'Citizens, field workers and administrators', Icons.group_outlined, AppColors.teal, 'users'),
+    ('Users', 'Citizens, workers, hospital staff and administrators', Icons.group_outlined, AppColors.teal, 'users'),
     (
       'Analytics',
       'Volumes, resolution times and on-time repairs',
@@ -38,6 +40,7 @@ class AdminMoreScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthController>().user;
+    final waiting = context.select((EmergencyState e) => e.waiting);
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Administration')),
@@ -51,7 +54,7 @@ class AdminMoreScreen extends StatelessWidget {
                 leading: UserAvatar(name: user.fullName, role: user.role, radius: 22),
                 title: Text(user.fullName),
                 subtitle: Text(user.email, maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: RoleBadge(user.role, dense: true),
+                trailing: RoleBadge(user, dense: true),
               ),
             ),
             const SizedBox(height: 14),
@@ -64,7 +67,14 @@ class AdminMoreScreen extends StatelessWidget {
                 leading: IconTile(icon, color: color),
                 title: Text(title),
                 subtitle: Text(subtitle, style: theme.textTheme.bodySmall),
-                trailing: const Icon(Icons.chevron_right),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    if (path == 'emergency' && waiting > 0) Badge(label: Text('$waiting')),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
                 onTap: () => context.go('/admin/more/$path'),
               ),
             ),

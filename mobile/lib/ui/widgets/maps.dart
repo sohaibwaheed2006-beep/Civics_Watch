@@ -261,8 +261,11 @@ class LocationPicker extends StatefulWidget {
     required this.fallbackCenter,
     this.fallbackZoom = 13,
     this.height = 280,
+    this.pins = const [],
   });
 
+  /// More to see on the map, under the person's own pin.
+  final List<Marker> pins;
   final LatLng? value;
   final ValueChanged<LatLng> onChanged;
   final LatLng fallbackCenter;
@@ -324,6 +327,7 @@ class _LocationPickerState extends State<LocationPicker> {
                   ),
                   children: [
                     osmTileLayer(),
+                    if (widget.pins.isNotEmpty) MarkerLayer(markers: widget.pins),
                     if (value != null)
                       MarkerLayer(
                         markers: [

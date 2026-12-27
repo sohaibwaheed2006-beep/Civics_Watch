@@ -5,6 +5,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { EMERGENCY_KEY, useEmergencyNow } from '@/hooks/use-emergency';
 import { useMyLocation } from '@/hooks/use-my-location';
 import { emergencyService } from '@/services/emergency-service';
+import { isDemoAccount } from '@/lib/demo-accounts';
 import { inShort, SOS_STATUS_DETAILS } from '@/lib/emergency';
 import { formatDateTime } from '@/lib/formatters';
 import { NearHospital } from '@/types/emergency';
@@ -96,6 +97,7 @@ export const CitizenEmergencyPage: React.FC = () => {
                     chosen={chosen}
                     onClearChosen={() => setChosen(null)}
                     defaultPhone={user?.phone ?? ''}
+                    isDemo={isDemoAccount(user)}
                     onSent={showForm}
                   />
                 )}

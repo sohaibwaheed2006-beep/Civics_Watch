@@ -27,6 +27,17 @@ Future<LatLng?> currentLocation() async {
   }
 }
 
+/// The place at once when the person allowed it before. Never asks.
+Future<LatLng?> locationIfAllowed() async {
+  try {
+    final permission = await Geolocator.checkPermission();
+    final allowed = permission == LocationPermission.always || permission == LocationPermission.whileInUse;
+    return allowed ? await currentLocation() : null;
+  } catch (_) {
+    return null;
+  }
+}
+
 class PhotoPickResult {
   const PhotoPickResult.photo(PickedPhoto this.photo) : error = null;
   const PhotoPickResult.error(String this.error) : photo = null;

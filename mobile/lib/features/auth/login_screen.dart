@@ -20,6 +20,18 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
+/// The same accounts as on the website (src/lib/demo-accounts.ts), two to a row.
+const _demoAccounts = [
+  [
+    ('Citizen', 'citizen@example.com', Icons.person_outline),
+    ('Admin', 'admin@example.com', Icons.admin_panel_settings_outlined),
+  ],
+  [
+    ('Worker', 'worker@example.com', Icons.engineering_outlined),
+    ('Hospital', 'hospital@example.com', Icons.local_hospital_outlined),
+  ],
+];
+
 class _LoginScreenState extends State<LoginScreen> {
   final _form = GlobalKey<FormState>();
   late final _email = TextEditingController(text: widget.prefillEmail ?? '');
@@ -163,36 +175,34 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Icon(Icons.group_outlined, size: 17, color: theme.colorScheme.primary),
                     const SizedBox(width: 7),
-                    Text('Demo accounts', style: theme.textTheme.titleSmall),
+                    Expanded(child: Text('Just looking? Try a demo account', style: theme.textTheme.titleSmall)),
                   ],
                 ),
                 const SizedBox(height: 2),
-                Text('Tap one to sign in and look around.', style: muted),
+                Text('Tap a role to sign in and look around.', style: muted),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    for (final (label, email, icon) in const [
-                      ('Citizen', 'citizen@example.com', Icons.person_outline),
-                      ('Admin', 'admin@example.com', Icons.admin_panel_settings_outlined),
-                      ('Worker', 'worker@example.com', Icons.engineering_outlined),
-                    ]) ...[
-                      if (label != 'Citizen') const SizedBox(width: 8),
-                      Expanded(
-                        child: OutlinedButton(
-                          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
-                          onPressed: _submitting ? null : () => _useDemo(email),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [Icon(icon, size: 17), const SizedBox(width: 6), Text(label)],
+                for (final (i, pair) in _demoAccounts.indexed) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  Row(
+                    spacing: 8,
+                    children: [
+                      for (final (label, email, icon) in pair)
+                        Expanded(
+                          child: OutlinedButton(
+                            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 6)),
+                            onPressed: _submitting ? null : () => _useDemo(email),
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [Icon(icon, size: 17), const SizedBox(width: 6), Text(label)],
+                              ),
                             ),
                           ),
                         ),
-                      ),
                     ],
-                  ],
-                ),
+                  ),
+                ],
               ],
             ],
           ),

@@ -7,6 +7,10 @@ that happens without a person deciding.
 
 Only a hospital with a staff account ("connected") can get a call. The others
 are on the map with their phone numbers.
+
+Demo accounts are open to everybody, so the two worlds never meet: a real
+person's call only goes to real staff, and a tester's call only to demo staff.
+The same holds for who can see a call, administrators included.
 """
 
 from __future__ import annotations
@@ -15,7 +19,7 @@ import math
 from datetime import datetime, timedelta
 from typing import Sequence
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, not_, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -37,7 +41,7 @@ from app.core.exceptions import (
 from app.core.logging import get_logger
 from app.db.base import utcnow
 from app.models.emergency import Hospital, SosEvent, SosRequest
-from app.models.user import User
+from app.models.user import DEMO_DOMAIN, User
 from app.services import emergency_ai, emergency_service, notification_service
 from app.services.emergency_feeds import distance_km
 
@@ -68,6 +72,8 @@ _REACH_KM = 150
 #: A call already waiting at a hospital counts like this many extra km.
 _KM_PER_OPEN_CALL = 5
 _CALLS_PER_HOUR = 5
+#: Start of ``Hospital.source_ref`` for hospitals that do not exist.
+DEMO_REF = "demo:"
 
 
 # ---------------------------------------------------------------------------
@@ -81,23 +87,37 @@ def _is_staff():
     )
 
 
-def connected_ids(db: Session) -> set[int]:
-    """Hospitals that have somebody to answer."""
+#: Not the hospital that exists only for trying the app out.
+_IS_REAL = or_(
+    Hospital.source_ref.is_(None), not_(Hospital.source_ref.startswith(DEMO_REF))
+)
+
+
+def _is_demo_staff():
+    return User.email.endswith(DEMO_DOMAIN)
+
+
+def connected_ids(db: Session, *, demo: bool) -> set[int]:
+    """Hospitals that have somebody to answer a real person, or a tester."""
     return set(
         db.scalars(
             select(Hospital.id)
             .join(User, User.hospital_id == Hospital.id)
-            .where(Hospital.is_active.is_(True), _is_staff())
+            .where(
+                Hospital.is_active.is_(True),
+                _is_staff(),
+                _is_demo_staff() if demo else and_(not_(_is_demo_staff()), _IS_REAL),
+            )
             .distinct()
         )
     )
 
 
 def nearby_hospitals(
-    db: Session, *, latitude: float, longitude: float, limit: int
+    db: Session, *, latitude: float, longitude: float, limit: int, demo: bool
 ) -> list[tuple[Hospital, float, bool]]:
     """Nearest hospitals first, as (hospital, km, answers here)."""
-    connected = connected_ids(db)
+    connected = connected_ids(db, demo=demo)
     found: list[tuple[Hospital, float, bool]] = []
     for reach in (15, 60, _REACH_KM):
         north = reach / 111
@@ -113,7 +133,10 @@ def nearby_hospitals(
                 hospital.id in connected,
             )
             for hospital in db.scalars(
-                select(Hospital).where(Hospital.is_active.is_(True), box)
+                # Somebody in need must not be sent to a place that does not exist.
+                select(Hospital).where(
+                    Hospital.is_active.is_(True), box, *([] if demo else [_IS_REAL])
+                )
             )
         ]
         if len(found) >= limit:
@@ -137,7 +160,13 @@ def _by_distance(
         (hospital, distance_km(latitude, longitude, hospital.latitude, hospital.longitude))
         for hospital in hospitals
     ]
-    return sorted((row for row in rows if row[1] <= _REACH_KM), key=lambda row: row[1])
+    near = [
+        # Testers sit anywhere in the country.
+        row
+        for row in rows
+        if row[1] <= _REACH_KM or (row[0].source_ref or "").startswith(DEMO_REF)
+    ]
+    return sorted(near, key=lambda row: row[1])
 
 
 def _open_calls_by(db: Session, column) -> dict[int, int]:
@@ -153,7 +182,10 @@ def _best_hospital(db: Session, call: SosRequest, skip: set[int]) -> Hospital | 
     """The nearest one that answers, unless it already has much to do."""
     load = _open_calls_by(db, SosRequest.hospital_id)
     choices = _by_distance(
-        db, call.latitude, call.longitude, connected_ids(db) - skip
+        db,
+        call.latitude,
+        call.longitude,
+        connected_ids(db, demo=call.citizen.is_demo) - skip,
     )
     if not choices:
         return None
@@ -162,9 +194,16 @@ def _best_hospital(db: Session, call: SosRequest, skip: set[int]) -> Hospital | 
     )[0]
 
 
-def _staff_of(db: Session, hospital_id: int) -> Sequence[User]:
+def _staff_of(db: Session, call: SosRequest, hospital_id: int) -> Sequence[User]:
+    is_demo = _is_demo_staff()
     return db.scalars(
-        select(User).where(_is_staff(), User.hospital_id == hospital_id).order_by(User.id)
+        select(User)
+        .where(
+            _is_staff(),
+            User.hospital_id == hospital_id,
+            is_demo if call.citizen.is_demo else not_(is_demo),
+        )
+        .order_by(User.id)
     ).all()
 
 
@@ -172,10 +211,12 @@ def _staff_of(db: Session, hospital_id: int) -> Sequence[User]:
 # Reading
 # ---------------------------------------------------------------------------
 def _may_see(user: User, call: SosRequest) -> bool:
-    role = UserRole(user.role)
-    if role == UserRole.ADMIN or call.citizen_id == user.id:
+    if call.citizen_id == user.id:
         return True
-    return (
+    if call.citizen.is_demo != user.is_demo:
+        return False
+    role = UserRole(user.role)
+    return role == UserRole.ADMIN or (
         role == UserRole.WORKER
         and user.hospital_id is not None
         and call.hospital_id == user.hospital_id
@@ -204,21 +245,22 @@ def my_open_call(db: Session, user: User) -> SosRequest | None:
 
 def _visible_to(user: User):
     role = UserRole(user.role)
+    if role == UserRole.CITIZEN:
+        return SosRequest.citizen_id == user.id
+    from_demo = SosRequest.citizen.has(User.email.endswith(DEMO_DOMAIN))
+    same_world = from_demo if user.is_demo else not_(from_demo)
     if role == UserRole.ADMIN:
-        return True
-    if role == UserRole.WORKER:
-        return SosRequest.hospital_id == (user.hospital_id or 0)
-    return SosRequest.citizen_id == user.id
+        return same_world
+    return and_(SosRequest.hospital_id == (user.hospital_id or 0), same_world)
 
 
 def count_open(db: Session, user: User) -> int:
     """Calls that wait for this user: unanswered ones, for hospital and admin."""
     if UserRole(user.role) == UserRole.CITIZEN:
         return 0
-    stmt = select(func.count(SosRequest.id)).where(SosRequest.status == SosStatus.SENT)
-    visible = _visible_to(user)
-    if visible is not True:
-        stmt = stmt.where(visible)
+    stmt = select(func.count(SosRequest.id)).where(
+        SosRequest.status == SosStatus.SENT, _visible_to(user)
+    )
     return db.scalar(stmt) or 0
 
 
@@ -238,11 +280,9 @@ def list_calls(
 ) -> tuple[Sequence[SosRequest], int]:
     """Open calls (unanswered and urgent first) or closed ones (newest first)."""
     where = [
-        SosRequest.status.in_(OPEN) if is_open else SosRequest.status.not_in(OPEN)
+        SosRequest.status.in_(OPEN) if is_open else SosRequest.status.not_in(OPEN),
+        _visible_to(user),
     ]
-    visible = _visible_to(user)
-    if visible is not True:
-        where.append(visible)
     total = db.scalar(select(func.count(SosRequest.id)).where(*where)) or 0
     order = _WORST_FIRST if is_open else (SosRequest.id.desc(),)
     items = db.scalars(
@@ -308,7 +348,7 @@ def _give(
 ) -> None:
     """Hand the call to ``hospital``: its staff is told and the clock starts."""
     load = _open_calls_by(db, SosRequest.worker_id)
-    staff = _staff_of(db, hospital.id)
+    staff = _staff_of(db, call, hospital.id)
     first = min(staff, key=lambda person: (load.get(person.id, 0), person.id))
 
     call.hospital_id = hospital.id
@@ -359,6 +399,7 @@ def _no_hospital_left(db: Session, call: SosRequest) -> None:
         notification_type=NotificationType.SOS,
         title=f"Nobody answers an SOS: {_in_short(call)}",
         message="Every connected hospital nearby was asked. Phone the caller or a hospital.",
+        demo=call.citizen.is_demo,
     )
 
 
@@ -415,7 +456,7 @@ def create_call(
     chosen = None
     if hospital_id is not None:
         chosen = db.get(Hospital, hospital_id)
-        if chosen is None or hospital_id not in connected_ids(db):
+        if chosen is None or hospital_id not in connected_ids(db, demo=citizen.is_demo):
             raise UnprocessableEntityError(
                 "This hospital does not answer in CivicWatch. Phone it, or let the "
                 "system choose one."
@@ -531,7 +572,7 @@ def add_message(db: Session, user: User, call_id: int, body: str) -> SosRequest:
         if call.status == SosStatus.ACCEPTED and call.worker_id:
             receivers.add(call.worker_id)
         else:
-            receivers.update(person.id for person in _staff_of(db, call.hospital_id))
+            receivers.update(person.id for person in _staff_of(db, call, call.hospital_id))
     short = body if len(body) <= 140 else f"{body[:137]}..."
     for receiver in receivers:
         _notify(db, receiver, f"SOS: message from {user.full_name}", short)
@@ -568,7 +609,13 @@ def give_to(db: Session, user: User, call_id: int, hospital_id: int) -> SosReque
     hospital = db.get(Hospital, hospital_id)
     if hospital is None:
         raise NotFoundError("Hospital not found.")
-    if hospital_id not in connected_ids(db):
+    if hospital_id not in connected_ids(db, demo=call.citizen.is_demo):
+        if hospital_id in connected_ids(db, demo=not call.citizen.is_demo):
+            raise UnprocessableEntityError(
+                "Only a demo hospital can take a demo call."
+                if call.citizen.is_demo
+                else "This is a real call. A demo hospital cannot take it."
+            )
         raise UnprocessableEntityError(
             "Nobody at this hospital has an account, so it cannot answer. Phone it."
         )
@@ -605,7 +652,7 @@ def cancel(db: Session, user: User, call_id: int) -> SosRequest:
         receivers = (
             [call.worker_id]
             if call.accepted_at is not None and call.worker_id
-            else [person.id for person in _staff_of(db, call.hospital_id)]
+            else [person.id for person in _staff_of(db, call, call.hospital_id)]
         )
         for receiver in receivers:
             _notify(

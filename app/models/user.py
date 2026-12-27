@@ -25,7 +25,10 @@ if TYPE_CHECKING:  # avoids a circular import at runtime
     from app.models.department import Department
     from app.models.emergency import Hospital
 
-__all__ = ["User"]
+__all__ = ["DEMO_DOMAIN", "User"]
+
+#: Accounts for trying the app out. The sign-in page offers them to everybody.
+DEMO_DOMAIN = "@example.com"
 
 
 class User(TimestampMixin, Base):
@@ -122,6 +125,10 @@ class User(TimestampMixin, Base):
     @property
     def hospital_name(self) -> str | None:
         return self.hospital.name if self.hospital else None
+
+    @property
+    def is_demo(self) -> bool:
+        return self.email.endswith(DEMO_DOMAIN)
 
     def __repr__(self) -> str:  # pragma: no cover - debugging aid
         # Deliberately excludes email and password_hash so an accidental

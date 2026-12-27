@@ -10,7 +10,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, status
 
-from app.api.deps import CurrentUser, DbSession, require_admin
+from app.api.deps import CurrentUser, DbSession, require_own_admin
 from app.core.exceptions import NotFoundError
 from app.db.base import utcnow
 from app.schemas.bonus import WorkerBonusRead, WorkerScoreRead
@@ -97,7 +97,7 @@ def current_leaderboard(
     response_model=WorkerBonusRead | None,
     status_code=status.HTTP_200_OK,
     summary="Award (or re-award) the bonus for a given month (admin)",
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_own_admin)],
     responses=_ERRORS,
 )
 def award_month(
@@ -121,7 +121,7 @@ def award_month(
     response_model=WorkerBonusRead | None,
     status_code=status.HTTP_200_OK,
     summary="Convenience: award the previous calendar month",
-    dependencies=[Depends(require_admin)],
+    dependencies=[Depends(require_own_admin)],
     responses=_ERRORS,
 )
 def award_previous_month(

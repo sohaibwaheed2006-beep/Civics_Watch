@@ -34,7 +34,7 @@ from app.db.base import utcnow
 from app.models.emergency import EmergencyAlert, EmergencySettings
 from app.models.notification import Notification
 from app.models.user import User
-from app.services import emergency_ai, emergency_email, notification_service
+from app.services import demo_access, emergency_ai, emergency_email, notification_service
 from app.services.emergency_feeds import Event, distance_km
 from app.services.emergency_guide import what_to_do
 
@@ -84,8 +84,10 @@ def _is_example_password(password_hash: str) -> bool:
 
 
 def is_locked(settings: Settings, admin: User) -> bool:
-    """Whether this administrator has to choose an own password first."""
-    return settings.is_production and _is_example_password(admin.password_hash)
+    """Whether everybody could be this administrator."""
+    return demo_access.is_shared(settings, admin) or (
+        settings.is_production and _is_example_password(admin.password_hash)
+    )
 
 
 def require_own_password(settings: Settings, admin: User) -> None:
@@ -94,6 +96,7 @@ def require_own_password(settings: Settings, admin: User) -> None:
     Anybody can read that password in the public code. With it they could send
     a false alarm to every account, or read where people who called for help are.
     """
+    demo_access.refuse_shared(settings, admin)
     if is_locked(settings, admin):
         raise PermissionDeniedError(
             "Your account still has the example password. Change it on your "

@@ -97,8 +97,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   void _open(AppNotification n) {
     _markRead(n);
-    final role = context.read<AuthController>().user?.role;
-    if (n.reportId != null && role != null) context.push(role.reportPath(n.reportId!));
+    final user = context.read<AuthController>().user;
+    if (user == null) return;
+    if (n.reportId != null) {
+      context.push(user.role.reportPath(n.reportId!));
+    } else if (n.isEmergency) {
+      context.go(user.emergencyPath);
+    }
   }
 
   @override
@@ -151,7 +156,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             )
           else
             for (final n in visible) ...[
-              _NotificationTile(notification: n, onTap: () => _open(n)),
+              _NotificationTile(key: ValueKey(n.id), notification: n, onTap: () => _open(n)),
               const SizedBox(height: 8),
             ],
         ],
@@ -160,10 +165,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 }
 
-class _NotificationTile extends StatelessWidget {
-  const _NotificationTile({required this.notification, required this.onTap});
+class _NotificationTile extends StatefulWidget {
+  const _NotificationTile({super.key, required this.notification, required this.onTap});
   final AppNotification notification;
   final VoidCallback onTap;
+
+  @override
+  State<_NotificationTile> createState() => _NotificationTileState();
+}
+
+class _NotificationTileState extends State<_NotificationTile> {
+  bool _open = false;
+
+  AppNotification get notification => widget.notification;
+
+  /// An alert brings all its precautions along, which would fill the screen.
+  bool get _isLong => notification.message.length > 220;
 
   IconData get _icon => switch (notification.type) {
     'assignment' || 'reassignment' => Icons.assignment_ind_outlined,
@@ -172,12 +189,14 @@ class _NotificationTile extends StatelessWidget {
     'reopened' => Icons.replay,
     'deadline_warning' || 'overdue' => Icons.alarm,
     'report_submitted' => Icons.add_task,
+    'emergency_alert' => Icons.campaign_outlined,
+    'sos' => Icons.sos,
     _ => Icons.sync_alt,
   };
 
   Color get _color => switch (notification.type) {
     'resolved' => AppColors.emerald,
-    'rejected' || 'overdue' => AppColors.rose,
+    'rejected' || 'overdue' || 'emergency_alert' || 'sos' => AppColors.rose,
     'deadline_warning' => AppColors.amber,
     'reopened' => AppColors.purple,
     _ => AppColors.teal,
@@ -192,7 +211,7 @@ class _NotificationTile extends StatelessWidget {
       color: unread ? Color.alphaBlend(scheme.primary.withValues(alpha: 0.06), scheme.surface) : null,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: onTap,
+        onTap: widget.onTap,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Row(
@@ -228,7 +247,18 @@ class _NotificationTile extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: 3),
-                    Text(notification.message, style: theme.textTheme.bodySmall?.copyWith(height: 1.4)),
+                    Text(
+                      notification.message,
+                      maxLines: _isLong && !_open ? 3 : null,
+                      overflow: _isLong && !_open ? TextOverflow.ellipsis : null,
+                      style: theme.textTheme.bodySmall?.copyWith(height: 1.4),
+                    ),
+                    if (_isLong)
+                      TextButton(
+                        style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                        onPressed: () => setState(() => _open = !_open),
+                        child: Text(_open ? 'Show less' : 'Show all of it'),
+                      ),
                     const SizedBox(height: 7),
                     Row(
                       children: [
@@ -236,10 +266,12 @@ class _NotificationTile extends StatelessWidget {
                           formatRelative(notification.createdAt),
                           style: theme.textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
                         ),
-                        if (notification.reportId != null)
+                        if (notification.reportId != null || notification.isEmergency)
                           Expanded(
                             child: Text(
-                              'View report #${notification.reportId}',
+                              notification.isEmergency
+                                  ? 'Open the emergency page'
+                                  : 'View report #${notification.reportId}',
                               textAlign: TextAlign.end,
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: scheme.primary,

@@ -706,11 +706,11 @@ def test_online_the_public_password_opens_nothing(client, api_prefix, make_user,
     live = get_settings().model_copy(update={"APP_ENV": "production"})
     client.app.dependency_overrides[get_settings] = lambda: live
     try:
-        make_user(email="a1@example.com", role=UserRole.ADMIN, password="Password123!")
-        make_user(email="a2@example.com", role=UserRole.ADMIN, password="my-own-password")
+        make_user(email="a1@city.gov.pk", role=UserRole.ADMIN, password="Password123!")
+        make_user(email="a2@city.gov.pk", role=UserRole.ADMIN, password="my-own-password")
         body = {"kind": "flood", "area": "Lahore"}
-        public = login("a1@example.com", "Password123!")
-        own = login("a2@example.com", "my-own-password")
+        public = login("a1@city.gov.pk", "Password123!")
+        own = login("a2@city.gov.pk", "my-own-password")
 
         refused = client.post(f"{api_prefix}/emergency/alerts", headers=public, json=body)
         assert refused.status_code == 403

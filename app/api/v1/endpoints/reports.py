@@ -20,7 +20,7 @@ from app.api.deps import (
     require_roles,
 )
 from app.api.v1.endpoints.report_photos import public_photo_url
-from app.core.config import Settings
+from app.core.config import Settings, get_settings
 from app.core.enums import (
     ReportCategory,
     ReportPriority,
@@ -41,7 +41,7 @@ from app.schemas.report import (
     ReportUpdate,
 )
 from app.schemas.status_history import StatusHistoryRead
-from app.services import report_service, report_workflow_service
+from app.services import demo_access, report_service, report_workflow_service
 
 router = APIRouter()
 
@@ -130,6 +130,15 @@ def _to_read(report, vote_count: int, viewer: User) -> ReportRead:
     # Why the automatic check closed a report helps staff judge it. Shown to
     # the person who sent it in, it is only an accusation.
     is_staff = UserRole(viewer.role) != UserRole.CITIZEN
+    citizen = report.citizen
+    # Nor does anybody else need the address of the person who sent it in.
+    sees_email = citizen is not None and (
+        viewer.id == citizen.id
+        or (
+            is_staff
+            and (citizen.is_demo or not demo_access.is_shared(get_settings(), viewer))
+        )
+    )
     return ReportRead(
         id=report.id,
         title=report.title,
@@ -141,8 +150,8 @@ def _to_read(report, vote_count: int, viewer: User) -> ReportRead:
         longitude=report.longitude,
         location_text=report.location_text,
         citizen_id=report.citizen_id,
-        citizen_name=report.citizen.full_name if report.citizen else None,
-        citizen_email=report.citizen.email if report.citizen else None,
+        citizen_name=citizen.full_name if citizen else None,
+        citizen_email=citizen.email if sees_email else None,
         department_id=report.department_id,
         department_name=report.department.name if report.department else None,
         assigned_worker_id=report.assigned_worker_id,
@@ -486,8 +495,11 @@ def moderate_report(
 def delete_report(
     db: DbSession,
     current_user: CurrentUser,
+    settings: SettingsDep,
     report_id: Annotated[int, Path(ge=1)],
 ) -> MessageResponse:
+    report = report_service.get_report(db, report_id)
+    demo_access.protect_report(settings, current_user, report)
     report_service.delete_report(db, actor=current_user, report_id=report_id)
     return MessageResponse(message="Report deleted.")
 

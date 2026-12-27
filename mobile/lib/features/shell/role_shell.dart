@@ -4,32 +4,42 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/user.dart';
+import '../../state/emergency_state.dart';
 import '../../state/unread_notifications.dart';
 import '../../ui/widgets/brand.dart';
 import '../../ui/widgets/motion.dart';
 
+/// What the number on a tab counts.
+enum TabBadge { none, unread, emergency }
+
 class ShellTab {
-  const ShellTab(this.label, this.icon, this.selectedIcon, {this.isAlerts = false});
+  const ShellTab(this.label, this.icon, this.selectedIcon, {this.badge = TabBadge.none, this.isSos = false});
   final String label;
   final IconData icon;
   final IconData selectedIcon;
-  final bool isAlerts;
+  final TabBadge badge;
+
+  /// Always red, to find it in a hurry.
+  final bool isSos;
 }
 
-const _alerts = ShellTab('Alerts', Icons.notifications_none, Icons.notifications, isAlerts: true);
+const _alerts = ShellTab('Alerts', Icons.notifications_none, Icons.notifications, badge: TabBadge.unread);
+const _sos = ShellTab('SOS', Icons.sos_outlined, Icons.sos, badge: TabBadge.emergency, isSos: true);
 
 const Map<Role, List<ShellTab>> kShellTabs = {
   Role.citizen: [
     ShellTab('Home', Icons.home_outlined, Icons.home),
-    ShellTab('My reports', Icons.assignment_outlined, Icons.assignment),
+    ShellTab('Reports', Icons.assignment_outlined, Icons.assignment),
     ShellTab('Map', Icons.map_outlined, Icons.map),
+    _sos,
     _alerts,
     ShellTab('Profile', Icons.person_outline, Icons.person),
   ],
   Role.worker: [
     ShellTab('Home', Icons.home_outlined, Icons.home),
-    ShellTab('Work orders', Icons.handyman_outlined, Icons.handyman),
+    ShellTab('Orders', Icons.handyman_outlined, Icons.handyman),
     ShellTab('Map', Icons.map_outlined, Icons.map),
+    _sos,
     _alerts,
     ShellTab('Profile', Icons.person_outline, Icons.person),
   ],
@@ -38,24 +48,33 @@ const Map<Role, List<ShellTab>> kShellTabs = {
     ShellTab('Reports', Icons.assignment_outlined, Icons.assignment),
     ShellTab('Map', Icons.map_outlined, Icons.map),
     _alerts,
-    ShellTab('More', Icons.menu, Icons.menu_open),
+    // Emergency Control is in here.
+    ShellTab('More', Icons.menu, Icons.menu_open, badge: TabBadge.emergency),
   ],
 };
 
+/// Hospital staff answer calls for help and repair nothing.
+const kHospitalTabs = [
+  ShellTab('SOS Desk', Icons.sos_outlined, Icons.sos, badge: TabBadge.emergency, isSos: true),
+  _alerts,
+  ShellTab('Profile', Icons.person_outline, Icons.person),
+];
+
 /// Bottom-navigation frame around a role's tabs.
 class RoleShell extends StatelessWidget {
-  const RoleShell({super.key, required this.shell, required this.role});
+  const RoleShell({super.key, required this.shell, required this.tabs});
 
   final StatefulNavigationShell shell;
-  final Role role;
+  final List<ShellTab> tabs;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: shell,
     bottomNavigationBar: ShellNavBar(
-      tabs: kShellTabs[role]!,
+      tabs: tabs,
       selected: shell.currentIndex,
       unread: context.watch<UnreadNotifications>().count,
+      emergency: context.select((EmergencyState e) => e.waiting),
       onSelect: (index) {
         context.read<UnreadNotifications>().refresh();
         // Tapping the current tab again returns to its first screen.
@@ -72,12 +91,14 @@ class ShellNavBar extends StatelessWidget {
     required this.tabs,
     required this.selected,
     required this.unread,
+    this.emergency = 0,
     required this.onSelect,
   });
 
   final List<ShellTab> tabs;
   final int selected;
   final int unread;
+  final int emergency;
   final ValueChanged<int> onSelect;
 
   static const _pillHeight = 32.0;
@@ -124,7 +145,11 @@ class ShellNavBar extends StatelessWidget {
                     child: _NavItem(
                       tab: tab,
                       selected: i == selected,
-                      badge: tab.isAlerts ? unread : 0,
+                      badge: switch (tab.badge) {
+                        TabBadge.none => 0,
+                        TabBadge.unread => unread,
+                        TabBadge.emergency => emergency,
+                      },
                       onTap: () {
                         if (i != selected) HapticFeedback.selectionClick();
                         onSelect(i);
@@ -154,12 +179,16 @@ class _NavItem extends StatelessWidget {
     final icon = Icon(
       selected ? tab.selectedIcon : tab.icon,
       size: 24,
-      color: selected ? scheme.primary : scheme.onSurfaceVariant,
+      color: tab.isSos
+          ? scheme.error
+          : selected
+          ? scheme.primary
+          : scheme.onSurfaceVariant,
     );
     return Semantics(
       button: true,
       selected: selected,
-      label: badge > 0 ? '${tab.label}, $badge unread' : tab.label,
+      label: badge > 0 ? '${tab.label}, $badge ${tab.badge == TabBadge.unread ? 'unread' : 'waiting'}' : tab.label,
       excludeSemantics: true,
       onTap: onTap,
       child: InkResponse(
@@ -173,7 +202,14 @@ class _NavItem extends StatelessWidget {
               SizedBox(
                 height: ShellNavBar._pillHeight,
                 child: Center(
-                  child: badge > 0 ? Badge(label: Text(badge > 99 ? '99+' : '$badge'), child: icon) : icon,
+                  child: badge > 0
+                      ? Badge(
+                          label: Text(badge > 99 ? '99+' : '$badge'),
+                          // The letters fill their icon, so the number goes beside them.
+                          offset: tab.isSos ? const Offset(12, -7) : null,
+                          child: icon,
+                        )
+                      : icon,
                 ),
               ),
               const SizedBox(height: 4),

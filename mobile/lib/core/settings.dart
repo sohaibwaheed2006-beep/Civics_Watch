@@ -15,6 +15,7 @@ class AppSettings extends ChangeNotifier {
     _mapLat = _prefs.getDouble(_kMapLat) ?? AppConfig.defaultMapLat;
     _mapLng = _prefs.getDouble(_kMapLng) ?? AppConfig.defaultMapLng;
     _mapZoom = _prefs.getDouble(_kMapZoom) ?? AppConfig.defaultMapZoom;
+    _sosSound = _prefs.getBool(_kSosSound) ?? true;
   }
 
   static Future<AppSettings> load() async => AppSettings(await SharedPreferences.getInstance());
@@ -24,6 +25,7 @@ class AppSettings extends ChangeNotifier {
   static const _kMapLat = 'map_lat';
   static const _kMapLng = 'map_lng';
   static const _kMapZoom = 'map_zoom';
+  static const _kSosSound = 'sos_sound';
 
   final SharedPreferences _prefs;
 
@@ -32,6 +34,7 @@ class AppSettings extends ChangeNotifier {
   double _mapLat = AppConfig.defaultMapLat;
   double _mapLng = AppConfig.defaultMapLng;
   double _mapZoom = AppConfig.defaultMapZoom;
+  bool _sosSound = true;
 
   /// The effective API base URL (override, else the build default).
   String get apiBaseUrl => _apiBaseUrl ?? AppConfig.defaultApiBaseUrl;
@@ -41,6 +44,10 @@ class AppSettings extends ChangeNotifier {
   double get mapLat => _mapLat;
   double get mapLng => _mapLng;
   double get mapZoom => _mapZoom;
+
+  /// Whether a hospital's desk rings for a new call. On unless this phone
+  /// switched it off: a missed call can cost a life.
+  bool get sosSound => _sosSound;
 
   /// Set a custom server, or pass null / the default to go back to it.
   Future<void> setApiBaseUrl(String? url) async {
@@ -58,6 +65,12 @@ class AppSettings extends ChangeNotifier {
   Future<void> setThemeMode(ThemeMode mode) async {
     _themeMode = mode;
     await _prefs.setString(_kTheme, mode.name);
+    notifyListeners();
+  }
+
+  Future<void> setSosSound(bool on) async {
+    _sosSound = on;
+    await _prefs.setBool(_kSosSound, on);
     notifyListeners();
   }
 

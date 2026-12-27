@@ -29,9 +29,188 @@ Map<String, dynamic> userJson(int id, String name, String role) => {
   'updated_at': '2026-10-10T12:00:00Z',
 };
 
+/// Dr. Kamran Yousaf, who answers SOS calls at the demo hospital.
+final hospitalUserJson = {
+  ...userJson(5, 'Dr. Kamran Yousaf', 'worker'),
+  'email': 'hospital@example.com',
+  'department_id': null,
+  'hospital_id': 1,
+  'hospital_name': 'Demo Hospital',
+};
+
+String _fromNow(Duration time) => DateTime.now().add(time).toUtc().toIso8601String();
+
+Map<String, dynamic> alertJson({int id = 21, String title = 'Flood alert: Lahore', bool over = false}) => {
+  'id': id,
+  'kind': 'flood',
+  'title': title,
+  'area': 'Lahore',
+  'message': 'The river Ravi is rising fast. Leave low places near the river now.',
+  'source': 'pmd',
+  'source_url': 'https://example.org/warning',
+  'started_at': _fromNow(const Duration(hours: -2)),
+  'announced_at': _fromNow(const Duration(hours: -2)),
+  'expires_at': _fromNow(const Duration(hours: 20)),
+  'ended_at': over ? _fromNow(const Duration(hours: -1)) : null,
+};
+
+Map<String, dynamic> adminAlertJson({
+  int id = 21,
+  String title = 'Flood alert: Lahore',
+  String? heldBecause,
+  String emailStatus = 'stopped',
+}) => {
+  ...alertJson(id: id, title: title),
+  if (heldBecause != null) 'announced_at': null,
+  'written_by_ai': true,
+  'held_because': heldBecause,
+  'email_status': emailStatus,
+  'email_total': 40,
+  'email_sent': 25,
+  'email_failed': 1,
+  'email_next_at': null,
+  'email_problem': emailStatus == 'stopped' ? 'The email service did not answer.' : null,
+};
+
+Map<String, dynamic> nearHospitalJson({int id = 1, String name = 'Demo Hospital', bool answersHere = true}) => {
+  'id': id,
+  'name': name,
+  'city': 'Lahore',
+  'address': 'Mall Road, Lahore',
+  'phone': '042 111 222 333',
+  'latitude': 31.53,
+  'longitude': 74.35,
+  'distance_km': 1.42,
+  'answers_here': answersHere,
+};
+
+Map<String, dynamic> hospitalJson({int id = 1, String name = 'Demo Hospital', int staff = 1, bool active = true}) => {
+  'id': id,
+  'name': name,
+  'city': 'Lahore',
+  'address': 'Mall Road, Lahore',
+  'phone': '042 111 222 333',
+  'latitude': 31.53,
+  'longitude': 74.35,
+  'is_active': active,
+  'staff_count': staff,
+};
+
+/// A call for help as the server sends it.
+Map<String, dynamic> sosJson({int id = 31, String status = 'sent', bool withHospital = true, bool escalated = false}) =>
+    {
+      'id': id,
+      'need': 'injured',
+      'people_count': 3,
+      'phone': '0300 1234567',
+      'note': 'A wall fell on us.',
+      'latitude': 31.52,
+      'longitude': 74.35,
+      'urgency': 'critical',
+      'summary': 'Three people hurt by a fallen wall.',
+      'status': status,
+      'citizen_name': 'Carl Citizen',
+      'worker_name': status == 'accepted' ? 'Dr. Kamran Yousaf' : null,
+      'hospital': withHospital ? nearHospitalJson() : null,
+      'created_at': _fromNow(const Duration(minutes: -2)),
+      'passes_on_at': status == 'sent' && !escalated ? _fromNow(const Duration(minutes: 3)) : null,
+      'escalated_at': escalated ? _fromNow(const Duration(minutes: -1)) : null,
+      'accepted_at': status == 'accepted' ? _fromNow(const Duration(minutes: -1)) : null,
+      'events': [
+        {
+          'id': 1,
+          'kind': 'sent',
+          'body': 'SOS sent.',
+          'created_at': _fromNow(const Duration(minutes: -2)),
+          'by': 'citizen',
+          'name': 'Carl Citizen',
+        },
+        {
+          'id': 2,
+          'kind': 'message',
+          'body': 'We are on the roof.',
+          'created_at': _fromNow(const Duration(minutes: -1)),
+          'by': 'citizen',
+          'name': 'Carl Citizen',
+        },
+      ],
+    };
+
+Map<String, dynamic> nowJson({List<Object> alerts = const [], Object? mySos, int openCalls = 0, int waiting = 0}) => {
+  'alerts': alerts,
+  'my_sos': mySos,
+  'open_calls': openCalls,
+  'waiting_alerts': waiting,
+};
+
+Map<String, dynamic> statusJson({bool locked = false, List<Object> waiting = const []}) => {
+  'auto_alerts': true,
+  'is_watching': true,
+  'emails_ready': true,
+  'email_accounts': 40,
+  'connected_hospitals': 1,
+  'practice_allowed': true,
+  'needs_own_password': locked,
+  'answer_minutes': 5,
+  'sources': [
+    {'source': 'usgs', 'answered_at': _fromNow(const Duration(minutes: -1)), 'is_working': true},
+    {'source': 'pmd', 'answered_at': _fromNow(const Duration(hours: -3)), 'is_working': false},
+    {'source': 'gdacs', 'answered_at': null, 'is_working': null},
+  ],
+  'waiting': waiting,
+};
+
+/// What a test wants the server to say, like 'GET /emergency/now'. Set it after
+/// [pumpApp]; it comes before the answers below.
+final answers = <String, FakeResponse>{};
+
+/// The emergency part of the fake server: one running flood alert, no calls.
+FakeResponse? _emergency(String loginRole, RequestOptions options) =>
+    switch ('${options.method} ${options.uri.path.replaceFirst('/api/v1/emergency', '')}') {
+      'GET /now' => FakeResponse(
+        200,
+        nowJson(alerts: [alertJson()], openCalls: loginRole == 'hospital' || loginRole == 'admin' ? 1 : 0),
+      ),
+      'GET /alerts' => FakeResponse(200, page([alertJson(), alertJson(id: 20, title: 'Heatwave: Multan', over: true)])),
+      'GET /admin/alerts' => FakeResponse(200, page([adminAlertJson()])),
+      'GET /status' => FakeResponse(
+        200,
+        statusJson(
+          locked: true,
+          waiting: [
+            adminAlertJson(
+              id: 22,
+              title: 'Earthquake: Quetta',
+              heldBecause: 'Two sources disagree about the strength.',
+            ),
+          ],
+        ),
+      ),
+      'GET /hospitals' => FakeResponse(
+        200,
+        page([
+          hospitalJson(),
+          hospitalJson(id: 2, name: 'A Hospital With A Very Long Name In Lahore', staff: 0, active: false),
+        ]),
+      ),
+      'GET /hospitals/nearby' => FakeResponse(200, [
+        nearHospitalJson(),
+        nearHospitalJson(id: 2, name: 'City Clinic', answersHere: false),
+      ]),
+      'GET /sos' => FakeResponse(
+        200,
+        page([sosJson(status: options.uri.queryParameters['is_open'] == 'true' ? 'sent' : 'completed')]),
+      ),
+      'GET /sos/31' => FakeResponse(200, sosJson()),
+      _ => null,
+    };
+
 /// A tiny fake of the backend, enough for the screens under test.
 FakeResponse? fakeBackend(String loginRole, RequestOptions options) {
   final path = options.uri.path;
+  final given = answers['${options.method} ${path.replaceFirst('/api/v1', '')}'];
+  if (given != null) return given;
+  if (_emergency(loginRole, options) case final answer?) return answer;
   final names = {'citizen': 'Carl Citizen', 'admin': 'Adam Admin', 'worker': 'Dave Miller'};
   final ids = {'citizen': 2, 'admin': 3, 'worker': 4};
   switch (path) {
@@ -106,7 +285,7 @@ FakeResponse? fakeBackend(String loginRole, RequestOptions options) {
         'access_token': 'token-$loginRole',
         'token_type': 'bearer',
         'expires_in': 3600,
-        'user': userJson(ids[loginRole]!, names[loginRole]!, loginRole),
+        'user': loginRole == 'hospital' ? hospitalUserJson : userJson(ids[loginRole]!, names[loginRole]!, loginRole),
       });
     case '/api/v1/reports':
       return FakeResponse(200, page([backendReport(id: 11), backendReport(id: 12, status: 'resolved')]));
@@ -217,6 +396,7 @@ Future<void> pumpApp(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   SharedPreferences.setMockInitialValues({});
+  answers.clear();
   final settings = await AppSettings.load();
   final api = ApiClient(baseUrl: 'https://api.test/api/v1', tokenStore: MemoryTokenStore(), retryDelay: Duration.zero);
   api.dio.httpClientAdapter = server = FakeAdapter((o) => fakeBackend(loginRole, o));
