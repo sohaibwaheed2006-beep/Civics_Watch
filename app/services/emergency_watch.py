@@ -1,11 +1,12 @@
 """The part of the server that keeps watch, with nobody at a screen.
 
-Three small loops, each in a thread of its own so that a slow source cannot
+Four small loops, each in a thread of its own so that a slow source cannot
 hold up a call for help:
 
 * calls: pass on what no hospital answered;
 * sources: look for new earthquakes, weather warnings and other disasters;
-* emails: send what is waiting.
+* emails: send what is waiting;
+* pop-ups: the same for browsers.
 
 Runs in production, or with ``EMERGENCY_WATCH_ENABLED``. Exactly one server per database
 should have it on; a second one would do no harm, only double the work.
@@ -27,6 +28,7 @@ from app.services import (
     emergency_email,
     emergency_feeds,
     emergency_service,
+    popup_service,
     sos_service,
 )
 
@@ -87,6 +89,11 @@ def _pass_on_calls(settings: Settings) -> None:
         sos_service.pass_on_unanswered(db, settings)
 
 
+def _send_popups(settings: Settings) -> None:
+    with get_session_factory()() as db:
+        popup_service.send_waiting(db, settings)
+
+
 class Watcher:
     """Starts and stops the loops with the server."""
 
@@ -101,6 +108,7 @@ class Watcher:
                 ("emergency-calls", 15, _pass_on_calls),
                 ("emergency-sources", 30, check_sources),
                 ("emergency-emails", 10, self._send_emails),
+                ("emergency-popups", 5, _send_popups),
             )
         ]
 

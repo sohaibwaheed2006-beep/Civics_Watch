@@ -3,8 +3,9 @@ import nodemailer from 'nodemailer';
 import { z } from 'zod';
 
 /**
- * Sends one alert about a disaster to a small batch of accounts through
- * Gmail. Runs on Vercel because the API's host blocks Gmail's ports.
+ * Sends one alert about a disaster, or one announcement by an administrator,
+ * to a small batch of accounts through Gmail. Runs on Vercel because the API's
+ * host blocks Gmail's ports.
  *
  * Only the API may call it. It uses the same settings as
  * password-reset-email.ts, and shares no code with it on purpose: a mistake
@@ -25,8 +26,8 @@ const requestSchema = z.object({
   to: z.array(z.string().email().max(254)).min(1).max(25),
   title: line(160),
   message: z.string().trim().min(1).max(1000),
-  /** Every precaution, from shared/emergency-guide.json. */
-  advice: z.array(line(200)).min(1).max(6),
+  /** Every precaution, from shared/emergency-guide.json. Without any it is an announcement. */
+  advice: z.array(line(200)).min(1).max(6).optional(),
   /** The API sends them all. Whatever happens, 1122 is in the email. */
   numbers: z
     .array(z.object({ number: line(20), name: line(60), text: line(100) }))
@@ -35,7 +36,9 @@ const requestSchema = z.object({
     .default([{ number: '1122', name: 'Rescue 1122', text: 'Ambulance, fire and flood rescue' }]),
   source: line(200),
 });
-type Alert = z.infer<typeof requestSchema>;
+type Content = z.infer<typeof requestSchema>;
+type Alert = Content & { advice: string[] };
+const isAlert = (content: Content): content is Alert => content.advice !== undefined;
 
 const answer = (status: number, message: string) => Response.json({ message }, { status });
 
@@ -70,8 +73,11 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const body = requestSchema.safeParse(await request.json().catch(() => null));
-  if (!body.success) return answer(400, 'Expected addresses, a title, a message, advice and a source.');
-  const alert = body.data;
+  if (!body.success) return answer(400, 'Expected addresses, a title, a message and a source.');
+  const content = body.data;
+  const [text, html] = isAlert(content)
+    ? [alertText(content), alertHtml(content)]
+    : [newsText(content), newsHtml(content)];
 
   const gmail = nodemailer.createTransport({
     host: 'smtp.gmail.com',
@@ -85,22 +91,22 @@ export async function POST(request: Request): Promise<Response> {
     socketTimeout: 15_000,
   });
 
-  const done: ('sent' | 'refused' | undefined)[] = alert.to.map(() => undefined);
+  const done: ('sent' | 'refused' | undefined)[] = content.to.map(() => undefined);
   let next = 0;
   let stopped: 'limit' | 'error' | null = null;
 
   const sendTheRest = async () => {
-    while (stopped === null && next < alert.to.length) {
+    while (stopped === null && next < content.to.length) {
       const index = next++;
       try {
         await gmail.sendMail({
           from: { name: 'CivicWatch', address: GMAIL_USER.trim() },
           // One person per email: nobody sees who else has an account.
-          to: alert.to[index],
-          subject: alert.title,
-          text: asText(alert),
-          html: asHtml(alert),
-          priority: 'high',
+          to: content.to[index],
+          subject: content.title,
+          text,
+          html,
+          priority: isAlert(content) ? 'high' : 'normal',
         });
         done[index] = 'sent';
       } catch (error) {
@@ -134,7 +140,7 @@ const PASS_ON = 'Not there yourself? Please tell the people you know in that are
 const REASON = 'You get this because you have a CivicWatch account.';
 
 // No link, as in the forgot-password email: Gmail distrusts those from a Gmail address.
-const asText = ({ message, advice, numbers, source }: Alert) => `${message}
+const alertText = ({ message, advice, numbers, source }: Alert) => `${message}
 
 WHAT TO DO NOW
 ${advice.map((item, i) => `${i + 1}. ${item}`).join('\n')}
@@ -149,25 +155,41 @@ ${source}
 ${REASON}
 `;
 
+const newsText = ({ message, source }: Content) => `${message}
+
+${source}
+${REASON}
+`;
+
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 
-const asHtml = ({ title, message, advice, numbers, source }: Alert) => `<!DOCTYPE html>
+/** The frame both emails share. `inside` and `kind` are HTML of our own. */
+const page = ({ title, message, source }: Content, kind: string, color: string, inside = '') => `<!DOCTYPE html>
 <html lang="en">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(title)}</title></head>
 <body style="margin:0;padding:16px 8px;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55;color:#1e293b;">
 <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
-  <div style="background:#b91c1c;color:#ffffff;padding:20px 24px;">
-    <p style="margin:0;font-size:14px;">CivicWatch emergency alert</p>
+  <div style="background:${color};color:#ffffff;padding:20px 24px;">
+    <p style="margin:0;font-size:14px;">${kind}</p>
     <h1 style="margin:4px 0 0;font-size:22px;line-height:1.3;">${escape(title)}</h1>
   </div>
   <div style="padding:24px;">
-    <p style="margin:0;">${escape(message)}</p>
+    <p style="margin:0;">${escape(message).replace(/\r?\n/g, '<br>')}</p>${inside}
+    <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e2e8f0;font-size:13px;color:#64748b;">${escape(source)}<br>${REASON}</p>
+  </div>
+</div>
+</body>
+</html>`;
+
+const newsHtml = (content: Content) => page(content, 'CivicWatch announcement', '#0f766e');
+
+const alertHtml = (alert: Alert) => page(alert, 'CivicWatch emergency alert', '#b91c1c', `
     <h2 style="margin:24px 0 8px;font-size:18px;">What to do now</h2>
-    <ol style="margin:0;padding-left:24px;">${advice.map((item) => `<li style="margin:0 0 8px;">${escape(item)}</li>`).join('')}</ol>
+    <ol style="margin:0;padding-left:24px;">${alert.advice.map((item) => `<li style="margin:0 0 8px;">${escape(item)}</li>`).join('')}</ol>
     <div style="margin:24px 0;padding:16px 20px;background:#fef2f2;border:1px solid #fecaca;border-radius:10px;">
       <h2 style="margin:0 0 8px;font-size:18px;color:#991b1b;">${HELP_TITLE}</h2>
-      <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${numbers
+      <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${alert.numbers
         .map(
           ({ number, name, text }) =>
             `<tr><td style="padding:6px 16px 6px 0;font-size:24px;font-weight:bold;color:#b91c1c;">${escape(number)}</td><td style="padding:6px 0;font-size:15px;line-height:1.4;"><strong>${escape(name)}</strong><br>${escape(text)}</td></tr>`,
@@ -175,9 +197,4 @@ const asHtml = ({ title, message, advice, numbers, source }: Alert) => `<!DOCTYP
         .join('')}</table>
       <p style="margin:12px 0 0;font-size:15px;">${SOS}</p>
     </div>
-    <p style="margin:0;">${PASS_ON}</p>
-    <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #e2e8f0;font-size:13px;color:#64748b;">${escape(source)}<br>${REASON}</p>
-  </div>
-</div>
-</body>
-</html>`;
+    <p style="margin:0;">${PASS_ON}</p>`);

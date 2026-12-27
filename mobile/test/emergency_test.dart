@@ -10,50 +10,6 @@ import 'package:neighborhood_reporter/ui/widgets/hold_button.dart';
 import 'package:neighborhood_reporter/ui/widgets/squash_switch.dart';
 
 import 'app_harness.dart';
-import 'helpers.dart';
-
-/// The last request of this kind, or null.
-Object? sent(String method, String path) =>
-    server.requests.where((r) => r.method == method && r.path == path).lastOrNull;
-
-Map<String, dynamic> bodyOf(String method, String path) =>
-    server.requests.lastWhere((r) => r.method == method && r.path == path).data as Map<String, dynamic>;
-
-/// Moves [target] well into view, wherever it is on a long page.
-Future<void> show(WidgetTester tester, Finder target) async {
-  // A field that was just typed in still scrolls the page.
-  await settle(tester);
-  await Scrollable.ensureVisible(tester.element(target), alignment: 0.4);
-  await tester.pump();
-}
-
-Future<void> tapOn(WidgetTester tester, Finder target) async {
-  await show(tester, target);
-  await tester.tap(target);
-  await settle(tester);
-}
-
-/// Presses a hold button until it goes off.
-Future<void> hold(WidgetTester tester, String label) async {
-  final button = find.widgetWithText(HoldButton, label);
-  await show(tester, button);
-  final press = await tester.startGesture(tester.getCenter(button));
-  await settle(tester);
-  await tester.pump(const Duration(milliseconds: 100));
-  await press.up();
-  await settle(tester);
-}
-
-/// Answers with everything the server says from now on.
-void answer(String request, Object? body, {int status = 200}) => answers[request] = FakeResponse(status, body);
-
-/// An administrator who is not one of the demo accounts.
-final _realAdmin = {
-  'access_token': 'token-admin',
-  'token_type': 'bearer',
-  'expires_in': 3600,
-  'user': {...userJson(3, 'Adam Admin', 'admin'), 'email': 'adam@city.test'},
-};
 
 void main() {
   test('numbers and precautions are the ones of the website and the emails', () {
@@ -303,7 +259,7 @@ void main() {
 
   testWidgets('an administrator decides about a held alert', (tester) async {
     await pumpApp(tester, loginRole: 'admin');
-    answer('POST /auth/login', _realAdmin);
+    answer('POST /auth/login', realAdmin);
     answer(
       'GET /emergency/status',
       statusJson(
@@ -326,7 +282,7 @@ void main() {
 
   testWidgets('warning by hand checks the form and needs a full hold', (tester) async {
     await pumpApp(tester, loginRole: 'admin');
-    answer('POST /auth/login', _realAdmin);
+    answer('POST /auth/login', realAdmin);
     answer('GET /emergency/status', statusJson());
     await signIn(tester, 'adam@city.test');
     await openPath(tester, '/admin/more/emergency');
@@ -346,7 +302,7 @@ void main() {
 
   testWidgets('stopped emails go on, and an alert ends with a hold', (tester) async {
     await pumpApp(tester, loginRole: 'admin');
-    answer('POST /auth/login', _realAdmin);
+    answer('POST /auth/login', realAdmin);
     answer('GET /emergency/status', statusJson());
     await signIn(tester, 'adam@city.test');
     await openPath(tester, '/admin/more/emergency');
@@ -361,7 +317,7 @@ void main() {
 
   testWidgets('hospitals: hide one, and give one a staff account', (tester) async {
     await pumpApp(tester, loginRole: 'admin');
-    answer('POST /auth/login', _realAdmin);
+    answer('POST /auth/login', realAdmin);
     answer('GET /emergency/status', statusJson());
     answer('GET /emergency/hospitals', page([hospitalJson()]));
     await signIn(tester, 'adam@city.test');
@@ -394,7 +350,7 @@ void main() {
 
   testWidgets('a new hospital needs a name and a place', (tester) async {
     await pumpApp(tester, loginRole: 'admin');
-    answer('POST /auth/login', _realAdmin);
+    answer('POST /auth/login', realAdmin);
     answer('GET /emergency/status', statusJson());
     await signIn(tester, 'adam@city.test');
     await openPath(tester, '/admin/more/emergency');

@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,9 +9,12 @@ import 'package:neighborhood_reporter/core/settings.dart';
 import 'package:neighborhood_reporter/core/token_store.dart';
 import 'package:neighborhood_reporter/services/services.dart';
 import 'package:neighborhood_reporter/state/auth_controller.dart';
+import 'package:neighborhood_reporter/ui/widgets/hold_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers.dart';
+
+const popupChannel = MethodChannel('civicwatch/popups');
 
 Map<String, dynamic> page(List<Object> items) => {
   'items': items,
@@ -160,6 +164,37 @@ Map<String, dynamic> statusJson({bool locked = false, List<Object> waiting = con
   'waiting': waiting,
 };
 
+Map<String, dynamic> announcementJson({
+  int id = 61,
+  String title = 'Clean-up day on Sunday',
+  String emailStatus = 'off',
+  bool takenBack = false,
+}) => {
+  'id': id,
+  'title': title,
+  'message': 'We meet at the park gate at 9 in the morning. Bring gloves.',
+  'audience': 'citizens',
+  'notified': 12,
+  'created_at': _fromNow(const Duration(hours: -3)),
+  'withdrawn_at': takenBack ? _fromNow(const Duration(hours: -1)) : null,
+  'email_status': emailStatus,
+  'email_total': emailStatus == 'off' ? 0 : 12,
+  'email_sent': emailStatus == 'off' ? 0 : 7,
+  'email_failed': 0,
+  'email_next_at': null,
+  'email_problem': emailStatus == 'stopped' ? 'The email service did not answer.' : null,
+};
+
+Map<String, dynamic> announcementSetupJson({bool locked = false, bool emailsReady = true}) => {
+  'emails_ready': emailsReady,
+  'needs_own_password': locked,
+  'audiences': [
+    {'audience': 'everyone', 'people': 16, 'emails': 9},
+    {'audience': 'citizens', 'people': 12, 'emails': 7},
+    {'audience': 'workers', 'people': 1, 'emails': 1},
+  ],
+};
+
 /// What a test wants the server to say, like 'GET /emergency/now'. Set it after
 /// [pumpApp]; it comes before the answers below.
 final answers = <String, FakeResponse>{};
@@ -305,6 +340,15 @@ FakeResponse? fakeBackend(String loginRole, RequestOptions options) {
           },
         ]),
       );
+    case '/api/v1/devices/phone':
+      return const FakeResponse(201, {'key': 'the-key-of-this-phone', 'latest_id': 40});
+    case '/api/v1/announcements':
+      return FakeResponse(
+        200,
+        page([announcementJson(emailStatus: 'stopped'), announcementJson(id: 60, title: 'No water', takenBack: true)]),
+      );
+    case '/api/v1/announcements/setup':
+      return FakeResponse(200, announcementSetupJson(locked: true));
     case '/api/v1/notifications/unread-count':
       return const FakeResponse(200, {'unread': 1});
     case '/api/v1/analytics/overview':
@@ -381,12 +425,53 @@ FakeResponse? fakeBackend(String loginRole, RequestOptions options) {
 /// The fake server, to check what the app asked it.
 late FakeAdapter server;
 
+/// The Android side of pop-ups (Popups.kt), with what the person answers.
+class FakePhone {
+  FakePhone({this.wanted = true, this.allowed = false, this.saysYes = true, this.opened});
+
+  bool wanted;
+  bool allowed;
+  bool asked = false;
+
+  /// The answer to "Allow CivicWatch to send you notifications?".
+  bool saysYes;
+
+  /// The app was started by a tap on a pop-up: whether that one was urgent.
+  bool? opened;
+
+  /// What the phone asks the server with. Null while pop-ups are off.
+  Map<Object?, Object?>? running;
+  final calls = <String>[];
+
+  Future<Object?> handle(MethodCall call) async {
+    calls.add(call.method);
+    switch (call.method) {
+      case 'status':
+        return {'wanted': wanted, 'allowed': allowed, 'asked': asked, 'user': running?['user'], 'url': running?['url']};
+      case 'ask':
+        wanted = true;
+        asked = true;
+        return allowed = saysYes;
+      case 'start':
+        running = call.arguments as Map<Object?, Object?>;
+      case 'stop':
+        running = null;
+        if (call.arguments == true) wanted = false;
+      case 'opened':
+        return opened;
+    }
+    return null;
+  }
+}
+
 Future<void> pumpApp(
   WidgetTester tester, {
   String loginRole = 'citizen',
   double textScale = 1,
   bool dark = false,
+  FakePhone? phone,
 }) async {
+  tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(popupChannel, phone?.handle);
   // A typical phone (390 x 844 logical px), so layout overflows on narrow
   // screens fail the test.
   tester.view.physicalSize = const Size(1170, 2532);
@@ -435,6 +520,49 @@ Future<void> scrollTo(WidgetTester tester, Finder target) async {
   }
   fail('Did not find $target by scrolling.');
 }
+
+/// The last request of this kind, or null.
+Object? sent(String method, String path) =>
+    server.requests.where((r) => r.method == method && r.path == path).lastOrNull;
+
+Map<String, dynamic> bodyOf(String method, String path) =>
+    server.requests.lastWhere((r) => r.method == method && r.path == path).data as Map<String, dynamic>;
+
+/// Moves [target] well into view, wherever it is on a long page.
+Future<void> show(WidgetTester tester, Finder target) async {
+  // A field that was just typed in still scrolls the page.
+  await settle(tester);
+  await Scrollable.ensureVisible(tester.element(target), alignment: 0.4);
+  await tester.pump();
+}
+
+Future<void> tapOn(WidgetTester tester, Finder target) async {
+  await show(tester, target);
+  await tester.tap(target);
+  await settle(tester);
+}
+
+/// Presses a hold button until it goes off.
+Future<void> hold(WidgetTester tester, String label) async {
+  final button = find.widgetWithText(HoldButton, label);
+  await show(tester, button);
+  final press = await tester.startGesture(tester.getCenter(button));
+  await settle(tester);
+  await tester.pump(const Duration(milliseconds: 100));
+  await press.up();
+  await settle(tester);
+}
+
+/// Answers with everything the server says from now on.
+void answer(String request, Object? body, {int status = 200}) => answers[request] = FakeResponse(status, body);
+
+/// An administrator who is not one of the demo accounts.
+final realAdmin = {
+  'access_token': 'token-admin',
+  'token_type': 'bearer',
+  'expires_in': 3600,
+  'user': {...userJson(3, 'Adam Admin', 'admin'), 'email': 'adam@city.test'},
+};
 
 /// Goes straight to a page, as a link or a notification would.
 Future<void> openPath(WidgetTester tester, String path) async {

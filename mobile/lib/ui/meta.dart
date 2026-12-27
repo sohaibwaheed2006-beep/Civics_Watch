@@ -130,6 +130,9 @@ extension UserUi on User {
     Role.admin => '/admin/more/emergency',
     Role.worker => isHospitalStaff ? homePath : '/worker/emergency',
   };
+
+  /// Their notifications.
+  String get alertsPath => isHospitalStaff ? '/hospital/alerts' : '${role.pathPrefix}/alerts';
 }
 
 extension EmergencyKindUi on EmergencyKind? {

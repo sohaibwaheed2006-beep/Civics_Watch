@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from typing import Sequence
 
-from sqlalchemy import func, not_, select, update
+from sqlalchemy import func, insert, not_, select, update
 from sqlalchemy.orm import Session
 
-from app.core.enums import NotificationType, UserRole
+from app.core.enums import Audience, NotificationType, UserRole
 from app.core.exceptions import NotFoundError, PermissionDeniedError
 from app.core.logging import get_logger
 from app.db.base import utcnow
@@ -21,8 +21,10 @@ from app.models.user import DEMO_DOMAIN, User
 logger = get_logger(__name__)
 
 __all__ = [
+    "belongs_to",
     "create_notification",
     "notify_admins",
+    "notify_audience",
     "list_for_user",
     "count_unread",
     "mark_read",
@@ -91,6 +93,47 @@ def notify_admins(
         )
     db.flush()
     return len(admin_ids)
+
+
+def belongs_to(audience: Audience) -> tuple:
+    """Conditions on ``User`` for everybody in ``audience``."""
+    active = User.is_active.is_(True)
+    if audience == Audience.CITIZENS:
+        return (active, User.role == UserRole.CITIZEN)
+    if audience == Audience.WORKERS:
+        return (active, User.role == UserRole.WORKER)
+    return (active,)
+
+
+def notify_audience(
+    db: Session,
+    *,
+    audience: Audience,
+    notification_type: NotificationType,
+    title: str,
+    message: str,
+    announcement_id: int | None = None,
+) -> int:
+    """Tell many people at once. Returns how many. Caller owns the commit."""
+    now = utcnow()
+    people = db.scalars(select(User.id).where(*belongs_to(audience))).all()
+    if people:
+        db.execute(
+            insert(Notification),
+            [
+                {
+                    "user_id": user_id,
+                    "notification_type": notification_type,
+                    "title": title[:200],
+                    "message": message,
+                    "announcement_id": announcement_id,
+                    "is_read": False,
+                    "created_at": now,
+                }
+                for user_id in people
+            ],
+        )
+    return len(people)
 
 
 def list_for_user(

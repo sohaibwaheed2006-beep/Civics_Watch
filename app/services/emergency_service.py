@@ -1,8 +1,9 @@
 """Alerts about natural disasters.
 
 An official source reports an event, :func:`handle_event` decides, and
-:func:`announce` tells everybody: a notice in the app at once, and an email
-through :mod:`app.services.emergency_email`. No person is needed for that. An
+:func:`announce` tells everybody: a notice in the app at once, a pop-up on phones
+and computers (:mod:`app.services.popup_service`), and an email
+(:mod:`app.services.emergency_email`). No person is needed for that. An
 administrator can start, correct or end an alert, and decides about the few
 that the rules hold back.
 """
@@ -15,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Sequence
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -23,6 +24,7 @@ from app.core.config import Settings
 from app.core.enums import (
     AlertEmailStatus,
     AlertSource,
+    Audience,
     EmergencyKind,
     NotificationType,
     UserRole,
@@ -32,7 +34,6 @@ from app.core.logging import get_logger
 from app.core.security import verify_password
 from app.db.base import utcnow
 from app.models.emergency import EmergencyAlert, EmergencySettings
-from app.models.notification import Notification
 from app.models.user import User
 from app.services import demo_access, emergency_ai, emergency_email, notification_service
 from app.services.emergency_feeds import Event, distance_km
@@ -344,23 +345,13 @@ def handle_event(
 # ---------------------------------------------------------------------------
 def _notify_all(db: Session, *, title: str, message: str) -> None:
     """A notice in the app for every active account."""
-    now = utcnow()
-    people = db.scalars(select(User.id).where(User.is_active.is_(True))).all()
-    if people:
-        db.execute(
-            insert(Notification),
-            [
-                {
-                    "user_id": user_id,
-                    "notification_type": NotificationType.EMERGENCY_ALERT,
-                    "title": title[:200],
-                    "message": message,
-                    "is_read": False,
-                    "created_at": now,
-                }
-                for user_id in people
-            ],
-        )
+    notification_service.notify_audience(
+        db,
+        audience=Audience.EVERYONE,
+        notification_type=NotificationType.EMERGENCY_ALERT,
+        title=title,
+        message=message,
+    )
 
 
 def _tell_everybody(
@@ -488,10 +479,7 @@ def resume_emails(db: Session, settings: Settings, alert: EmergencyAlert) -> Eme
         raise ConflictError("Every email was already sent.")
     if alert.email_status == AlertEmailStatus.OFF:
         alert.email_total = emergency_email.count_recipients(db, settings)
-    alert.email_status = AlertEmailStatus.SENDING
-    alert.email_next_at = None
-    alert.email_tries = 0
-    alert.email_problem = None
+    emergency_email.start_again(alert)
     db.commit()
     return alert
 

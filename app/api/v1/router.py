@@ -28,10 +28,12 @@ from fastapi import APIRouter
 from app.api.v1.endpoints import (
     ai,
     analytics,
+    announcements,
     assignments,
     auth,
     bonus,
     departments,
+    devices,
     emergency,
     notifications,
     report_photos,
@@ -89,5 +91,13 @@ api_router.include_router(bonus.router, prefix="/bonus", tags=["Worker Bonus"])
 # Emergencies (disaster alerts, hospitals, calls for help)
 # ---------------------------------------------------------------------------
 api_router.include_router(emergency.router, prefix="/emergency", tags=["Emergency"])
+
+# ---------------------------------------------------------------------------
+# News from administrators, and pop-ups on phones and computers
+# ---------------------------------------------------------------------------
+api_router.include_router(
+    announcements.router, prefix="/announcements", tags=["Announcements"]
+)
+api_router.include_router(devices.router, prefix="/devices", tags=["Pop-ups"])
 
 __all__ = ["api_router"]

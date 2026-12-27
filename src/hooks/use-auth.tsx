@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { User, LoginCredentials, RegisterData } from '@/types/auth';
 import { authService } from '@/services/auth-service';
 import { authStorage } from '@/lib/api-client';
+import { claimDevice } from '@/lib/device-alerts';
 import { queryClient } from '@/lib/query-client';
 
 interface AuthContextType {
@@ -70,6 +71,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     refreshUser();
   }, [refreshUser]);
+
+  // Pop-ups in this browser are for whoever is signed in now.
+  const verifiedId = sessionVerified ? user?.id : undefined;
+  useEffect(() => {
+    if (verifiedId) void claimDevice();
+  }, [verifiedId]);
 
   const login = async (credentials: LoginCredentials): Promise<User> => {
     setIsLoading(true);

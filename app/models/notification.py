@@ -42,6 +42,7 @@ class Notification(Base):
             "user_id",
             "created_at",
         ),
+        Index("ix_notifications_announcement_id", "announcement_id"),
         {"comment": "In-app notifications per user."},
     )
 
@@ -56,6 +57,14 @@ class Notification(Base):
     report_id: Mapped[int | None] = mapped_column(
         ForeignKey(
             "reports.id", ondelete="SET NULL", name="fk_notifications_report"
+        ),
+        nullable=True,
+    )
+    announcement_id: Mapped[int | None] = mapped_column(
+        ForeignKey(
+            "announcements.id",
+            ondelete="SET NULL",
+            name="fk_notifications_announcement",
         ),
         nullable=True,
     )

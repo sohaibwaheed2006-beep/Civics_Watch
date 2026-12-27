@@ -9,7 +9,9 @@ import 'router.dart';
 import 'services/services.dart';
 import 'state/auth_controller.dart';
 import 'state/emergency_state.dart';
+import 'state/phone_alerts.dart';
 import 'state/unread_notifications.dart';
+import 'ui/meta.dart';
 import 'ui/theme.dart';
 
 class CivicWatchApp extends StatefulWidget {
@@ -48,6 +50,17 @@ class _CivicWatchAppState extends State<CivicWatchApp> {
         ChangeNotifierProvider<EmergencyState>(
           lazy: false,
           create: (_) => EmergencyState(widget.services.emergency, widget.auth, widget.settings),
+        ),
+        // Not lazy: it follows who signs in, and opens the page of a tapped pop-up.
+        ChangeNotifierProvider<PhoneAlerts>(
+          lazy: false,
+          create: (context) => PhoneAlerts(
+            widget.services.api,
+            widget.services.notifications,
+            widget.auth,
+            context.read<UnreadNotifications>(),
+            onOpen: (user, {required urgent}) => _router.go(urgent ? user.emergencyPath : user.alertsPath),
+          ),
         ),
       ],
       child: Consumer<AppSettings>(

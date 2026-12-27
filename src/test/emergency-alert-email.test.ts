@@ -74,6 +74,20 @@ describe('emergency email function', () => {
     expect((await ask({ ...body, advice: precautions, numbers: guide.numbers })).status).toBe(200);
   });
 
+  it('sends an announcement without a word about emergencies', async () => {
+    const { advice: _advice, numbers: _numbers, ...news } = body;
+    const message = 'We meet at 9 AM.\n\nBring <gloves>.';
+    expect((await ask({ ...news, title: 'Clean-up day', message })).status).toBe(200);
+    const [email] = sendMail.mock.calls[0];
+    expect(email.priority).toBe('normal');
+    expect(email.text).toContain(message);
+    expect(email.html).toContain('We meet at 9 AM.<br><br>Bring &#60;gloves&#62;.');
+    for (const part of [email.text, email.html]) {
+      expect(part).toContain(body.source);
+      expect(part).not.toMatch(/1122|sos|emergency|what to do|https?:|href/i);
+    }
+  });
+
   it('shows text as text', async () => {
     await ask({ ...body, message: '<script>alert("1")</script> & water' });
     const [email] = sendMail.mock.calls[0];

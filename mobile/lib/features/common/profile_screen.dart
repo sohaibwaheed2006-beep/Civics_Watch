@@ -8,10 +8,12 @@ import '../../models/department.dart';
 import '../../models/user.dart';
 import '../../services/services.dart';
 import '../../state/auth_controller.dart';
+import '../../state/phone_alerts.dart';
 import '../../ui/widgets/common.dart';
 import '../../ui/widgets/hold_button.dart';
 import '../../ui/widgets/pill_tabs.dart';
 import '../auth/auth_scaffold.dart';
+import 'phone_alerts_card.dart';
 
 /// Profile and settings for citizens and workers. Admins get the same cards
 /// inside their Settings screen.
@@ -34,6 +36,7 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 14),
           const ChangePasswordCard(),
           const SizedBox(height: 14),
+          const PhoneAlertsSetting(),
           const AppearanceCard(),
           const SizedBox(height: 22),
           const SignOutButton(),
@@ -302,6 +305,18 @@ class _ChangePasswordCardState extends State<ChangePasswordCard> {
             ),
           ),
   );
+}
+
+/// The switch for pop-ups with its space below, or nothing where there are none.
+class PhoneAlertsSetting extends StatelessWidget {
+  const PhoneAlertsSetting({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = context.select((PhoneAlerts a) => a.state);
+    if (state == null || state == PopupState.unsupported) return const SizedBox.shrink();
+    return const Padding(padding: EdgeInsets.only(bottom: 14), child: PhoneAlertsCard());
+  }
 }
 
 class AppearanceCard extends StatelessWidget {

@@ -16,6 +16,9 @@ class AuthController extends ChangeNotifier {
   final ApiClient _api;
   final AuthService _auth;
 
+  /// Called when the person signs out, not when a session runs out.
+  Future<void> Function()? onSignOut;
+
   AuthStatus _status = AuthStatus.unknown;
   User? _user;
   bool _sessionExpired = false;
@@ -67,6 +70,7 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    await onSignOut?.call();
     await _auth.logout();
     await _api.setToken(null);
     _set(AuthStatus.signedOut, null);

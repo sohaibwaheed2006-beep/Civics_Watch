@@ -778,7 +778,12 @@ def test_the_watcher_starts_and_stops_with_the_server(monkeypatch) -> None:
 
     with TestClient(watching):
         names = {thread.name for thread in threading.enumerate()}
-        assert {"emergency-calls", "emergency-sources", "emergency-emails"} <= names
+        assert {
+            "emergency-calls",
+            "emergency-sources",
+            "emergency-emails",
+            "emergency-popups",
+        } <= names
     names = {thread.name for thread in threading.enumerate()}
     assert not any(name.startswith("emergency-") for name in names)
 

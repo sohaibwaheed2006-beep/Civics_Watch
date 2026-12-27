@@ -1,4 +1,5 @@
 import { apiClient, authStorage } from '@/lib/api-client';
+import { leaveDevice } from '@/lib/device-alerts';
 import { AuthResponse, LoginCredentials, RegisterData, User } from '@/types/auth';
 import { AxiosError } from 'axios';
 
@@ -80,13 +81,9 @@ export const authService = {
   },
 
   async logout(): Promise<void> {
-    try {
-      await apiClient.post('/auth/logout');
-    } catch {
-      // Ignore backend error on logout.
-    } finally {
-      authStorage.clear();
-    }
+    // Whatever the server says, this browser forgets the account.
+    await Promise.allSettled([leaveDevice(), apiClient.post('/auth/logout')]);
+    authStorage.clear();
   },
 
   /** Your own details. `/users/{id}` is for administrators only. */

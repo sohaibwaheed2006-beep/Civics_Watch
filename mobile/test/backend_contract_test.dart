@@ -1,6 +1,6 @@
 // Read-only contract test against a running backend. It signs in as the
 // seeded demo accounts and exercises every GET the app makes, parsing the
-// real responses with the app's own services and models. Nothing is written.
+// real responses with the app's own services and models. Nothing stays written.
 //
 // Skipped unless CIVICWATCH_API_URL is set:
 //   $env:CIVICWATCH_API_URL = 'http://127.0.0.1:8000/api/v1'
@@ -10,11 +10,13 @@ library;
 
 import 'dart:io';
 
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:neighborhood_reporter/core/api_client.dart';
 import 'package:neighborhood_reporter/core/api_error.dart';
 import 'package:neighborhood_reporter/core/token_store.dart';
 import 'package:neighborhood_reporter/models/ai.dart';
+import 'package:neighborhood_reporter/models/announcement.dart';
 import 'package:neighborhood_reporter/models/picked_photo.dart';
 import 'package:neighborhood_reporter/models/report.dart';
 import 'package:neighborhood_reporter/models/report_view.dart';
@@ -132,6 +134,36 @@ void main() {
       'emergency: ${now.alerts.length} running, ${alerts.totalItems} alerts, ${sent.totalItems} for the admin, '
       '${nearby.length} hospitals near Lahore, ${mine.totalItems} earlier calls, ${desk.totalItems} at the desk, '
       '${connected.totalItems} connected, ${found.totalItems} found, locked ${status.needsOwnPassword}',
+    );
+  }, skip: skip);
+
+  // Adds a phone, asks for news the way Popups.kt does, and removes it again.
+  test('pop-ups and announcements', () async {
+    final (citizen, _) = await signIn('citizen@example.com');
+    final phone = await citizen.notifications.addPhone();
+    expect(phone.key.length, greaterThan(20));
+    final asAndroid = Dio(
+      BaseOptions(baseUrl: _url!, headers: {'X-Device-Key': phone.key}, validateStatus: (_) => true),
+    );
+    final news = await asAndroid.get<dynamic>('/devices/phone/news', queryParameters: {'after': 0});
+    expect(news.statusCode, 200);
+    for (final item in news.data as List) {
+      expect(item, {'id': isA<int>(), 'title': isA<String>(), 'body': isA<String>(), 'is_urgent': isA<bool>()});
+    }
+    final later = await asAndroid.get<dynamic>('/devices/phone/news', queryParameters: {'after': phone.latestId});
+    expect(later.data, isEmpty);
+    expect((await asAndroid.delete<dynamic>('/devices/phone')).statusCode, 200);
+    expect((await asAndroid.get<dynamic>('/devices/phone/news')).statusCode, 401);
+
+    final (admin, _) = await signIn('admin@example.com');
+    final setup = await admin.announcements.setup();
+    final sent = await admin.announcements.list();
+    expect(setup.peopleIn(Audience.everyone), greaterThan(setup.peopleIn(Audience.citizens)));
+    // ignore: avoid_print
+    print(
+      'pop-ups: ${(news.data as List).length} to show; announcements: ${sent.totalItems} sent, '
+      '${setup.peopleIn(Audience.everyone)} people, ${setup.emailsIn(Audience.everyone)} emails, '
+      'locked ${setup.needsOwnPassword}',
     );
   }, skip: skip);
 

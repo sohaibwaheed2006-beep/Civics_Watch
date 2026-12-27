@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/emergency_state.dart';
+import '../../state/phone_alerts.dart';
 import '../../ui/widgets/common.dart';
 import '../../ui/widgets/skeleton.dart';
+import '../common/phone_alerts_card.dart';
 import 'alert_parts.dart';
 
 /// What a field worker needs to know. Calls for help are not theirs to answer.
@@ -11,14 +13,15 @@ class WorkerEmergencyScreen extends StatelessWidget {
   const WorkerEmergencyScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const EmergencyPage(
+  Widget build(BuildContext context) => EmergencyPage(
     title: 'Emergency',
     children: [
-      Text('Your own safety comes before any repair.'),
-      EmergencyNumbers(),
-      RunningAlerts(),
-      AlertHistory(),
-      SafetyAdvice(),
+      const Text('Your own safety comes before any repair.'),
+      const EmergencyNumbers(),
+      const RunningAlerts(),
+      if (context.select((PhoneAlerts a) => a.isMissing)) const PhoneAlertsCard(),
+      const AlertHistory(),
+      const SafetyAdvice(),
     ],
   );
 }

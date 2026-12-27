@@ -28,6 +28,7 @@ class AdminSettingsScreen extends StatelessWidget {
           const SizedBox(height: 14),
           const ChangePasswordCard(),
           const SizedBox(height: 14),
+          const PhoneAlertsSetting(),
           const AppearanceCard(),
           const SizedBox(height: 14),
           const _MapStartCard(),

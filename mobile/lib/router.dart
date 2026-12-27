@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'features/admin/admin_analytics_screen.dart';
+import 'features/admin/admin_announcements_screen.dart';
 import 'features/admin/admin_assignments_screen.dart';
 import 'features/admin/admin_departments_screen.dart';
 import 'features/admin/admin_emergency_screen.dart';
@@ -172,6 +173,7 @@ GoRouter buildRouter(AuthController auth) {
                 const AdminMoreScreen(),
                 routes: [
                   GoRoute(path: 'emergency', builder: (_, _) => const AdminEmergencyScreen()),
+                  GoRoute(path: 'announcements', builder: (_, _) => const AdminAnnouncementsScreen()),
                   GoRoute(path: 'assignments', builder: (_, _) => const AdminAssignmentsScreen()),
                   GoRoute(path: 'departments', builder: (_, _) => const AdminDepartmentsScreen()),
                   GoRoute(path: 'users', builder: (_, _) => const AdminUsersScreen()),

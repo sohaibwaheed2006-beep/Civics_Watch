@@ -13,6 +13,13 @@ class AdminMoreScreen extends StatelessWidget {
   static const _entries = [
     ('Emergency Control', 'Disaster alerts, SOS calls and hospitals', Icons.sos, AppColors.rose, 'emergency'),
     (
+      'Announcements',
+      'Tell people about an event or a closed road',
+      Icons.campaign_outlined,
+      AppColors.teal,
+      'announcements',
+    ),
+    (
       'Dispatch & assignments',
       'Active work orders, workload and deadlines',
       Icons.local_shipping_outlined,

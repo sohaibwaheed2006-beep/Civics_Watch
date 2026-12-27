@@ -1,5 +1,6 @@
 import '../core/emergency_guide.dart';
 import '../core/formatters.dart';
+import 'email_progress.dart';
 import 'json.dart';
 
 export '../core/emergency_guide.dart';
@@ -56,24 +57,12 @@ class AdminAlert extends EmergencyAlert {
   AdminAlert.fromJson(super.json)
     : writtenByAi = toBool(json['written_by_ai']),
       heldBecause = str(json['held_because']),
-      emailStatus = str(json['email_status']) ?? 'off',
-      emailTotal = toInt(json['email_total']),
-      emailSent = toInt(json['email_sent']),
-      emailFailed = toInt(json['email_failed']),
-      emailNextAt = dateOrNull(json['email_next_at']),
-      emailProblem = str(json['email_problem']),
+      emails = EmailProgress.fromJson(json),
       super.fromJson();
 
   final bool writtenByAi;
   final String? heldBecause;
-
-  /// off, sending, done or stopped.
-  final String emailStatus;
-  final int emailTotal;
-  final int emailSent;
-  final int emailFailed;
-  final DateTime? emailNextAt;
-  final String? emailProblem;
+  final EmailProgress emails;
 }
 
 /// A hospital with its distance from a place.

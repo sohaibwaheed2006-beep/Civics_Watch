@@ -4,6 +4,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useEmergencyNow } from '@/hooks/use-emergency';
 import { isSoundOn, playCallSound, setSoundOn } from '@/lib/call-sound';
 import { isHospitalStaff } from '@/lib/constants';
+import { DeviceAlerts } from '@/components/device-alerts';
 import { ActiveAlerts, AlertHistory, EmergencyNumbers, SafetyAdvice } from '@/components/emergency/alerts';
 import { SosBoard } from '@/components/emergency/sos-board';
 import { ErrorPanel } from '@/components/ui/error-panel';
@@ -38,6 +39,7 @@ const HospitalDesk: React.FC = () => {
         }
       />
       <ActiveAlerts alerts={now?.alerts} compact />
+      <DeviceAlerts onlyWhileOff />
       <SosBoard viewer="hospital" />
       <AlertHistory />
       <SafetyAdvice />
@@ -63,6 +65,7 @@ const WorkerView: React.FC = () => {
           <ActiveAlerts alerts={now?.alerts} />
         </SkeletonHandoff>
       )}
+      <DeviceAlerts onlyWhileOff />
       <AlertHistory />
       <SafetyAdvice />
     </div>

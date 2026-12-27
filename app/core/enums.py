@@ -14,6 +14,7 @@ __all__ = [
     "ReportPriority",
     "ReportStatus",
     "NotificationType",
+    "Audience",
     "EmergencyKind",
     "AlertSource",
     "AlertEmailStatus",
@@ -90,6 +91,15 @@ class NotificationType(StrEnum):
     OVERDUE = "overdue"
     EMERGENCY_ALERT = "emergency_alert"
     SOS = "sos"
+    ANNOUNCEMENT = "announcement"
+
+
+class Audience(StrEnum):
+    """Who gets a message from an administrator."""
+
+    EVERYONE = "everyone"
+    CITIZENS = "citizens"
+    WORKERS = "workers"
 
 
 # ---------------------------------------------------------------------------
@@ -120,7 +130,7 @@ class AlertSource(StrEnum):
 
 
 class AlertEmailStatus(StrEnum):
-    """How far the email to everybody has got."""
+    """How far an email to many accounts has got."""
 
     OFF = "off"
     SENDING = "sending"

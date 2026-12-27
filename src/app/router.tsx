@@ -26,6 +26,7 @@ const CitizenReportDetailPage = page(() => import('@/features/citizen/citizen-re
 
 const AdminDashboard = page(() => import('@/features/admin/admin-dashboard'), 'AdminDashboard');
 const AdminEmergencyPage = page(() => import('@/features/admin/admin-emergency-page'), 'AdminEmergencyPage');
+const AdminAnnouncementsPage = page(() => import('@/features/admin/admin-announcements-page'), 'AdminAnnouncementsPage');
 const AdminReportsPage = page(() => import('@/features/admin/admin-reports-page'), 'AdminReportsPage');
 const AdminReportDetailPage = page(() => import('@/features/admin/admin-report-detail-page'), 'AdminReportDetailPage');
 const AdminAssignmentsPage = page(() => import('@/features/admin/admin-assignments-page'), 'AdminAssignmentsPage');
@@ -128,6 +129,7 @@ export const AppRouter: React.FC = () => {
       >
         <Route path="dashboard" element={<AdminDashboard />} />
         <Route path="emergency" element={<AdminEmergencyPage />} />
+        <Route path="announcements" element={<AdminAnnouncementsPage />} />
         <Route path="reports" element={<AdminReportsPage />} />
         <Route path="reports/:id" element={<AdminReportDetailPage />} />
         <Route path="map" element={<MapPage />} />

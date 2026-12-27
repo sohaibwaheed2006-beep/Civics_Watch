@@ -1,21 +1,19 @@
 import React, { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Hospital, KeyRound, Mail, Megaphone, Power, Radio, ShieldAlert, Siren } from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
+import { Hospital, Mail, Megaphone, Power, Radio, Siren } from 'lucide-react';
 import { EMERGENCY_KEY, useEmergencyNow, useRefreshEmergency } from '@/hooks/use-emergency';
 import { useToast } from '@/hooks/use-toast';
 import { emergencyService } from '@/services/emergency-service';
 import { parseApiError } from '@/lib/api-errors';
-import { isDemoAccount } from '@/lib/demo-accounts';
 import { kindDetails, KINDS, SOURCE_NAMES } from '@/lib/emergency';
 import { formatRelativeTime } from '@/lib/formatters';
-import { profilePath } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { EmergencyStatus } from '@/types/emergency';
+import { DeviceAlerts } from '@/components/device-alerts';
 import { SafetyAdvice } from '@/components/emergency/alerts';
 import { SosBoard } from '@/components/emergency/sos-board';
-import { Button, buttonClasses } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { ErrorPanel } from '@/components/ui/error-panel';
 import { ConfirmationDialog } from '@/components/ui/modal';
 import { PageHeader } from '@/components/ui/page-header';
@@ -24,6 +22,7 @@ import { Skeleton, SkeletonHandoff, StatCardsSkeleton } from '@/components/ui/sk
 import { StatCard } from '@/components/ui/stat-card';
 import { Switch } from '@/components/ui/switch';
 import { TabPanel, Tabs } from '@/components/ui/tabs';
+import { AdminLocked } from './admin-locked';
 import { StartAlertDialog } from './emergency/alert-dialogs';
 import { AlertsTab, WaitingAlerts } from './emergency/alerts-tab';
 import { HospitalsTab } from './emergency/hospitals-tab';
@@ -67,7 +66,7 @@ const AutomaticSystem: React.FC<{ status: EmergencyStatus }> = ({ status }) => {
       <div className="grid gap-6 lg:grid-cols-2">
         <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed text-slate-600 marker:font-semibold marker:text-teal-600">
           <li>It reads the official sources day and night. Only they can start an alert, the AI never does.</li>
-          <li>The AI writes the message from the facts. Every account gets it by email and in the app, with the precautions and the emergency numbers.</li>
+          <li>The AI writes the message from the facts. Every account gets it by email, in the app and as a pop-up, with the precautions and the emergency numbers.</li>
           <li>Hospitals are told to get ready. Each SOS is rated and given to the nearest one that is not too busy.</li>
           <li>
             Nobody answers in {status.answerMinutes} minutes? The next hospital gets it. If none is left, the caller is told
@@ -163,36 +162,7 @@ const PracticeCard: React.FC = () => {
   );
 };
 
-/** Everybody can sign in as the demo administrator, so what reaches real people is closed to it. */
-const DemoAdministrator: React.FC = () => (
-  <section className="flex gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-900">
-    <ShieldAlert className="h-6 w-6 shrink-0 text-amber-600" aria-hidden="true" />
-    <div className="min-w-0">
-      <h2 className="text-base font-bold">You are the demo administrator</h2>
-      <p className="mt-1 text-sm leading-relaxed">
-        Look at everything, and handle the SOS calls of demo accounts. Alerts to everybody, hospitals and the switch below
-        need a real administrator.
-      </p>
-    </div>
-  </section>
-);
-
-const OwnPasswordFirst: React.FC = () => (
-  <section className="flex flex-col gap-4 rounded-2xl border border-amber-300 bg-amber-50 p-5 text-amber-900 sm:flex-row sm:items-center">
-    <KeyRound className="h-6 w-6 shrink-0 text-amber-600" aria-hidden="true" />
-    <div className="min-w-0 flex-1">
-      <h2 className="text-base font-bold">Choose your own password first</h2>
-      <p className="mt-1 text-sm leading-relaxed">
-        You still have the example password, which anybody can look up. Until you change it, SOS calls, alerts by hand
-        and hospital accounts are locked. Automatic alerts go out anyway.
-      </p>
-    </div>
-    <Link to={profilePath('admin')} className={buttonClasses('primary', 'md', 'shrink-0')}>Change my password</Link>
-  </section>
-);
-
 export const AdminEmergencyPage: React.FC = () => {
-  const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const [warning, setWarning] = useState(false);
   const { data: now } = useEmergencyNow();
@@ -233,7 +203,12 @@ export const AdminEmergencyPage: React.FC = () => {
         >
           {status && (
             <div className="space-y-6">
-              {locked && (isDemoAccount(user) ? <DemoAdministrator /> : <OwnPasswordFirst />)}
+              {locked && (
+                <AdminLocked
+                  demo="Look at everything, and handle the SOS calls of demo accounts. Alerts to everybody, hospitals and the switch below need a real administrator."
+                  examplePassword="Until you change it, SOS calls, alerts by hand and hospital accounts are locked. Automatic alerts go out anyway."
+                />
+              )}
               <WaitingAlerts alerts={status.waiting} accounts={status.emailAccounts} locked={locked} />
               <div className={STATS_GRID}>
                 <StatCard label="Active alerts" value={now?.alerts.length ?? '–'} icon={Megaphone} tone={now?.alerts.length ? 'rose' : 'slate'} href="?tab=alerts" />
@@ -242,6 +217,7 @@ export const AdminEmergencyPage: React.FC = () => {
                 <StatCard label="Accounts that get emails" value={status.emailAccounts} icon={Mail} tone="blue" />
               </div>
               <AutomaticSystem status={status} />
+              <DeviceAlerts onlyWhileOff />
               {status.practiceAllowed && <PracticeCard />}
             </div>
           )}

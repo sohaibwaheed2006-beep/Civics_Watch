@@ -1,6 +1,6 @@
 import {
   BarChart3, Bell, Building, CheckCircle, ClipboardList, FileText, LayoutDashboard, LucideIcon, Map,
-  PlusCircle, Settings, Siren, User, Users,
+  Megaphone, PlusCircle, Settings, Siren, User, Users,
 } from 'lucide-react';
 import { Role, User as Account } from '@/types/auth';
 import { Notification } from '@/types/notification';
@@ -47,6 +47,7 @@ const HOSPITAL: NavItem[] = [
 const ADMIN: NavItem[] = [
   { label: 'Dashboard', href: '/admin/dashboard', icon: LayoutDashboard },
   { label: 'Emergency Control', href: '/admin/emergency', icon: Siren, isEmergency: true },
+  { label: 'Announcements', href: '/admin/announcements', icon: Megaphone },
   { label: 'Report Management', href: '/admin/reports', icon: FileText },
   { label: 'Issue Map', href: '/admin/map', icon: Map },
   { label: 'Assignments', href: '/admin/assignments', icon: ClipboardList },
@@ -91,7 +92,8 @@ export const isEmergencyNotice = (n: Notification) => n.type === 'emergency_aler
 /** The page a notification is about, if there is one. */
 export function notificationLink(role: Role, n: Notification): string | null {
   if (n.reportId) return reportPath(role, n.reportId);
-  return isEmergencyNotice(n) ? emergencyPath(role) : null;
+  if (isEmergencyNotice(n)) return emergencyPath(role);
+  return n.type === 'announcement' && role === 'admin' ? '/admin/announcements' : null;
 }
 
 /** Turn-by-turn directions in Google Maps. */

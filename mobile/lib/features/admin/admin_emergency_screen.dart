@@ -5,9 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../models/emergency.dart';
-import '../../models/user.dart';
 import '../../services/services.dart';
-import '../../state/auth_controller.dart';
 import '../../state/emergency_state.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/common.dart';
@@ -22,6 +20,7 @@ import '../emergency/sos_board.dart';
 import '../emergency/sos_details.dart';
 import 'admin_alerts.dart';
 import 'admin_hospitals.dart';
+import 'admin_parts.dart';
 
 enum _Tab { alerts, sos, hospitals }
 
@@ -130,7 +129,6 @@ class _AdminEmergencyScreenState extends State<AdminEmergencyScreen> {
   @override
   Widget build(BuildContext context) {
     final now = context.watch<EmergencyState>().now;
-    final user = context.watch<AuthController>().user;
     final status = _status;
     final locked = status?.needsOwnPassword ?? false;
     return EmergencyPage(
@@ -143,7 +141,15 @@ class _AdminEmergencyScreenState extends State<AdminEmergencyScreen> {
             child: Column(spacing: 12, children: [ReportTileSkeleton(), ReportTileSkeleton(), ReportTileSkeleton()]),
           )
         else ...[
-          if (locked) _LockedNote(user: user),
+          if (locked)
+            const AdminLocked(
+              demo:
+                  'Look at everything, and handle the SOS calls of demo accounts. Alerts to everybody, hospitals and '
+                  'the switch below need a real administrator.',
+              examplePassword:
+                  'Until then, the SOS calls, alerts by hand and hospital accounts are locked. '
+                  'Automatic alerts go out anyway.',
+            ),
           for (final alert in status.waiting) WaitingAlertCard(alert, key: ValueKey(alert.id), locked: locked),
           KpiGrid(
             children: [
@@ -212,32 +218,6 @@ class _AdminEmergencyScreenState extends State<AdminEmergencyScreen> {
       ],
     );
   }
-}
-
-/// Why changes are closed to this administrator.
-class _LockedNote extends StatelessWidget {
-  const _LockedNote({required this.user});
-  final User? user;
-
-  @override
-  Widget build(BuildContext context) => user?.isDemo ?? false
-      ? const InfoBanner(
-          kind: BannerKind.warning,
-          icon: Icons.shield_outlined,
-          title: 'You are the demo administrator',
-          message:
-              'Look at everything, and handle the SOS calls of demo accounts. Alerts to everybody, hospitals and '
-              'the switch below need a real administrator.',
-        )
-      : const InfoBanner(
-          kind: BannerKind.warning,
-          icon: Icons.key_outlined,
-          title: 'Choose your own password first',
-          message:
-              'You still have the example password, which anybody can look up. Until you change it under '
-              'More, Settings, the SOS calls, alerts by hand and hospital accounts are locked. '
-              'Automatic alerts go out anyway.',
-        );
 }
 
 /// What the system does by itself, whether its sources answer, and the switch.

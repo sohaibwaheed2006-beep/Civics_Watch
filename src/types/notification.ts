@@ -5,6 +5,7 @@ export type NotificationType =
   | 'resolution'
   | 'emergency_alert'
   | 'sos'
+  | 'announcement'
   | 'system';
 
 export interface Notification {

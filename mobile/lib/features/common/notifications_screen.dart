@@ -6,12 +6,14 @@ import '../../core/formatters.dart';
 import '../../models/app_notification.dart';
 import '../../services/services.dart';
 import '../../state/auth_controller.dart';
+import '../../state/phone_alerts.dart';
 import '../../state/unread_notifications.dart';
 import '../../ui/meta.dart';
 import '../../ui/theme.dart';
 import '../../ui/widgets/common.dart';
 import '../../ui/widgets/pill_tabs.dart';
 import '../../ui/widgets/skeleton.dart';
+import 'phone_alerts_card.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -39,6 +41,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     ),
   );
 
+  late final UnreadNotifications _unread = context.read<UnreadNotifications>();
   List<AppNotification>? _items;
   Object? _error;
   bool _unreadOnly = false;
@@ -47,7 +50,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   void initState() {
     super.initState();
+    _unread.addListener(_onUnreadChanged);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _unread.removeListener(_onUnreadChanged);
+    super.dispose();
+  }
+
+  int get _unreadHere => _items?.where((n) => !n.isRead).length ?? 0;
+
+  /// This page stays alive behind the other tabs. When the server counts more
+  /// than the list shows, something new came in.
+  void _onUnreadChanged() {
+    if (_items != null && _unread.count > _unreadHere) _load();
   }
 
   Future<void> _load() async {
@@ -59,7 +77,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         _items = items;
         _error = null;
       });
-      context.read<UnreadNotifications>().set(items.where((n) => !n.isRead).length);
+      _unread.set(_unreadHere);
     } catch (e) {
       if (!mounted) return;
       if (_items == null) {
@@ -73,7 +91,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _markRead(AppNotification n) async {
     if (n.isRead) return;
     setState(() => _items = [for (final i in _items!) i.id == n.id ? i.copyWith(isRead: true) : i]);
-    context.read<UnreadNotifications>().set(_items!.where((i) => !i.isRead).length);
+    _unread.set(_unreadHere);
     try {
       await context.read<Services>().notifications.markRead(n.id);
     } catch (e) {
@@ -87,7 +105,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       await context.read<Services>().notifications.markAllRead();
       if (!mounted) return;
       setState(() => _items = [for (final i in _items!) i.copyWith(isRead: true)]);
-      context.read<UnreadNotifications>().set(0);
+      _unread.set(0);
     } catch (e) {
       if (mounted) showError(context, e);
     } finally {
@@ -109,7 +127,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final items = _items;
-    final unread = items?.where((n) => !n.isRead).length ?? 0;
+    final unread = _unreadHere;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
@@ -139,6 +157,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
         children: [
+          if (context.select((PhoneAlerts a) => a.isMissing)) ...[const PhoneAlertsCard(), const SizedBox(height: 14)],
           PillTabs<bool>(
             tabs: [
               PillTab(false, 'All', count: items.length),
@@ -152,7 +171,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             EmptyState(
               icon: Icons.notifications_none,
               title: _unreadOnly ? 'No unread notifications' : 'No notifications yet',
-              message: 'Updates about reports and assignments will appear here.',
+              message: 'News about reports, disaster alerts and announcements will appear here.',
             )
           else
             for (final n in visible) ...[
@@ -180,7 +199,8 @@ class _NotificationTileState extends State<_NotificationTile> {
   AppNotification get notification => widget.notification;
 
   /// An alert brings all its precautions along, which would fill the screen.
-  bool get _isLong => notification.message.length > 220;
+  /// An announcement is nothing but its text.
+  bool get _isLong => notification.message.length > 220 && !notification.isAnnouncement;
 
   IconData get _icon => switch (notification.type) {
     'assignment' || 'reassignment' => Icons.assignment_ind_outlined,
@@ -189,7 +209,8 @@ class _NotificationTileState extends State<_NotificationTile> {
     'reopened' => Icons.replay,
     'deadline_warning' || 'overdue' => Icons.alarm,
     'report_submitted' => Icons.add_task,
-    'emergency_alert' => Icons.campaign_outlined,
+    'emergency_alert' => Icons.crisis_alert,
+    'announcement' => Icons.campaign_outlined,
     'sos' => Icons.sos,
     _ => Icons.sync_alt,
   };

@@ -9,6 +9,7 @@ import { isDemoAccount } from '@/lib/demo-accounts';
 import { inShort, SOS_STATUS_DETAILS } from '@/lib/emergency';
 import { formatDateTime } from '@/lib/formatters';
 import { NearHospital } from '@/types/emergency';
+import { DeviceAlerts } from '@/components/device-alerts';
 import { ActiveAlerts, AlertHistory, EmergencyNumbers, SafetyAdvice } from '@/components/emergency/alerts';
 import { HospitalCredit, HospitalList } from '@/components/emergency/hospital-list';
 import { Place } from '@/components/maps/hospital-map';
@@ -152,6 +153,7 @@ export const CitizenEmergencyPage: React.FC = () => {
                   )}
                   <HospitalCredit />
                 </SectionCard>
+                <DeviceAlerts onlyWhileOff />
                 <AlertHistory />
               </div>
             </div>

@@ -15,7 +15,7 @@ class AppNotification {
 
   /// Backend `NotificationType`: report_submitted, status_changed, assignment,
   /// reassignment, resolved, rejected, reopened, deadline_warning, overdue,
-  /// emergency_alert, sos.
+  /// emergency_alert, sos, announcement.
   final String type;
   final String title;
   final String message;
@@ -25,6 +25,9 @@ class AppNotification {
 
   /// Belongs to the emergency section, not to a report.
   bool get isEmergency => type == 'emergency_alert' || type == 'sos';
+
+  /// News an administrator wrote.
+  bool get isAnnouncement => type == 'announcement';
 
   AppNotification copyWith({bool? isRead}) => AppNotification(
     id: id,

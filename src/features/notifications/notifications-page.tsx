@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Bell, Check, CheckCheck, Siren } from 'lucide-react';
+import { ArrowRight, Bell, Check, CheckCheck, Megaphone, Siren } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { notificationService } from '@/services/notification-service';
@@ -12,6 +12,7 @@ import { isEmergencyNotice, notificationLink } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { Role } from '@/types/auth';
 import { Notification } from '@/types/notification';
+import { DeviceAlerts } from '@/components/device-alerts';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorPanel } from '@/components/ui/error-panel';
@@ -24,15 +25,15 @@ const PAGE = 20;
 
 const COPY: Record<Role | 'hospital', { description: string; empty: string }> = {
   citizen: {
-    description: 'What is happening with the problems you reported, and disaster alerts.',
+    description: 'What is happening with the problems you reported, disaster alerts and announcements.',
     empty: 'You will hear here when someone reviews, repairs or replies to a report of yours.',
   },
   worker: {
-    description: 'New work orders and changes to the ones you have.',
+    description: 'New work orders, changes to the ones you have, disaster alerts and announcements.',
     empty: 'You will hear here when an administrator gives you a work order.',
   },
   hospital: {
-    description: 'Calls for help that came to your hospital, and disaster alerts.',
+    description: 'Calls for help that came to your hospital, disaster alerts and announcements.',
     empty: 'You will hear here when somebody near your hospital sends an SOS.',
   },
   admin: {
@@ -57,13 +58,16 @@ function groupByDay(items: Notification[]) {
 }
 
 /** An alert brings its precautions along, after an empty line. They fold away once read. */
-const NoticeText: React.FC<{ message: string; isNew: boolean }> = ({ message, isNew }) => {
+const NoticeText: React.FC<{ notice: Notification }> = ({ notice: { message, type, isRead } }) => {
+  if (type === 'announcement') {
+    return <p className="mt-1 max-w-xl whitespace-pre-line break-words text-xs leading-relaxed text-slate-600">{message}</p>;
+  }
   const [first, ...more] = message.split('\n\n');
   return (
     <div className="mt-1 max-w-xl text-xs leading-relaxed text-slate-600">
       <p>{first}</p>
       {more.length > 0 && (
-        <details open={isNew} className="relative z-10 mt-2">
+        <details open={!isRead} className="relative z-10 mt-2">
           <summary className="w-fit cursor-pointer rounded font-semibold text-slate-800">
             What to do and who to call
           </summary>
@@ -123,6 +127,7 @@ export const NotificationsPage: React.FC = () => {
           )
         }
       />
+      <DeviceAlerts />
       <Tabs
         label="Show"
         size="sm"
@@ -156,7 +161,7 @@ export const NotificationsPage: React.FC = () => {
                     {group.items.map((n) => {
                       const link = notificationLink(user.role, n);
                       const isEmergency = isEmergencyNotice(n);
-                      const Icon = isEmergency ? Siren : Bell;
+                      const Icon = isEmergency ? Siren : n.type === 'announcement' ? Megaphone : Bell;
                       return (
                         <li
                           key={n.id}
@@ -197,7 +202,7 @@ export const NotificationsPage: React.FC = () => {
                                 </span>
                               )}
                             </p>
-                            <NoticeText message={n.message} isNew={!n.isRead} />
+                            <NoticeText notice={n} />
                             <p className="mt-2 flex items-center gap-3 text-2xs text-slate-500">
                               <span title={formatDateTime(n.createdAt)}>{formatRelativeTime(n.createdAt)}</span>
                               {link && (

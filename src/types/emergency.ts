@@ -22,15 +22,19 @@ export interface EmergencyAlert {
   endedAt: string | null;
 }
 
-export interface AdminAlert extends EmergencyAlert {
-  writtenByAi: boolean;
-  heldBecause: string | null;
+/** How far an email to many accounts has got. */
+export interface EmailProgress {
   emailStatus: 'off' | 'sending' | 'done' | 'stopped';
   emailTotal: number;
   emailSent: number;
   emailFailed: number;
   emailNextAt: string | null;
   emailProblem: string | null;
+}
+
+export interface AdminAlert extends EmergencyAlert, EmailProgress {
+  writtenByAi: boolean;
+  heldBecause: string | null;
 }
 
 export interface NearHospital {

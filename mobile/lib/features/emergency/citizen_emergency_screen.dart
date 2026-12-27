@@ -7,11 +7,13 @@ import '../../models/emergency.dart';
 import '../../services/services.dart';
 import '../../state/auth_controller.dart';
 import '../../state/emergency_state.dart';
+import '../../state/phone_alerts.dart';
 import '../../ui/device.dart';
 import '../../ui/meta.dart';
 import '../../ui/widgets/common.dart';
 import '../../ui/widgets/motion.dart';
 import '../../ui/widgets/skeleton.dart';
+import '../common/phone_alerts_card.dart';
 import 'alert_parts.dart';
 import 'hospital_parts.dart';
 import 'live_list.dart';
@@ -166,6 +168,7 @@ class _CitizenEmergencyScreenState extends State<CitizenEmergencyScreen> {
               ],
             ),
           ),
+          if (context.select((PhoneAlerts a) => a.isMissing)) const PhoneAlertsCard(),
           const _EarlierCalls(),
           const AlertHistory(),
         ],

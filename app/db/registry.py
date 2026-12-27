@@ -14,8 +14,10 @@ from __future__ import annotations
 from app.db.base import Base
 
 # Imported for their side effect of registering mappers on Base.metadata.
+from app.models.announcement import Announcement  # noqa: F401
 from app.models.assignment import Assignment  # noqa: F401
 from app.models.department import Department  # noqa: F401
+from app.models.device import Device, PushKey  # noqa: F401
 from app.models.emergency import (  # noqa: F401
     EmergencyAlert,
     EmergencySettings,
@@ -34,12 +36,15 @@ from app.models.worker_bonus import WorkerBonus  # noqa: F401
 
 __all__ = [
     "Base",
+    "Announcement",
     "Assignment",
     "Department",
+    "Device",
     "EmergencyAlert",
     "EmergencySettings",
     "Hospital",
     "Notification",
+    "PushKey",
     "Report",
     "ReportPhoto",
     "Review",

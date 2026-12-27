@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../../core/api_error.dart';
 import '../../core/formatters.dart';
 import '../../models/emergency.dart';
-import '../../services/emergency_service.dart';
 import '../../services/services.dart';
 import '../../state/emergency_state.dart';
 import '../../ui/meta.dart';
@@ -15,26 +14,7 @@ import '../../ui/widgets/hold_button.dart';
 import '../common/note_sheet.dart';
 import '../emergency/alert_parts.dart';
 import '../emergency/live_list.dart';
-
-/// Runs one change to an alert, says how it went, and loads everything again.
-mixin _AlertChange<T extends StatefulWidget> on State<T> {
-  bool busy = false;
-
-  Future<void> change(Future<void> Function(EmergencyService service) action, String done) async {
-    final state = context.read<EmergencyState>();
-    // Outlives the card, which goes away when its alert is sent or dropped.
-    final page = Navigator.of(context).context;
-    setState(() => busy = true);
-    try {
-      await action(context.read<Services>().emergency);
-      if (page.mounted) showSnack(page, done);
-    } catch (e) {
-      if (page.mounted) showError(page, e);
-    }
-    await state.changed();
-    if (mounted) setState(() => busy = false);
-  }
-}
+import 'admin_parts.dart';
 
 /// An alert the rules held back. The one thing here that waits for a person.
 class WaitingAlertCard extends StatefulWidget {
@@ -46,7 +26,7 @@ class WaitingAlertCard extends StatefulWidget {
   State<WaitingAlertCard> createState() => _WaitingAlertCardState();
 }
 
-class _WaitingAlertCardState extends State<WaitingAlertCard> with _AlertChange {
+class _WaitingAlertCardState extends State<WaitingAlertCard> with SentChange {
   @override
   Widget build(BuildContext context) {
     final alert = widget.alert;
@@ -83,7 +63,7 @@ class _WaitingAlertCardState extends State<WaitingAlertCard> with _AlertChange {
             busy: busy,
             onConfirm: widget.locked
                 ? null
-                : () => change((s) => s.sendAlert(alert.id), 'Everybody is being warned now.'),
+                : () => change((s) => s.emergency.sendAlert(alert.id), 'Everybody is being warned now.'),
           ),
           Row(
             spacing: 8,
@@ -92,7 +72,8 @@ class _WaitingAlertCardState extends State<WaitingAlertCard> with _AlertChange {
                 child: OutlinedButton(
                   onPressed: closed
                       ? null
-                      : () => change((s) => s.endAlert(alert.id), 'The alert was dropped. Nobody was warned.'),
+                      : () =>
+                            change((s) => s.emergency.endAlert(alert.id), 'The alert was dropped. Nobody was warned.'),
                   child: const Text('Do not send it', textAlign: TextAlign.center),
                 ),
               ),
@@ -120,7 +101,7 @@ class AdminAlertList extends StatelessWidget {
   Widget build(BuildContext context) => LiveList<AdminAlert>(
     fetch: (count) => context.read<Services>().emergency.adminAlerts(count: count),
     every: (page) =>
-        page.items.any((a) => a.emailStatus == 'sending') ? const Duration(seconds: 4) : const Duration(seconds: 30),
+        page.items.any((a) => a.emails.isSending) ? const Duration(seconds: 4) : const Duration(seconds: 30),
     errorTitle: 'The alerts did not load',
     builder: (context, page, more) => page.items.isEmpty
         ? const Card(
@@ -150,7 +131,7 @@ class _SentAlertCard extends StatefulWidget {
   State<_SentAlertCard> createState() => _SentAlertCardState();
 }
 
-class _SentAlertCardState extends State<_SentAlertCard> with _AlertChange {
+class _SentAlertCardState extends State<_SentAlertCard> with SentChange {
   bool get _closed => busy || widget.locked;
 
   @override
@@ -185,7 +166,19 @@ class _SentAlertCardState extends State<_SentAlertCard> with _AlertChange {
           Text(alert.message, style: theme.textTheme.bodyMedium?.copyWith(height: 1.45)),
           Text('Sent ${formatDateTime(alert.announcedAt)}.', style: theme.textTheme.bodySmall?.copyWith(color: muted)),
           AlertFacts(alert, color: muted),
-          _emails(context),
+          if (alert.emails.status == 'off')
+            Text(
+              'No emails. They are not set up on this server.',
+              style: theme.textTheme.bodySmall?.copyWith(color: muted),
+            )
+          else
+            EmailProgressView(
+              alert.emails,
+              canGoOn: alert.isActive,
+              onResume: _closed
+                  ? null
+                  : () => change((s) => s.emergency.resumeEmails(alert.id), 'The remaining emails go out now.'),
+            ),
           if (alert.isActive) ...[
             OutlinedButton.icon(
               onPressed: _closed ? null : () => showEditAlertSheet(context, alert),
@@ -198,57 +191,12 @@ class _SentAlertCardState extends State<_SentAlertCard> with _AlertChange {
               busy: busy,
               onConfirm: widget.locked
                   ? null
-                  : () => change((s) => s.endAlert(alert.id), 'The alert has ended. Everybody gets a notice.'),
+                  : () =>
+                        change((s) => s.emergency.endAlert(alert.id), 'The alert has ended. Everybody gets a notice.'),
             ),
           ],
         ],
       ),
-    );
-  }
-
-  Widget _emails(BuildContext context) {
-    final theme = Theme.of(context);
-    final alert = widget.alert;
-    final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    if (alert.emailStatus == 'off') return Text('No emails. They are not set up on this server.', style: muted);
-    final next = alert.emailNextAt;
-    final state = switch (alert.emailStatus) {
-      'done' => 'Finished',
-      'stopped' => 'Stopped',
-      _ when next != null && next.isAfter(DateTime.now()) => 'Goes on at ${formatClock(next)}',
-      _ => 'Sending…',
-    };
-    final share = alert.emailTotal > 0 ? (alert.emailSent + alert.emailFailed) / alert.emailTotal : 1.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 7,
-      children: [
-        Text(
-          '${alert.emailSent} of ${alert.emailTotal} emails sent'
-          '${alert.emailFailed > 0 ? ', ${alert.emailFailed} not possible' : ''}. $state.',
-          style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
-        ),
-        LinearProgressIndicator(
-          value: share.clamp(0, 1).toDouble(),
-          minHeight: 6,
-          borderRadius: BorderRadius.circular(3),
-          semanticsLabel: 'Emails sent',
-        ),
-        if (alert.emailProblem != null)
-          Text(
-            alert.emailProblem!,
-            style: theme.textTheme.bodySmall?.copyWith(color: Tone.of(context, AppColors.amber).text),
-          ),
-        if (alert.isActive &&
-            alert.emailStatus != 'done' &&
-            (alert.emailStatus == 'stopped' || alert.emailProblem != null))
-          OutlinedButton(
-            onPressed: _closed
-                ? null
-                : () => change((s) => s.resumeEmails(alert.id), 'The remaining emails go out now.'),
-            child: const Text('Send the rest now'),
-          ),
-      ],
     );
   }
 }

@@ -18,4 +18,11 @@ class NotificationService {
   Future<void> markRead(int id) async => _api.patch('/notifications/$id/read');
 
   Future<void> markAllRead() async => _api.post('/notifications/mark-all-read');
+
+  /// Pop-ups on this phone: the key it asks for news with (Popups.kt), and the
+  /// newest notice it need not show any more.
+  Future<({String key, int latestId})> addPhone() async {
+    final data = asJson(await _api.post('/devices/phone'));
+    return (key: str(data['key']) ?? '', latestId: toInt(data['latest_id']));
+  }
 }

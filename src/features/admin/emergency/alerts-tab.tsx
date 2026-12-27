@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { Mail, Pencil, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
+import { Pencil, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { EMERGENCY_KEY, useRefreshEmergency } from '@/hooks/use-emergency';
 import { useToast } from '@/hooks/use-toast';
 import { emergencyService } from '@/services/emergency-service';
 import { parseApiError } from '@/lib/api-errors';
-import { clockTime, isActiveAlert, kindDetails } from '@/lib/emergency';
+import { isActiveAlert, kindDetails } from '@/lib/emergency';
 import { formatDateTime } from '@/lib/formatters';
 import { AdminAlert } from '@/types/emergency';
 import { Pagination } from '@/components/data-display/pagination';
@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorPanel } from '@/components/ui/error-panel';
 import { HoldButton } from '@/components/ui/hold-button';
 import { RowsSkeleton, SkeletonHandoff } from '@/components/ui/skeleton';
+import { EmailProgressBar } from '../email-progress';
 import { EditAlertDialog } from './alert-dialogs';
 
 const PAGE_SIZE = 5;
@@ -69,47 +70,18 @@ export const WaitingAlerts: React.FC<{ alerts: AdminAlert[]; accounts: number; l
   );
 };
 
-const EmailProgress: React.FC<{ alert: AdminAlert; locked: boolean }> = ({ alert, locked }) => {
+const AlertEmails: React.FC<{ alert: AdminAlert; locked: boolean }> = ({ alert, locked }) => {
   const resume = useAlertChange(emergencyService.resumeEmails, 'The remaining emails go out now.');
   if (alert.emailStatus === 'off') {
     return <p className="text-xs text-slate-500">No emails. They are not set up on this server.</p>;
   }
-  const handled = alert.emailSent + alert.emailFailed;
-  const share = alert.emailTotal > 0 ? Math.min(100, (handled / alert.emailTotal) * 100) : 100;
   return (
-    <div className="space-y-1.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-xs">
-        <span className="flex items-center gap-1.5 font-medium text-slate-700">
-          <Mail className="h-3.5 w-3.5 text-teal-600" aria-hidden="true" />
-          {alert.emailSent} of {alert.emailTotal} emails sent
-          {alert.emailFailed > 0 && `, ${alert.emailFailed} not possible`}
-        </span>
-        <span className="text-slate-500">
-          {alert.emailStatus === 'done' && 'Finished'}
-          {alert.emailStatus === 'sending' &&
-            (alert.emailNextAt && new Date(alert.emailNextAt).getTime() > Date.now()
-              ? `Goes on at ${clockTime(alert.emailNextAt)}`
-              : 'Sending…')}
-          {alert.emailStatus === 'stopped' && 'Stopped'}
-        </span>
-      </div>
-      <div
-        role="progressbar"
-        aria-label="Emails sent"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(share)}
-        className="h-1.5 overflow-hidden rounded-full bg-slate-200"
-      >
-        <span className="block h-full rounded-full bg-teal-600 transition-[width] duration-500" style={{ width: `${share}%` }} />
-      </div>
-      {alert.emailProblem && <p className="text-xs text-amber-800">{alert.emailProblem}</p>}
-      {isActiveAlert(alert) && (alert.emailStatus === 'stopped' || alert.emailProblem) && alert.emailStatus !== 'done' && (
-        <Button size="sm" variant="outline" disabled={locked} onClick={() => resume.mutate(alert.id)} isLoading={resume.isPending}>
-          Send the rest now
-        </Button>
-      )}
-    </div>
+    <EmailProgressBar
+      progress={alert}
+      onResume={isActiveAlert(alert) ? () => resume.mutate(alert.id) : undefined}
+      isResuming={resume.isPending}
+      locked={locked}
+    />
   );
 };
 
@@ -157,7 +129,7 @@ export const AlertsTab: React.FC<{ locked: boolean }> = ({ locked }) => {
                   <p className="mt-2 text-xs text-slate-500">
                     Sent {formatDateTime(alert.announcedAt)}. <AlertFacts alert={alert} />
                   </p>
-                  <div className="mt-4"><EmailProgress alert={alert} locked={locked} /></div>
+                  <div className="mt-4"><AlertEmails alert={alert} locked={locked} /></div>
                   {active && (
                     <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                       <Button

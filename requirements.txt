@@ -16,6 +16,8 @@ python-multipart==0.0.32
 # --- Security primitives (auth + JWT) ------------------------------------
 PyJWT==2.15.1
 argon2-cffi==25.1.0
+# Encrypts and signs browser pop-ups (Web Push).
+cryptography==50.0.2
 
 # --- Cloud Services / Supabase --------------------------------------------
 supabase>=2.32.0

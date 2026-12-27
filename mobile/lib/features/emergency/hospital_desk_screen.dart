@@ -3,9 +3,11 @@ import 'package:provider/provider.dart';
 
 import '../../core/settings.dart';
 import '../../state/auth_controller.dart';
+import '../../state/phone_alerts.dart';
 import '../../ui/call_sound.dart';
 import '../../ui/widgets/common.dart';
 import '../../ui/widgets/squash_switch.dart';
+import '../common/phone_alerts_card.dart';
 import 'alert_parts.dart';
 import 'sos_board.dart';
 import 'sos_details.dart';
@@ -39,6 +41,7 @@ class HospitalDeskScreen extends StatelessWidget {
         ),
         const RunningAlerts(compact: true),
         const SosBoard(viewer: SosViewer.hospital),
+        if (context.select((PhoneAlerts a) => a.isMissing)) const PhoneAlertsCard(),
         SectionCard(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: SwitchRow(

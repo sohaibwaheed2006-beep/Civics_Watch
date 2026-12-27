@@ -33,6 +33,7 @@ void main() {
       '/admin/alerts',
       '/admin/more',
       '/admin/more/emergency',
+      '/admin/more/announcements',
       '/admin/more/assignments',
       '/admin/more/departments',
       '/admin/more/users',
@@ -44,7 +45,9 @@ void main() {
   };
   for (final MapEntry(key: role, value: paths) in tabs.entries) {
     testWidgets('every $role page fits with large text, in the dark theme', (tester) async {
-      await pumpApp(tester, loginRole: role, textScale: 1.4, dark: true);
+      // Half of them hide the pop-ups, the others switched them off: both cards.
+      final phone = FakePhone(wanted: role == 'citizen' || role == 'hospital', saysYes: false);
+      await pumpApp(tester, loginRole: role, textScale: 1.4, dark: true, phone: phone);
       await signIn(tester, '$role@example.com');
       for (final path in paths) {
         await openPath(tester, path);

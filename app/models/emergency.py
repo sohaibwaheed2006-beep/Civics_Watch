@@ -3,13 +3,11 @@
 from __future__ import annotations
 
 from datetime import datetime
-from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from sqlalchemy import (
     Boolean,
     DateTime,
-    Enum,
     Float,
     ForeignKey,
     Index,
@@ -21,7 +19,6 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.enums import (
-    AlertEmailStatus,
     AlertSource,
     EmergencyKind,
     SosEventKind,
@@ -30,6 +27,7 @@ from app.core.enums import (
     SosUrgency,
 )
 from app.db.base import Base, TimestampMixin, utcnow
+from app.models.email_progress import EmailProgress, choice
 
 if TYPE_CHECKING:
     from app.models.user import User
@@ -41,16 +39,6 @@ __all__ = [
     "SosEvent",
     "SosRequest",
 ]
-
-
-def _choice(kind: type[StrEnum]) -> Enum:
-    return Enum(
-        kind,
-        native_enum=False,
-        length=20,
-        values_callable=lambda enum: [member.value for member in enum],
-        validate_strings=True,
-    )
 
 
 class Hospital(TimestampMixin, Base):
@@ -84,20 +72,20 @@ class Hospital(TimestampMixin, Base):
     staff: Mapped[list["User"]] = relationship("User", back_populates="hospital")
 
 
-class EmergencyAlert(TimestampMixin, Base):
+class EmergencyAlert(EmailProgress, TimestampMixin, Base):
     """One natural disaster, and the message sent to everybody about it."""
 
     __tablename__ = "emergency_alerts"
     __table_args__ = ({"comment": "Flood and earthquake alerts."},)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    kind: Mapped[EmergencyKind] = mapped_column(_choice(EmergencyKind), nullable=False)
+    kind: Mapped[EmergencyKind] = mapped_column(choice(EmergencyKind), nullable=False)
     title: Mapped[str] = mapped_column(String(140), nullable=False)
     area: Mapped[str] = mapped_column(String(200), nullable=False)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     written_by_ai: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
-    source: Mapped[AlertSource] = mapped_column(_choice(AlertSource), nullable=False)
+    source: Mapped[AlertSource] = mapped_column(choice(AlertSource), nullable=False)
     source_id: Mapped[str | None] = mapped_column(
         String(200),
         nullable=True,
@@ -126,30 +114,6 @@ class EmergencyAlert(TimestampMixin, Base):
     )
     ended_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
-    )
-
-    email_status: Mapped[AlertEmailStatus] = mapped_column(
-        _choice(AlertEmailStatus), nullable=False, default=AlertEmailStatus.OFF
-    )
-    email_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    email_sent: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    email_failed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    email_last_user_id: Mapped[int] = mapped_column(
-        Integer,
-        nullable=False,
-        default=0,
-        doc="Everybody up to this account has been handled. Sending resumes here.",
-    )
-    email_tries: Mapped[int] = mapped_column(
-        Integer, nullable=False, default=0, doc="Failed tries in a row."
-    )
-    email_next_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True),
-        nullable=True,
-        doc="Not before this time. Also keeps two servers off the same batch.",
-    )
-    email_problem: Mapped[str | None] = mapped_column(
-        String(200), nullable=True, doc="Why sending is waiting or has stopped."
     )
 
 
@@ -194,19 +158,19 @@ class SosRequest(TimestampMixin, Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
-    need: Mapped[SosNeed] = mapped_column(_choice(SosNeed), nullable=False)
+    need: Mapped[SosNeed] = mapped_column(choice(SosNeed), nullable=False)
     people_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     phone: Mapped[str] = mapped_column(String(32), nullable=False)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
 
-    urgency: Mapped[SosUrgency] = mapped_column(_choice(SosUrgency), nullable=False)
+    urgency: Mapped[SosUrgency] = mapped_column(choice(SosUrgency), nullable=False)
     summary: Mapped[str | None] = mapped_column(
         String(200), nullable=True, doc="One line for the hospital, written by the AI."
     )
     status: Mapped[SosStatus] = mapped_column(
-        _choice(SosStatus), nullable=False, default=SosStatus.SENT, index=True
+        choice(SosStatus), nullable=False, default=SosStatus.SENT, index=True
     )
 
     given_at: Mapped[datetime | None] = mapped_column(
@@ -247,7 +211,7 @@ class SosEvent(Base):
     sos_id: Mapped[int] = mapped_column(
         ForeignKey("sos_requests.id", ondelete="CASCADE"), nullable=False, index=True
     )
-    kind: Mapped[SosEventKind] = mapped_column(_choice(SosEventKind), nullable=False)
+    kind: Mapped[SosEventKind] = mapped_column(choice(SosEventKind), nullable=False)
     actor_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"),
         nullable=True,

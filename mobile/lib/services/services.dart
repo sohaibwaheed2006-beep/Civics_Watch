@@ -1,6 +1,7 @@
 import '../core/api_client.dart';
 import 'ai_service.dart';
 import 'analytics_service.dart';
+import 'announcement_service.dart';
 import 'auth_service.dart';
 import 'bonus_service.dart';
 import 'department_service.dart';
@@ -19,6 +20,7 @@ class Services {
       users = UserService(api),
       departments = DepartmentService(api),
       emergency = EmergencyService(api),
+      announcements = AnnouncementService(api),
       notifications = NotificationService(api),
       analytics = AnalyticsService(api),
       ai = AiService(api),
@@ -32,6 +34,7 @@ class Services {
   final UserService users;
   final DepartmentService departments;
   final EmergencyService emergency;
+  final AnnouncementService announcements;
   final NotificationService notifications;
   final AnalyticsService analytics;
   final AiService ai;

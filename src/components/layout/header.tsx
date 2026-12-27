@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Bell, CheckCheck, LogOut, Menu, ShieldCheck, User, UserCog } from 'lucide-react';
@@ -8,7 +8,7 @@ import { notificationService } from '@/services/notification-service';
 import { isHospitalStaff, roleDetails, ROLE_DETAILS } from '@/lib/constants';
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, isDemoAccount, SHOW_DEMO_ACCOUNTS } from '@/lib/demo-accounts';
 import { formatRelativeTime } from '@/lib/formatters';
-import { homePath, notificationLink, notificationsPath, profilePath, reportsPath } from '@/lib/navigation';
+import { homePath, isEmergencyNotice, notificationLink, notificationsPath, profilePath, reportsPath } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
 import { MenuItem, Popover } from '@/components/ui/menu';
@@ -28,16 +28,34 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
-  const { toast } = useToast();
+  const { toast, showToast } = useToast();
   const [search, setSearch] = useState('');
 
-  const { data: notifications = [] } = useQuery({
+  const { data: notifications = [], isSuccess } = useQuery({
     queryKey: ['notifications', user?.id],
     queryFn: () => (user ? notificationService.getNotifications(user.id) : []),
     enabled: Boolean(user?.id),
     refetchInterval: 30000, // gentle background polling
   });
   const unread = notifications.filter((n) => !n.isRead).length;
+
+  // An alert or announcement that comes in while the site is open says so at once.
+  const newest = useRef<number>();
+  useEffect(() => {
+    if (!isSuccess) return;
+    const seen = newest.current;
+    newest.current = Math.max(seen ?? 0, ...notifications.map((n) => Number(n.id)));
+    if (seen === undefined) return;
+    for (const n of notifications) {
+      if (n.isRead || Number(n.id) <= seen || !(n.type === 'emergency_alert' || n.type === 'announcement')) continue;
+      showToast({
+        type: isEmergencyNotice(n) ? 'warning' : 'info',
+        title: n.title,
+        message: n.message.split('\n\n')[0],
+        duration: 12000,
+      });
+    }
+  }, [isSuccess, notifications, showToast]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['notifications', user?.id] });
   const markAll = useMutation({
