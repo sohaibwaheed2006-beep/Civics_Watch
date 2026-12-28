@@ -12,7 +12,7 @@ import { registerSchema, RegisterFormData } from '@/schemas/auth-schema';
 import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { parseApiError } from '@/lib/api-errors';
-import { afterSignIn, SignInState } from '@/lib/navigation';
+import { homePath, SignInState } from '@/lib/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Magnetic } from '@/components/ui/magnetic';
@@ -57,11 +57,11 @@ export const RegisterPage: React.FC = () => {
     try {
       const user = await login({ email: data.email, password: data.password });
       toast.success(`Welcome to CivicWatch, ${user.fullName}!`, 'Your account is ready');
-      navigate(afterSignIn(user, state), { replace: true });
+      navigate(homePath(user), { replace: true });
     } catch {
       // The account exists; only the sign-in failed, so let them try that.
       toast.success('Your account is ready. Please sign in.');
-      navigate('/login', { replace: true, state: { ...state, email: data.email } });
+      navigate('/login', { replace: true, state: { email: data.email } });
     }
   };
 

@@ -5,18 +5,17 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, Bell, CheckCircle2, Clock, FileText, Map, MapPin, PlusCircle, Wrench } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Clock, FileText, Map, MapPin, PlusCircle, Wrench } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { reportService } from '@/services/report-service';
-import { notificationService } from '@/services/notification-service';
 import { CATEGORY_IMAGES, handleImageFallback } from '@/lib/category-images';
 import { matchesStatus } from '@/lib/constants';
-import { formatRelativeTime } from '@/lib/formatters';
-import { isEmergencyNotice, NEW_REPORT_PATH, notificationLink, reportPath } from '@/lib/navigation';
+import { NEW_REPORT_PATH, reportPath } from '@/lib/navigation';
 import { ReportCategory, StatusFilter } from '@/types/report';
 import { SosLink } from '@/components/emergency/sos-link';
 import { HERO_PRIMARY, HERO_SECONDARY, HeroBanner } from '@/components/layout/hero-banner';
 import { Reveal } from '@/components/motion/reveal';
+import { RecentUpdates } from '@/components/recent-updates';
 import { ReportCard } from '@/components/reports/report-card';
 import { buttonClasses } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -44,17 +43,10 @@ export const CitizenDashboard: React.FC = () => {
     queryFn: () => reportService.getReports({ limit: 100, sortBy: 'createdAt', sortOrder: 'desc' }),
     enabled: Boolean(user?.id),
   });
-  const { data: notifications = [] } = useQuery({
-    queryKey: ['notifications', user?.id],
-    queryFn: notificationService.getNotifications,
-    enabled: Boolean(user?.id),
-  });
 
   const reports = data?.data ?? [];
   const total = data?.total ?? reports.length;
   const count = (filter: StatusFilter) => reports.filter((r) => matchesStatus(r.status, filter)).length;
-  // Alerts and SOS news belong to the emergency page, not here.
-  const unread = notifications.filter((n) => !n.isRead && !isEmergencyNotice(n)).slice(0, 3);
 
   return (
     <div className="space-y-6">
@@ -161,48 +153,8 @@ export const CitizenDashboard: React.FC = () => {
           )}
         </section>
 
-        <section aria-labelledby="recent-updates" className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 id="recent-updates" className="flex items-center gap-2 text-lg font-bold text-slate-900">
-              <Bell className="h-4 w-4 text-teal-600" aria-hidden="true" />
-              Recent Updates
-            </h2>
-            <Link
-              to="/citizen/notifications"
-              className="-my-2 rounded-lg py-2 text-xs font-semibold text-teal-700 hover:text-teal-800"
-            >
-              See all
-            </Link>
-          </div>
-
-          <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm">
-            {unread.length === 0 ? (
-              <p className="p-6 text-center text-xs text-slate-500">You're all caught up. Nothing new about your reports.</p>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {unread.map((n) => {
-                  const link = notificationLink('citizen', n);
-                  return (
-                    <li key={n.id} className="relative p-4 text-xs transition-colors hover:bg-slate-50">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <p className="font-semibold text-slate-900">
-                          {link ? (
-                            <Link to={link} className="after:absolute after:inset-0">
-                              {n.title}
-                            </Link>
-                          ) : (
-                            n.title
-                          )}
-                        </p>
-                        <span className="shrink-0 text-2xs text-slate-500">{formatRelativeTime(n.createdAt)}</span>
-                      </div>
-                      <p className="mt-1 leading-relaxed text-slate-600">{n.message}</p>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </div>
+        <div className="space-y-4">
+          <RecentUpdates empty="You're all caught up. Nothing new about your reports." />
 
           <div className="rounded-2xl border border-teal-100 bg-teal-50/60 p-4 text-xs">
             <h3 className="flex items-center gap-1.5 font-semibold text-teal-900">
@@ -213,7 +165,7 @@ export const CitizenDashboard: React.FC = () => {
               A clear photo and a pin on the exact spot save the crew a search when they arrive.
             </p>
           </div>
-        </section>
+        </div>
       </div>
     </div>
   );

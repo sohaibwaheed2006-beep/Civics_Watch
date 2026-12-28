@@ -1,7 +1,7 @@
 name: neighborhood_reporter
 description: "CivicWatch: the Neighborhood Issue Reporter mobile app for citizens, field workers and administrators."
 publish_to: 'none'
-version: 1.5.0+7
+version: 1.5.1+8
 
 environment:
   sdk: ^3.13.0

@@ -16,7 +16,7 @@ import { WorkerDashboard } from '@/features/worker/worker-dashboard';
 import { WorkerEmergencyPage } from '@/features/worker/worker-emergency-page';
 import { ToastProvider } from '@/hooks/use-toast';
 import { kindDetails, KINDS, telHref } from '@/lib/emergency';
-import { afterSignIn, homePath, navFor } from '@/lib/navigation';
+import { homePath, navFor } from '@/lib/navigation';
 import { analyticsService } from '@/services/analytics-service';
 import { bonusService } from '@/services/bonus-service';
 import { emergencyService } from '@/services/emergency-service';
@@ -99,9 +99,10 @@ afterEach(() => vi.restoreAllMocks());
 
 describe('who sees what', () => {
   it('hospital staff get the SOS desk and no repair work', () => {
-    expect(homePath(doctor)).toBe('/worker/emergency');
-    expect(navFor(doctor).map((item) => item.href)).toEqual(['/worker/emergency', '/worker/notifications', '/worker/profile']);
-    expect(afterSignIn(doctor, null)).toBe('/worker/emergency');
+    expect(homePath(doctor)).toBe('/worker/dashboard');
+    expect(navFor(doctor).map((item) => item.href)).toEqual([
+      '/worker/dashboard', '/worker/emergency', '/worker/notifications', '/worker/profile',
+    ]);
   });
 
   it('everybody else keeps their pages and gets an emergency entry', () => {
@@ -183,9 +184,33 @@ describe('outside the emergency section', () => {
     expect(document.querySelectorAll('a[href*="emergency"]')).toHaveLength(1);
   });
 
+  it('the hospital dashboard says how many calls wait, and shows none of them', async () => {
+    user = doctor;
+    now({ alerts: [alert()], openCalls: 2 });
+    const jobs = vi.spyOn(reportService, 'getReports');
+    vi.spyOn(notificationService, 'getNotifications').mockResolvedValue([
+      {
+        id: '1', userId: '1', title: 'Somebody needs help', message: 'Two people injured.', type: 'sos',
+        isRead: false, createdAt: new Date().toISOString(),
+      },
+      {
+        id: '2', userId: '1', title: 'Meeting on Sunday', message: 'At nine.', type: 'announcement',
+        isRead: false, createdAt: new Date().toISOString(),
+      },
+    ]);
+    open(<WorkerDashboard />, '/worker/dashboard');
+    expect(screen.getByRole('heading', { level: 1, name: /welcome, dr. kamran yousaf/i })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'SOS 2 calls are waiting for your answer' })).toBeInTheDocument();
+    expect(await screen.findByText('Meeting on Sunday')).toBeInTheDocument();
+    expect(screen.queryByText(/flood warning|somebody needs help|1122/i)).not.toBeInTheDocument();
+    expect(document.querySelectorAll('a[href*="emergency"]')).toHaveLength(1);
+    expect(jobs).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['citizen', citizen, <CitizenDashboard />],
     ['field worker', fieldWorker, <WorkerDashboard />],
+    ['hospital', doctor, <WorkerDashboard />],
     ['administrator', admin, <AdminDashboard />],
   ])('the small SOS line takes the %s to the section, also while the rest loads', async (_who, someone, dashboard) => {
     user = someone;

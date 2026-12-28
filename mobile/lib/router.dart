@@ -29,6 +29,7 @@ import 'features/common/profile_screen.dart';
 import 'features/common/report_parts.dart';
 import 'features/emergency/citizen_emergency_screen.dart';
 import 'features/emergency/hospital_desk_screen.dart';
+import 'features/emergency/hospital_home_screen.dart';
 import 'features/emergency/worker_emergency_screen.dart';
 import 'features/shell/role_shell.dart';
 import 'features/worker/worker_home_screen.dart';
@@ -55,7 +56,7 @@ String? authRedirect({
     return _publicPaths.contains(location) ? null : '/login';
   }
   // Signed in: public pages, the splash and other roles' areas go home.
-  final home = isHospital ? '/hospital/desk' : role.homePath;
+  final home = isHospital ? '/hospital/home' : role.homePath;
   final area = isHospital ? '/hospital' : role.pathPrefix;
   if (location == '/splash' || location == '/' || _publicPaths.contains(location)) return home;
   if (!location.startsWith(area)) return home;
@@ -156,6 +157,7 @@ GoRouter buildRouter(AuthController auth) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => RoleShell(shell: shell, tabs: kHospitalTabs),
         branches: [
+          StatefulShellBranch(routes: [tab('/hospital/home', const HospitalHomeScreen())]),
           StatefulShellBranch(routes: [tab('/hospital/desk', const HospitalDeskScreen())]),
           StatefulShellBranch(routes: [tab('/hospital/alerts', const NotificationsScreen())]),
           StatefulShellBranch(routes: [tab('/hospital/profile', const ProfileScreen())]),

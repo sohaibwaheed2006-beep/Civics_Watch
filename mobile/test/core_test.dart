@@ -259,9 +259,9 @@ void main() {
     test('hospital staff have their own pages, and nobody else gets there', () {
       String? go(Role role, String location, {bool isHospital = false}) =>
           authRedirect(status: AuthStatus.signedIn, role: role, isHospital: isHospital, location: location);
-      expect(go(Role.worker, '/login', isHospital: true), '/hospital/desk');
+      expect(go(Role.worker, '/login', isHospital: true), '/hospital/home');
       expect(go(Role.worker, '/hospital/desk', isHospital: true), isNull);
-      expect(go(Role.worker, '/worker/home', isHospital: true), '/hospital/desk');
+      expect(go(Role.worker, '/worker/home', isHospital: true), '/hospital/home');
       expect(go(Role.worker, '/hospital/desk'), '/worker/home');
       expect(go(Role.citizen, '/hospital/desk'), '/citizen/home');
       expect(go(Role.admin, '/hospital/desk'), '/admin/home');

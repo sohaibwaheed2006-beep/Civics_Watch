@@ -75,6 +75,13 @@ class EmergencyPage extends StatelessWidget {
 class SosLine extends StatelessWidget {
   const SosLine({super.key});
 
+  /// For hospital staff: how many calls wait for an answer.
+  static String _waiting(int calls) => switch (calls) {
+    0 => 'Calls for help near you',
+    1 => '1 call is waiting for your answer',
+    _ => '$calls calls are waiting for your answer',
+  };
+
   @override
   Widget build(BuildContext context) {
     final user = context.watch<AuthController>().user;
@@ -82,6 +89,7 @@ class SosLine extends StatelessWidget {
     // Says only what the section behind it really offers this role.
     final text = switch (user.role) {
       Role.citizen => 'Injured or in danger? Get help',
+      Role.worker when user.isHospitalStaff => _waiting(context.select((EmergencyState e) => e.now?.openCalls ?? 0)),
       Role.worker => 'In danger? See who to call',
       Role.admin => 'Alerts and calls for help',
     };

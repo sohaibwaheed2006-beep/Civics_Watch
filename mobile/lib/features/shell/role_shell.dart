@@ -58,6 +58,7 @@ const Map<Role, List<ShellTab>> kShellTabs = {
 
 /// Hospital staff answer calls for help and repair nothing.
 const kHospitalTabs = [
+  ShellTab('Home', Icons.home_outlined, Icons.home),
   ShellTab('SOS Desk', Icons.sos_outlined, Icons.sos, badge: TabBadge.emergency, isSos: true),
   _alerts,
   ShellTab('Profile', Icons.person_outline, Icons.person),

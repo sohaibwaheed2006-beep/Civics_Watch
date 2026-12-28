@@ -122,13 +122,13 @@ extension RoleUi on Role {
 
 /// Where hospital staff differ from the workers they are to the server.
 extension UserUi on User {
-  String get homePath => isHospitalStaff ? '/hospital/desk' : role.homePath;
+  String get homePath => isHospitalStaff ? '/hospital/home' : role.homePath;
 
   /// The emergency section of this person.
   String get emergencyPath => switch (role) {
     Role.citizen => '/citizen/emergency',
     Role.admin => '/admin/more/emergency',
-    Role.worker => isHospitalStaff ? homePath : '/worker/emergency',
+    Role.worker => isHospitalStaff ? '/hospital/desk' : '/worker/emergency',
   };
 
   /// Their notifications.

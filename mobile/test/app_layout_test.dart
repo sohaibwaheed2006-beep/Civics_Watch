@@ -28,7 +28,7 @@ void main() {
       '/worker/profile',
       '/worker/order/11',
     ],
-    'hospital': ['/hospital/desk', '/hospital/alerts', '/hospital/profile'],
+    'hospital': ['/hospital/home', '/hospital/desk', '/hospital/alerts', '/hospital/profile'],
     'admin': [
       '/admin/home',
       '/admin/reports',

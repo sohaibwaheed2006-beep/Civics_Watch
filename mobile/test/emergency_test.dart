@@ -180,15 +180,19 @@ void main() {
     expect(sent('GET', '/emergency/sos'), isNull);
   });
 
-  testWidgets('hospital staff land on their desk and answer a call', (tester) async {
+  testWidgets('hospital staff land on their home screen, open the desk and answer a call', (tester) async {
     await pumpApp(tester, loginRole: 'hospital');
     final demo = find.widgetWithText(OutlinedButton, 'Hospital');
     await tester.ensureVisible(demo);
     await tester.pump();
     await tester.tap(demo);
     await settle(tester);
-    expect(find.text('SOS Desk'), findsWidgets);
+    expect(find.text('Welcome, Dr. Kamran Yousaf!'), findsOneWidget);
     expect(find.text('Orders'), findsNothing);
+    // One small line about emergencies, and nothing else.
+    expect(find.text('3 people injured'), findsNothing);
+    expect(find.text('Flood alert: Lahore'), findsNothing);
+    await tapOn(tester, find.textContaining('1 call is waiting for your answer', findRichText: true));
     expect(find.textContaining('Demo Hospital.', findRichText: true), findsOneWidget);
 
     await tapOn(tester, find.text('3 people injured'));
@@ -211,9 +215,45 @@ void main() {
     expect(find.text('Department'), findsNothing);
   });
 
+  testWidgets('the messages on the home screen of a hospital leave out emergencies', (tester) async {
+    await pumpApp(tester, loginRole: 'hospital');
+    Map<String, dynamic> message(int id, String title, String type) => {
+      'id': id,
+      'user_id': 5,
+      'report_id': null,
+      'notification_type': type,
+      'title': title,
+      'message': 'More about it.',
+      'is_read': false,
+      'created_at': '2026-11-03T08:00:00Z',
+    };
+    answer(
+      'GET /notifications',
+      page([message(1, 'Meeting on Sunday', 'announcement'), message(2, 'A new SOS', 'sos')]),
+    );
+    await signIn(tester, 'hospital@example.com');
+    await scrollTo(tester, find.text('Meeting on Sunday'));
+    expect(find.text('A new SOS'), findsNothing);
+    await tapOn(tester, find.text('Meeting on Sunday'));
+    expect(find.text('Mark all read'), findsOneWidget);
+    expect(find.text('A new SOS'), findsOneWidget);
+  });
+
+  testWidgets('a hospital is told when its messages do not load', (tester) async {
+    await pumpApp(tester, loginRole: 'hospital');
+    answer('GET /notifications', {
+      'error': {'code': 'broken', 'message': 'Broken.', 'details': []},
+    }, status: 500);
+    await signIn(tester, 'hospital@example.com');
+    await tester.pump(const Duration(seconds: 5));
+    expect(find.textContaining('1 call is waiting for your answer', findRichText: true), findsOneWidget);
+    await scrollTo(tester, find.text('Your messages did not load. Pull down to try again.'));
+  });
+
   testWidgets('a call that is passed on closes its page', (tester) async {
     await pumpApp(tester, loginRole: 'hospital');
     await signIn(tester, 'hospital@example.com');
+    await openPath(tester, '/hospital/desk');
     await tapOn(tester, find.text('3 people injured'));
     answer('POST /emergency/sos/31/pass-on', {'message': 'City Clinic has the call now.'});
     answer('GET /emergency/sos', page([]));
@@ -229,6 +269,7 @@ void main() {
   testWidgets('a call taken over by another hospital closes by itself', (tester) async {
     await pumpApp(tester, loginRole: 'hospital');
     await signIn(tester, 'hospital@example.com');
+    await openPath(tester, '/hospital/desk');
     await tapOn(tester, find.text('3 people injured'));
     answer('GET /emergency/sos/31', {
       'error': {'code': 'not_found', 'message': 'Not found.', 'details': []},

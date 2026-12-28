@@ -25,6 +25,7 @@ const HospitalDesk: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
+        breadcrumbs={[{ label: 'Hospital Portal', href: '/worker/dashboard' }, { label: 'SOS Desk' }]}
         title="SOS Desk"
         description={`${user?.hospitalName ?? 'Your hospital'}. Calls for help from people near you come here by themselves, the most urgent first.`}
         actions={

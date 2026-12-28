@@ -1,15 +1,15 @@
 /**
  * A worker's start page: how many jobs there are and which come first.
- * Hospital staff go to their SOS desk instead.
+ * Hospital staff have a worker's account too, but see their own dashboard.
  */
 import React from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, ArrowRight, CheckCircle2, ClipboardList, Clock, Map, Wrench } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import { reportService } from '@/services/report-service';
 import { isHospitalStaff, isOpenStatus, matchesStatus } from '@/lib/constants';
-import { homePath, reportPath } from '@/lib/navigation';
+import { reportPath } from '@/lib/navigation';
 import { StatusFilter } from '@/types/report';
 import { SosLink } from '@/components/emergency/sos-link';
 import { HERO_PRIMARY, HERO_SECONDARY, HeroBanner } from '@/components/layout/hero-banner';
@@ -21,19 +21,19 @@ import { ErrorPanel } from '@/components/ui/error-panel';
 import { Magnetic } from '@/components/ui/magnetic';
 import { CardGridSkeleton, SkeletonHandoff, StatCardsSkeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
+import { HospitalDashboard } from './hospital-dashboard';
 
 const STATS_GRID = 'grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 xl:grid-cols-5';
 const JOBS_GRID = 'grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3';
 
-export const WorkerDashboard: React.FC = () => {
+/** The repairs of a field worker. */
+const FieldDashboard: React.FC = () => {
   const { user } = useAuth();
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ['worker-jobs', user?.id, 'dashboard'],
     queryFn: () => reportService.getReports({ limit: 100, sortBy: 'urgency' }),
-    enabled: Boolean(user?.id) && !user?.hospitalId,
+    enabled: Boolean(user?.id),
   });
-
-  if (user && isHospitalStaff(user)) return <Navigate to={homePath(user)} replace />;
 
   const jobs = data?.data ?? [];
   const open = jobs.filter((r) => isOpenStatus(r.status));
@@ -119,4 +119,9 @@ export const WorkerDashboard: React.FC = () => {
       )}
     </div>
   );
+};
+
+export const WorkerDashboard: React.FC = () => {
+  const { user } = useAuth();
+  return user && isHospitalStaff(user) ? <HospitalDashboard /> : <FieldDashboard />;
 };

@@ -5,7 +5,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/formatters.dart';
 import '../../models/app_notification.dart';
 import '../../models/paged.dart';
 import '../../models/report.dart';
@@ -22,6 +21,7 @@ import '../../ui/widgets/hero_card.dart';
 import '../../ui/widgets/motion.dart';
 import '../../ui/widgets/report_tile.dart';
 import '../../ui/widgets/skeleton.dart';
+import '../common/recent_updates.dart';
 import '../emergency/alert_parts.dart';
 
 class _HomeData {
@@ -178,8 +178,9 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
                     const SizedBox(height: 10),
                   ],
                 SectionHeader('Recent updates', action: 'See all', onAction: () => context.go('/citizen/alerts')),
-                _Updates(
+                RecentUpdates(
                   items: unread,
+                  empty: "You're all caught up. No unread notifications.",
                   onOpen: (n) =>
                       n.reportId == null ? context.go('/citizen/alerts') : _open('/citizen/report/${n.reportId}'),
                 ),
@@ -195,47 +196,6 @@ class _CitizenHomeScreenState extends State<CitizenHomeScreen> {
           );
         },
       ),
-    );
-  }
-}
-
-class _Updates extends StatelessWidget {
-  const _Updates({required this.items, required this.onOpen});
-  final List<AppNotification> items;
-  final ValueChanged<AppNotification> onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: items.isEmpty
-          ? Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(
-                "You're all caught up. No unread notifications.",
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(color: muted),
-              ),
-            )
-          : Column(
-              children: [
-                for (final (i, n) in items.indexed) ...[
-                  if (i > 0) const Divider(),
-                  ListTile(
-                    leading: const IconTile(Icons.notifications_active_outlined, color: AppColors.teal, size: 38),
-                    title: Text(n.title),
-                    subtitle: Text(n.message, maxLines: 2, overflow: TextOverflow.ellipsis),
-                    trailing: Text(
-                      formatRelative(n.createdAt),
-                      style: theme.textTheme.labelSmall?.copyWith(color: muted),
-                    ),
-                    onTap: () => onOpen(n),
-                  ),
-                ],
-              ],
-            ),
     );
   }
 }

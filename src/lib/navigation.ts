@@ -44,6 +44,7 @@ const WORKER: NavItem[] = [
 
 // Hospital staff answer calls for help and have no work orders.
 const HOSPITAL: NavItem[] = [
+  { label: 'Dashboard', href: '/worker/dashboard', icon: LayoutDashboard },
   { label: 'SOS Desk', href: '/worker/emergency', icon: Siren, isEmergency: true },
   { label: 'Notifications', href: '/worker/notifications', icon: Bell },
   { label: 'Profile', href: '/worker/profile', icon: User },
@@ -70,23 +71,14 @@ type WhoAmI = Pick<Account, 'role' | 'hospitalId'>;
 export const navFor = (user: WhoAmI) => (isHospitalStaff(user) ? HOSPITAL : NAV[user.role]);
 
 export const emergencyPath = (role: Role) => `/${role}/emergency`;
-/** The page a person starts on. */
-export const homePath = (user: WhoAmI) =>
-  isHospitalStaff(user) ? emergencyPath(user.role) : `/${user.role}/dashboard`;
+/** The dashboard: where everybody starts, after signing in and on opening the site. */
+export const homePath = (user: WhoAmI) => `/${user.role}/dashboard`;
 
 /** Travels with the sign-in and register links. */
 export interface SignInState {
-  /** The page that asked for a sign-in. */
-  from?: { pathname: string; search?: string };
   /** Fills in the form when it is already known. */
   email?: string;
 }
-
-/** Back to the page that asked for a sign-in, if this role may see it. */
-export const afterSignIn = (user: WhoAmI, state: SignInState | null) =>
-  state?.from?.pathname.startsWith(`/${user.role}/`)
-    ? `${state.from.pathname}${state.from.search ?? ''}`
-    : homePath(user);
 
 export const notificationsPath = (role: Role) => `/${role}/notifications`;
 export const profilePath = (role: Role) => (role === 'admin' ? '/admin/settings' : `/${role}/profile`);

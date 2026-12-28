@@ -1,6 +1,6 @@
 /**
- * The sign-in page for everybody. Afterwards each role lands on its own start
- * page.
+ * The sign-in page for everybody. Afterwards each role lands on its own
+ * dashboard.
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -12,7 +12,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { parseApiError } from '@/lib/api-errors';
 import { DEMO_ACCOUNTS, DEMO_PASSWORD, SHOW_DEMO_ACCOUNTS } from '@/lib/demo-accounts';
-import { afterSignIn, SignInState } from '@/lib/navigation';
+import { homePath, SignInState } from '@/lib/navigation';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Magnetic } from '@/components/ui/magnetic';
@@ -58,7 +58,7 @@ export const LoginPage: React.FC = () => {
     try {
       const user = await login(data);
       toast.success(`Welcome back, ${user.fullName}!`);
-      navigate(afterSignIn(user, state), { replace: true });
+      navigate(homePath(user), { replace: true });
     } catch (err) {
       leaving.current = false;
       const parsed = parseApiError(err);

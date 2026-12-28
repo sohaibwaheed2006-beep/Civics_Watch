@@ -1,6 +1,6 @@
 /**
- * The wide greeting over a photo at the top of the citizen and worker
- * dashboards.
+ * The wide greeting over a photo at the top of the citizen, worker and
+ * hospital dashboards.
  */
 import React from 'react';
 import { cn } from '@/lib/utils';

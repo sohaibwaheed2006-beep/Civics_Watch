@@ -6,7 +6,7 @@
  * shown; the server checks the rights again with every request.
  */
 import React, { lazy, Suspense } from 'react';
-import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/use-auth';
 import { Role } from '@/types/auth';
 import { homePath } from '@/lib/navigation';
@@ -63,9 +63,8 @@ const Splash: React.FC = () => (
 // Route guards
 const RequireAuth: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { isAuthenticated, isLoading } = useAuth();
-  const location = useLocation();
   if (isLoading) return <Splash />;
-  if (!isAuthenticated) return <Navigate to="/login" state={{ from: location }} replace />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
   return <>{children}</>;
 };
 
@@ -80,7 +79,7 @@ const RequireRole: React.FC<{ allowedRoles: Role[]; children: React.ReactNode }>
   return <>{children}</>;
 };
 
-/** The bare address: everybody goes to the start page of their own role. */
+/** The bare address: everybody goes to the dashboard of their own role. */
 const DashboardRedirect: React.FC = () => {
   const { user, isAuthenticated, isLoading } = useAuth();
   if (isLoading) return <Splash />;
