@@ -28,5 +28,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
     css: false,
+    // Whatever stands in .env, no test loads Cloudflare's box.
+    env: { VITE_TURNSTILE_SITE_KEY: '' },
   },
 });

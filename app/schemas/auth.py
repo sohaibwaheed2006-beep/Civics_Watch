@@ -40,6 +40,17 @@ Password = Annotated[
 ]
 
 
+#: What the "are you human?" box gave the website. Optional here, because the
+#: check can be switched off; :mod:`app.services.accounts.captcha_service` decides.
+CaptchaToken = Annotated[
+    str | None,
+    Field(
+        max_length=2048,
+        description="Answer of the Cloudflare Turnstile box. Needed when the server checks it.",
+    ),
+]
+
+
 class RegisterRequest(APIModel):
     """Self-service citizen registration.
 
@@ -54,6 +65,7 @@ class RegisterRequest(APIModel):
     )
     password: Password
     phone: Phone | None = Field(default=None, description="Optional contact number.")
+    captcha_token: CaptchaToken = None
 
 
 class LoginRequest(APIModel):
@@ -65,6 +77,7 @@ class LoginRequest(APIModel):
         max_length=128,
         description="Account password.",
     )
+    captcha_token: CaptchaToken = None
 
 
 class TokenResponse(APIModel):
@@ -130,6 +143,7 @@ class ForgotPasswordRequest(APIModel):
         description="The email address to send a reset link to.",
         examples=["alan@example.com"],
     )
+    captcha_token: CaptchaToken = None
 
 
 class ResetPasswordRequest(APIModel):

@@ -42,7 +42,7 @@ function applyTheme(theme: Theme, persist: boolean) {
   window.dispatchEvent(new CustomEvent<Theme>(THEME_EVENT, { detail: theme }));
 }
 
-function useTheme(): [Theme, (theme: Theme) => void] {
+export function useTheme(): [Theme, (theme: Theme) => void] {
   const [theme, setTheme] = useState<Theme>(currentTheme);
 
   useEffect(() => {

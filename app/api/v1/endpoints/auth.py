@@ -21,6 +21,10 @@ Route                                   Auth              Success status
 Handlers stay thin: validate via schema, delegate to
 :mod:`app.services.accounts.auth_service`, serialise with ``UserRead``. The rules live
 in the service.
+
+Registering, signing in and asking for a reset code also pass the "are you
+human?" check when the server has a key for it
+(:mod:`app.services.accounts.captcha_service`).
 """
 
 from __future__ import annotations
@@ -39,11 +43,17 @@ from app.schemas.auth import (
 )
 from app.schemas.common import ErrorResponse, MessageResponse
 from app.schemas.user import UserProfileUpdate, UserRead
-from app.services.accounts import auth_service, demo_access
+from app.services.accounts import auth_service, captcha_service, demo_access
 from app.services.messages import email_service
 
 router = APIRouter()
 
+_HUMAN_CHECK_FAILED = {
+    status.HTTP_400_BAD_REQUEST: {
+        "model": ErrorResponse,
+        "description": "The human check is missing, wrong, too old or already used.",
+    }
+}
 
 
 @router.post(
@@ -55,7 +65,8 @@ router = APIRouter()
         status.HTTP_409_CONFLICT: {
             "model": ErrorResponse,
             "description": "That email address is already registered.",
-        }
+        },
+        **_HUMAN_CHECK_FAILED,
     },
     description=(
         "Creates a new account with the `citizen` role.\n\n"
@@ -67,7 +78,10 @@ router = APIRouter()
         "with the chosen credentials. The password is never returned."
     ),
 )
-def register(payload: RegisterRequest, db: DbSession) -> UserRead:
+def register(
+    payload: RegisterRequest, db: DbSession, settings: SettingsDep
+) -> UserRead:
+    captcha_service.require_human(settings, payload.captcha_token)
     user = auth_service.register_citizen(db, payload)
     return UserRead.model_validate(user)
 
@@ -82,6 +96,7 @@ def register(payload: RegisterRequest, db: DbSession) -> UserRead:
             "model": ErrorResponse,
             "description": "Incorrect email or password, or the account is inactive.",
         },
+        **_HUMAN_CHECK_FAILED,
     },
     description=(
         "Returns a JWT access token *and* the authenticated user's profile.\n\n"
@@ -92,7 +107,10 @@ def register(payload: RegisterRequest, db: DbSession) -> UserRead:
         "discover which addresses are registered."
     ),
 )
-def login(payload: LoginRequest, db: DbSession) -> AuthResponse:
+def login(
+    payload: LoginRequest, db: DbSession, settings: SettingsDep
+) -> AuthResponse:
+    captcha_service.require_human(settings, payload.captcha_token)
     user = auth_service.authenticate(db, payload.email, payload.password)
     token = auth_service.issue_access_token(user)
     return AuthResponse(
@@ -209,7 +227,8 @@ def change_password(
         status.HTTP_503_SERVICE_UNAVAILABLE: {
             "model": ErrorResponse,
             "description": "This server cannot send email.",
-        }
+        },
+        **_HUMAN_CHECK_FAILED,
     },
     description=(
         "Sends a password-reset code to the address if - and only if - it "
@@ -234,6 +253,7 @@ def forgot_password(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             code=ErrorCode.SERVICE_UNAVAILABLE,
         )
+    captcha_service.require_human(settings, payload.captcha_token)
     result = auth_service.request_password_reset(db, payload.email)
     if result is not None:
         user, code = result

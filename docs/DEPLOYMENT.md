@@ -198,6 +198,31 @@ The watch starts with the API in production. There is nothing to switch on.
 
 ---
 
+## Step 8 — "Verify you are human" (optional)
+
+A box from Cloudflare Turnstile on the sign-in, register and forgotten password
+forms keeps robots out. It is off until both keys are set.
+
+**Keep this order.** With the secret key on Render and no box on the website,
+nobody can sign in.
+
+1. **Cloudflare** -> **Turnstile** -> **Add widget**. Hostname: the website's
+   address without `https://`, e.g. `your-app.vercel.app`. Mode: Managed.
+2. **Vercel** -> project -> **Settings** -> **Environment Variables**:
+   `VITE_TURNSTILE_SITE_KEY` = the **site key**. Then **Deployments** -> newest
+   -> **Redeploy**.
+3. Open the sign-in page and check that the box is there.
+4. **Render** -> `nir-backend` -> **Environment**: `TURNSTILE_SECRET_KEY` = the
+   **secret key**. Save; Render deploys again.
+5. Sign in once, in a private window.
+
+To switch it off, empty `TURNSTILE_SECRET_KEY` on Render first.
+
+The phone app in `mobile/` signs in through the same API and has no box, so it
+cannot sign in while the check is on.
+
+---
+
 ## Everyday workflow after setup
 
 - **Push to the deployed branch** → Vercel and Render both auto-rebuild.
@@ -217,6 +242,8 @@ The watch starts with the API in production. There is nothing to switch on.
 | Backend deploy fails on `alembic upgrade head` | `DATABASE_URL` wrong. It must start with `postgresql+psycopg2://` and use the **pooler** host on port 6543. |
 | Uploaded photos don't appear | Bucket not **public**, or its name ≠ `SUPABASE_STORAGE_BUCKET` (`report-photos`), or `SUPABASE_SECRET_KEY`/`SUPABASE_URL` not set on Render. |
 | Reset emails do not arrive | Look in spam first. Then Render -> Logs, "Password reset email ... failed": 401 means the two secrets differ, 502 means Gmail refused the login (see Vercel -> Logs), 503 means a setting is missing on Vercel. |
+| "The human check did not go through" for everybody | Render -> Logs, "Human check refused": `invalid-input-secret` means `TURNSTILE_SECRET_KEY` is wrong, `invalid-input-response` that the two keys are not from the same widget. Nothing there means the website sends no answer: `VITE_TURNSTILE_SITE_KEY` is missing on Vercel, or it was not deployed again. |
+| The box on the sign-in page shows an error | The website's address is not among the widget's hostnames in Cloudflare. |
 | A flood or an earthquake gave no alert | Admin -> Emergency Control shows when each source last answered. "Not asked yet" long after a start means the API sleeps (Step 7). A yellow card at the top of that page is an alert that waits for your decision. |
 | First request after idle is slow | Render free-tier cold start — expected. Upgrade the plan to keep it warm. |
 | Can't log in as admin | No admin is seeded; register, then run the promote-to-admin SQL above. |

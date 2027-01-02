@@ -110,6 +110,7 @@ matter most:
 | `GROQ_API_KEY` | Backup when Gemini does not answer, optional |
 | `EMERGENCY_WATCH_ENABLED` | The flood and earthquake watch. On in production unless set to `false` |
 | `PASSWORD_RESET_EMAIL_SECRET` | Emails through Gmail, optional. `SMTP_HOST` and friends are the other way |
+| `TURNSTILE_SECRET_KEY` and `VITE_TURNSTILE_SITE_KEY` | The "verify you are human" box on sign-in, register and forgotten password, optional |
 | `VITE_API_BASE_URL` | The API address the website uses, ending in `/api/v1` |
 | `VITE_SHOW_DEMO_ACCOUNTS` | `true` shows the demo buttons on a live sign-in page. Off by default |
 

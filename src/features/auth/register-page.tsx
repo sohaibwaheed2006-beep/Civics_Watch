@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Magnetic } from '@/components/ui/magnetic';
 import { PasswordInput } from '@/components/ui/password-input';
 import { AUTH_CARD, AUTH_LINK, AuthPanel, FormError } from './auth-panel';
+import { useHumanCheck } from './human-check';
 
 const FIELDS = ['fullName', 'email', 'phone', 'password'] as const;
 
@@ -27,6 +28,7 @@ export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const state = useLocation().state as SignInState | null;
   const [serverError, setServerError] = useState<string | null>(null);
+  const humanCheck = useHumanCheck();
 
   const {
     register, handleSubmit, setError,
@@ -44,8 +46,10 @@ export const RegisterPage: React.FC = () => {
         email: data.email,
         phone: data.phone || undefined,
         password: data.password,
+        captchaToken: await humanCheck.take(),
       });
     } catch (err) {
+      humanCheck.renew();
       const parsed = parseApiError(err);
       for (const field of FIELDS) {
         const message = parsed.fieldErrors?.[field];
@@ -55,7 +59,10 @@ export const RegisterPage: React.FC = () => {
       return;
     }
     try {
-      const user = await login({ email: data.email, password: data.password });
+      // Registering used up the answer of the box, and signing in needs one too.
+      humanCheck.renew();
+      const captchaToken = await humanCheck.take();
+      const user = await login({ email: data.email, password: data.password, captchaToken });
       toast.success(`Welcome to CivicWatch, ${user.fullName}!`, 'Your account is ready');
       navigate(homePath(user), { replace: true });
     } catch {
@@ -148,6 +155,7 @@ export const RegisterPage: React.FC = () => {
               <p role="alert" className="mt-1 text-xs font-medium text-rose-600">{errors.agreeToTerms.message}</p>
             )}
           </div>
+          {humanCheck.box}
           <Magnetic className="flex w-full" strength={0.08}>
             <Button type="submit" size="lg" className="w-full" isLoading={isSubmitting}>
               Create Citizen Account

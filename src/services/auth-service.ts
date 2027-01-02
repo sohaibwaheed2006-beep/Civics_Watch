@@ -21,6 +21,7 @@ export const authService = {
       email: data.email,
       password: data.password,
       phone: data.phone,
+      captchaToken: data.captchaToken,
     });
     return response.data;
   },
@@ -64,9 +65,10 @@ export const authService = {
    * Emails a code for a new password. The server answers the same way whether or
    * not the address has an account, so that nobody can find out who has one.
    */
-  async forgotPassword(email: string): Promise<string> {
+  async forgotPassword(email: string, captchaToken?: string): Promise<string> {
     const response = await apiClient.post<{ message: string }>('/auth/forgot-password', {
       email,
+      captchaToken,
     });
     return response.data.message;
   },

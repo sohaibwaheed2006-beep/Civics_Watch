@@ -20,6 +20,8 @@ export interface User {
 export interface LoginCredentials {
   email: string;
   password: string;
+  /** The answer of the "verify you are human" box, when there is one. */
+  captchaToken?: string;
 }
 
 export interface RegisterData {
@@ -27,6 +29,7 @@ export interface RegisterData {
   email: string;
   password: string;
   phone?: string;
+  captchaToken?: string;
 }
 
 export interface AuthResponse {

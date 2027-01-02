@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Magnetic } from '@/components/ui/magnetic';
 import { PasswordInput } from '@/components/ui/password-input';
 import { AUTH_CARD, AUTH_LINK, AuthPanel, FormError } from './auth-panel';
+import { useHumanCheck } from './human-check';
 
 export const LoginPage: React.FC = () => {
   const { login, isAuthenticated, sessionVerified } = useAuth();
@@ -27,6 +28,7 @@ export const LoginPage: React.FC = () => {
   const [serverError, setServerError] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
   const leaving = useRef(false);
+  const humanCheck = useHumanCheck();
 
   const {
     register, handleSubmit, setValue, setError,
@@ -56,11 +58,12 @@ export const LoginPage: React.FC = () => {
     setServerError(null);
     leaving.current = true;
     try {
-      const user = await login(data);
+      const user = await login({ ...data, captchaToken: await humanCheck.take() });
       toast.success(`Welcome back, ${user.fullName}!`);
       navigate(homePath(user), { replace: true });
     } catch (err) {
       leaving.current = false;
+      humanCheck.renew();
       const parsed = parseApiError(err);
       for (const field of ['email', 'password'] as const) {
         const message = parsed.fieldErrors?.[field];
@@ -113,6 +116,7 @@ export const LoginPage: React.FC = () => {
               </Link>
             </div>
           </div>
+          {humanCheck.box}
           <Magnetic className="flex w-full" strength={0.08}>
             <Button type="submit" size="lg" className="w-full" isLoading={isSubmitting}>
               Sign In

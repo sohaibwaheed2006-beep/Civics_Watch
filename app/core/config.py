@@ -75,6 +75,11 @@ class Settings(BaseSettings):
     SECRET_KEY: str = PLACEHOLDER_SECRET_KEY
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
 
+    #: Secret key of the "are you human?" box (Cloudflare Turnstile). While it
+    #: is empty nobody is checked. The website needs the matching site key
+    #: (VITE_TURNSTILE_SITE_KEY) first, or nobody can sign in.
+    TURNSTILE_SECRET_KEY: str = ""
+
     # --- CORS -------------------------------------------------------------
     # Kept as a raw string so that both a comma-separated list and a JSON
     # array are accepted from the environment. Use the ``cors_origins``
@@ -406,6 +411,11 @@ class Settings(BaseSettings):
     def photo_storage_is_supabase(self) -> bool:
         """True when report photos should be stored in Supabase Storage."""
         return self.PHOTO_STORAGE_BACKEND == "supabase"
+
+    @property
+    def captcha_enabled(self) -> bool:
+        """True when signing in and registering need the human check."""
+        return bool(self.TURNSTILE_SECRET_KEY.strip())
 
     @property
     def gemini_configured(self) -> bool:

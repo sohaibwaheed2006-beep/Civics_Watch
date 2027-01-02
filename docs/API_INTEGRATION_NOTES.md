@@ -20,7 +20,8 @@ This document specifies the integration contract between the React frontend and 
   Authorization: Bearer <access_token>
   ```
 - **Login Endpoint:** `POST /api/v1/auth/login`
-  - **Payload:** `{ "email": string, "password": string }`
+  - **Payload:** `{ "email": string, "password": string, "captcha_token"?: string }`
+  - **Human check:** `captcha_token` is the answer of the Cloudflare Turnstile box. Signing in, registering and `forgot-password` need it while `TURNSTILE_SECRET_KEY` is set; otherwise they answer 400.
   - **Response (200 OK):**
     ```json
     {

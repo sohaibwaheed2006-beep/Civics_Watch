@@ -37,6 +37,11 @@ services:
       # JWT signing key — Render generates a strong random value for you.
       - key: SECRET_KEY
         generateValue: true
+      # Secret key of the "verify you are human" box (Cloudflare -> Turnstile).
+      # Leave blank until the website has VITE_TURNSTILE_SITE_KEY on Vercel, or
+      # nobody can sign in.
+      - key: TURNSTILE_SECRET_KEY
+        sync: false
 
       # ---- Secrets / per-deploy values: Render will PROMPT for each ----
       # Supabase -> Project Settings -> Database -> Connection string ->

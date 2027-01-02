@@ -13,6 +13,7 @@ import { parseApiError } from '@/lib/api-errors';
 import { Button, buttonClasses } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { AUTH_CARD, AUTH_LINK, AuthPanel, FormError } from './auth-panel';
+import { useHumanCheck } from './human-check';
 
 
 const Heading: React.FC<{ icon: LucideIcon; title: string; children: React.ReactNode }> = ({ icon: Icon, title, children }) => (
@@ -46,6 +47,7 @@ export const ForgotPasswordPage: React.FC = () => {
   const navigate = useNavigate();
   const [serverError, setServerError] = useState<string | null>(null);
   const [unavailable, setUnavailable] = useState(false);
+  const humanCheck = useHumanCheck();
 
   const {
     register, handleSubmit,
@@ -58,11 +60,12 @@ export const ForgotPasswordPage: React.FC = () => {
   const onSubmit = async (data: ForgotPasswordFormData) => {
     setServerError(null);
     try {
-      await authService.forgotPassword(data.email);
+      await authService.forgotPassword(data.email, await humanCheck.take());
       // The backend answers the same way whether or not the email exists, so
       // the next page must too.
       navigate('/reset-password', { state: { sentTo: data.email } });
     } catch (err) {
+      humanCheck.renew();
       const { code, message } = parseApiError(err);
       if (code === 'service_unavailable') setUnavailable(true);
       else setServerError(message);
@@ -102,6 +105,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 error={errors.email?.message}
                 {...register('email')}
               />
+              {humanCheck.box}
               <Button type="submit" className="w-full" isLoading={isSubmitting}>
                 Send the code
               </Button>

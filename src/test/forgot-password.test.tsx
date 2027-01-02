@@ -49,7 +49,7 @@ describe('ForgotPasswordPage', () => {
     const reset = vi.spyOn(authService, 'resetPassword').mockResolvedValue('ok');
     await askForCode();
     expect(await screen.findByRole('heading', { name: /check your inbox/i })).toBeInTheDocument();
-    expect(forgot).toHaveBeenCalledWith('citizen@example.com');
+    expect(forgot).toHaveBeenCalledWith('citizen@example.com', undefined);
 
     await choosePassword();
     expect(await screen.findByText(/type the whole code/i)).toBeInTheDocument();
