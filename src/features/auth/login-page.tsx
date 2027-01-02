@@ -27,7 +27,11 @@ export const LoginPage: React.FC = () => {
   const state = useLocation().state as SignInState | null;
   const [serverError, setServerError] = useState<string | null>(null);
   const [slow, setSlow] = useState(false);
-  const leaving = useRef(false);
+  // Somebody with a demo account picked another one in the account menu. They are
+  // still signed in, and stay so until the new account is.
+  const switching = SHOW_DEMO_ACCOUNTS && Boolean(state?.demo);
+  const switched = useRef(false);
+  const leaving = useRef(switching);
   const humanCheck = useHumanCheck();
 
   const {
@@ -35,7 +39,7 @@ export const LoginPage: React.FC = () => {
     formState: { errors, isSubmitting },
   } = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: state?.email ?? '', password: '' },
+    defaultValues: { email: state?.email ?? '', password: switching ? DEMO_PASSWORD : '' },
   });
 
   // The free backend sleeps when idle; explain a slow first sign-in.
@@ -73,12 +77,20 @@ export const LoginPage: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    if (!switching || switched.current) return;
+    switched.current = true;
+    void handleSubmit(onSubmit)();
+    // Once, when the page opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   return (
     <div className={`${AUTH_CARD} page-enter max-w-4xl lg:grid-cols-12`}>
       <AuthPanel
-        eyebrow="Municipal Operations"
-        title="Building Safer, Cleaner Communities."
-        text="Report potholes, outages and other hazards, and follow each one until it is repaired."
+        eyebrow="For your neighborhood"
+        title="See a problem? Get it fixed."
+        text="Report potholes, water leaks, garbage and dead streetlights, and follow every repair until it is done."
         steps
         className="hidden lg:col-span-5 lg:flex"
       />
@@ -97,7 +109,7 @@ export const LoginPage: React.FC = () => {
             label="Email address"
             type="email"
             autoComplete="email"
-            placeholder="you@example.com"
+            placeholder="you@gmail.com"
             leftIcon={<Mail className="h-4 w-4" aria-hidden="true" />}
             error={errors.email?.message}
             {...register('email')}
@@ -106,6 +118,7 @@ export const LoginPage: React.FC = () => {
             <PasswordInput
               label="Password"
               autoComplete="current-password"
+              placeholder="Enter your password"
               leftIcon={<Lock className="h-4 w-4" aria-hidden="true" />}
               error={errors.password?.message}
               {...register('password')}

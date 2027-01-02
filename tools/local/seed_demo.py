@@ -39,9 +39,9 @@ from app.models.review import Review  # noqa: E402
 from app.models.status_history import StatusHistory  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.models.vote import Vote  # noqa: E402
+from app.services.accounts.demo_access import DEMO_PASSWORD as PASSWORD  # noqa: E402
 from app.services.reports.image_storage_service import generate_storage_key, get_storage  # noqa: E402
 
-PASSWORD = "Password123!"
 PHOTOS = Path(__file__).parent / "photos"
 NOW = datetime.now(UTC)
 LAHORE = (31.5204, 74.3587)

@@ -4,12 +4,18 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { forwardRef, useImperativeHandle } from 'react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { Header } from '@/components/layout/header';
 import { ForgotPasswordPage } from '@/features/auth/forgot-password-page';
 import { LoginPage } from '@/features/auth/login-page';
 import { RegisterPage } from '@/features/auth/register-page';
 import { AuthProvider } from '@/hooks/use-auth';
 import { ToastProvider } from '@/hooks/use-toast';
+import { authStorage } from '@/lib/api-client';
+import { DEMO_PASSWORD } from '@/lib/demo-accounts';
+import { queryClient } from '@/lib/query-client';
 import { authService } from '@/services/auth-service';
+import { notificationService } from '@/services/notification-service';
 import { User } from '@/types/auth';
 
 interface BoxProps {
@@ -61,10 +67,13 @@ const open = (path: string) =>
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
             <Route path="/reset-password" element={<p>Code page</p>} />
             <Route path="/citizen/dashboard" element={<p>Dashboard</p>} />
+            <Route path="/worker/dashboard" element={<p>Worker dashboard</p>} />
+            <Route path="/header" element={<Header onToggleSidebar={vi.fn()} onOpenMobileMenu={vi.fn()} />} />
           </Routes>
         </MemoryRouter>
       </ToastProvider>
-    </AuthProvider>
+    </AuthProvider>,
+    { wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider> }
   );
 const start = (...answers: string[]) => {
   cloudflare.answers = answers;
@@ -164,6 +173,24 @@ describe('the human check', () => {
     expect(await screen.findByRole('heading', { name: /sign in to/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/email/i)).toHaveValue(user.email);
     expect(login).not.toHaveBeenCalled();
+  });
+
+  it('is sent when a tester changes to another demo account', async () => {
+    authStorage.setToken('key');
+    authStorage.setUser(user);
+    vi.spyOn(authService, 'fetchCurrentUser').mockResolvedValue(user);
+    vi.spyOn(notificationService, 'getNotifications').mockResolvedValue([]);
+    const login = vi.spyOn(authService, 'login').mockResolvedValue({ ...signedIn, user: { ...user, id: '2', role: 'worker' } });
+    open('/header');
+    await userEvent.click(await screen.findByRole('button', { name: /account menu/i }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Worker' }));
+
+    expect(await screen.findByRole('heading', { name: /sign in to/i })).toBeInTheDocument();
+    expect(login).not.toHaveBeenCalled();
+    start('for-the-switch');
+    expect(await screen.findByText('Worker dashboard')).toBeInTheDocument();
+    expect(login).toHaveBeenCalledTimes(1);
+    expect(login).toHaveBeenCalledWith({ email: 'worker@example.com', password: DEMO_PASSWORD, captchaToken: 'for-the-switch' });
   });
 
   it('is sent when asking for a reset code', async () => {

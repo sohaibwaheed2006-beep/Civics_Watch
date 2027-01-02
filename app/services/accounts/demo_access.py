@@ -18,7 +18,11 @@ from app.models.report import Report
 from app.models.user import User
 from app.schemas.user import UserRead
 
-__all__ = ["hide_contact", "is_shared", "protect_report", "refuse_shared"]
+__all__ = ["DEMO_PASSWORD", "hide_contact", "is_shared", "protect_report", "refuse_shared"]
+
+#: Of every demo account, and public on purpose. The website has it too
+#: (src/lib/demo-accounts.ts). To change it, add a migration like 0011.
+DEMO_PASSWORD = "Try-CivicWatch-2749"
 
 
 def is_shared(settings: Settings, user: User) -> bool:

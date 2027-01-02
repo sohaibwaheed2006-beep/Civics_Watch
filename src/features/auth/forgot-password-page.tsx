@@ -100,7 +100,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 label="Email Address"
                 type="email"
                 autoComplete="email"
-                placeholder="you@example.com"
+                placeholder="you@gmail.com"
                 leftIcon={<Mail className="h-4 w-4" aria-hidden="true" />}
                 error={errors.email?.message}
                 {...register('email')}

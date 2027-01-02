@@ -69,8 +69,8 @@ _AFTERSHOCK_KM = 150
 _AFTERSHOCK_HOURS = 24
 _CLEARLY_STRONGER = 0.5
 
-#: The password of the example accounts, which is printed in the public code.
-_EXAMPLE_PASSWORD = "Password123!"
+#: The passwords the example accounts have and had, printed in the public code.
+_EXAMPLE_PASSWORDS = (demo_access.DEMO_PASSWORD, "Password123!")
 
 
 def as_utc(value: datetime) -> datetime:
@@ -83,7 +83,7 @@ def as_utc(value: datetime) -> datetime:
 # ---------------------------------------------------------------------------
 @lru_cache(maxsize=64)
 def _is_example_password(password_hash: str) -> bool:
-    return verify_password(_EXAMPLE_PASSWORD, password_hash)
+    return any(verify_password(example, password_hash) for example in _EXAMPLE_PASSWORDS)
 
 
 def is_locked(settings: Settings, admin: User) -> bool:

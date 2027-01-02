@@ -129,7 +129,7 @@ The backend must allow the browser origin that Vercel gave you.
 ## Step 5 — First login & creating an admin
 
 After `alembic upgrade head`, these **worker** accounts exist immediately
-(password `Password123!` for all): `worker@example.com`, `adrian.worker@example.com`,
+(password `Try-CivicWatch-2749` for all): `worker@example.com`, `adrian.worker@example.com`,
 `emeka.worker@example.com`, … (nine total).
 
 There is **no admin or citizen seeded**. To create them:

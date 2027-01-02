@@ -11,9 +11,9 @@ import { useAuth } from '@/hooks/use-auth';
 import { useToast } from '@/hooks/use-toast';
 import { notificationService } from '@/services/notification-service';
 import { isHospitalStaff, roleDetails, ROLE_DETAILS } from '@/lib/constants';
-import { DEMO_ACCOUNTS, DEMO_PASSWORD, isDemoAccount, SHOW_DEMO_ACCOUNTS } from '@/lib/demo-accounts';
+import { DEMO_ACCOUNTS, isDemoAccount, SHOW_DEMO_ACCOUNTS } from '@/lib/demo-accounts';
 import { formatRelativeTime } from '@/lib/formatters';
-import { homePath, isEmergencyNotice, notificationLink, notificationsPath, profilePath, reportsPath } from '@/lib/navigation';
+import { isEmergencyNotice, notificationLink, notificationsPath, profilePath, reportsPath, SignInState } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 import { Avatar } from '@/components/ui/avatar';
 import { MenuItem, Popover } from '@/components/ui/menu';
@@ -29,11 +29,11 @@ const ICON_BUTTON =
   'items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800';
 
 export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMenu }) => {
-  const { user, login, logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const queryClient = useQueryClient();
-  const { toast, showToast } = useToast();
+  const { showToast } = useToast();
   const [search, setSearch] = useState('');
 
   const { data: notifications = [], isSuccess } = useQuery({
@@ -80,17 +80,11 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
     navigate('/login');
   };
 
-  // Only for the example accounts: change to another role with one click.
-  const switchTo = async (account: (typeof DEMO_ACCOUNTS)[number]) => {
-    try {
-      const next = await login({ email: account.email, password: DEMO_PASSWORD });
-      toast.success(`Switched to ${next.fullName}.`);
-      navigate(homePath(next));
-    } catch {
-      toast.error(`The ${account.label.toLowerCase()} demo account is not set up here. Sign in to continue.`);
-      await logout();
-      navigate('/login', { state: { email: account.email } });
-    }
+  // Only for the example accounts: change to another role with one click. The
+  // sign-in page does it by itself, as the "verify you are human" box is there.
+  const switchTo = (account: (typeof DEMO_ACCOUNTS)[number]) => {
+    const state: SignInState = { email: account.email, demo: true };
+    navigate('/login', { state });
   };
 
   return (
@@ -287,7 +281,7 @@ export const Header: React.FC<HeaderProps> = ({ onToggleSidebar, onOpenMobileMen
                         )}
                         onClick={() => {
                           close();
-                          void switchTo(account);
+                          switchTo(account);
                         }}
                       >
                         {account.label}

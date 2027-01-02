@@ -78,6 +78,8 @@ export const homePath = (user: WhoAmI) => `/${user.role}/dashboard`;
 export interface SignInState {
   /** Fills in the form when it is already known. */
   email?: string;
+  /** The email is a demo account's: sign in with it right away. */
+  demo?: boolean;
 }
 
 export const notificationsPath = (role: Role) => `/${role}/notifications`;

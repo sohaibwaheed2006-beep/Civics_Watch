@@ -34,11 +34,11 @@ you change there is changed for everyone.
 
 | Sign in as | Email | Password |
 |---|---|---|
-| Citizen | `citizen@example.com` | `Password123!` |
-| Field worker | `worker@example.com` | `Password123!` |
-| Hospital | `hospital@example.com` | `Password123!` |
-| Second hospital | `hospital2@example.com` | `Password123!` |
-| Administrator | `admin@example.com` | `Password123!` |
+| Citizen | `citizen@example.com` | `Try-CivicWatch-2749` |
+| Field worker | `worker@example.com` | `Try-CivicWatch-2749` |
+| Hospital | `hospital@example.com` | `Try-CivicWatch-2749` |
+| Second hospital | `hospital2@example.com` | `Try-CivicWatch-2749` |
+| Administrator | `admin@example.com` | `Try-CivicWatch-2749` |
 
 The database and the photos are in `.local/`. Delete that folder to start again
 with fresh examples.

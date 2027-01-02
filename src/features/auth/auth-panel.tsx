@@ -3,16 +3,13 @@
  * error box and a few styles.
  */
 import React from 'react';
-import { ShieldAlert } from 'lucide-react';
-import { STATUS_DETAILS } from '@/lib/constants';
+import { BellRing, Camera, LucideIcon, ShieldAlert, Siren, Wrench } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ReportStatus } from '@/types/report';
 
-const STAGES: { status: ReportStatus; text: string; color: string }[] = [
-  // The grey used for new reports elsewhere disappears on this dark photo.
-  { status: 'submitted', text: 'You send a photo and the location', color: '#f59e0b' },
-  { status: 'in_progress', text: 'A field worker makes the repair', color: '#3b82f6' },
-  { status: 'resolved', text: 'You are told when it is fixed', color: '#10b981' },
+const STEPS: { icon: LucideIcon; title: string; text: string }[] = [
+  { icon: Camera, title: 'Report it', text: 'Take a photo and pin it on the map.' },
+  { icon: Wrench, title: 'The city repairs it', text: 'Staff check it and send a worker.' },
+  { icon: BellRing, title: 'You hear back', text: 'Get a notice when it is fixed.' },
 ];
 
 export interface AuthPanelProps {
@@ -20,7 +17,7 @@ export interface AuthPanelProps {
   title: string;
   text: string;
   tone?: 'teal' | 'amber';
-  /** Show what happens to a report. */
+  /** Show how a report becomes a repair. */
   steps?: boolean;
   className?: string;
 }
@@ -28,16 +25,16 @@ export interface AuthPanelProps {
 /** Dark photo panel beside the sign-in, register and password forms. */
 export const AuthPanel: React.FC<AuthPanelProps> = ({ eyebrow, title, text, tone = 'teal', steps, className }) => {
   return (
-    <div className={cn('relative flex-col justify-between overflow-hidden bg-ink-950 p-8 text-white', className)}>
+    <div className={cn('relative flex-col justify-between gap-8 overflow-hidden bg-forest-950 p-8 text-white', className)}>
       <img
         src="/images/auth/neighborhood.webp"
         alt=""
         onError={(e) => {
           e.currentTarget.style.display = 'none';
         }}
-        className="absolute inset-0 h-full w-full object-cover object-center opacity-40 grayscale"
+        className="absolute inset-0 h-full w-full object-cover object-center opacity-60 grayscale"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-forest-950 via-forest-950/85 to-forest-950/60" />
+      <div className="absolute inset-0 bg-gradient-to-t from-forest-950 via-forest-950/80 to-forest-950/70" />
 
       <div className="relative z-10 space-y-2">
         <span
@@ -49,19 +46,33 @@ export const AuthPanel: React.FC<AuthPanelProps> = ({ eyebrow, title, text, tone
           {eyebrow}
         </span>
         <h2 className="pt-1 text-2xl font-bold leading-tight">{title}</h2>
-        <p className="pt-1 text-xs leading-relaxed text-ink-200/90">{text}</p>
+        <p className="pt-1 text-sm leading-relaxed text-ink-200/90">{text}</p>
       </div>
 
       {steps ? (
-        <ol className="relative z-10 space-y-3 border-t border-white/10 pt-5 text-xs">
-          {STAGES.map(({ status, text: line, color }) => (
-            <li key={status} className="flex items-center gap-2.5 text-ink-200/90">
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden="true" />
-              <span className="font-semibold text-white">{STATUS_DETAILS[status].label}</span>
-              <span>{line}</span>
-            </li>
-          ))}
-        </ol>
+        <>
+          <ol className="relative z-10">
+            {STEPS.map(({ icon: Icon, title: step, text: line }, index) => (
+              <li key={step} className="relative flex gap-4 pb-7 last:pb-0">
+                {/* The line down to the next step. */}
+                {index < STEPS.length - 1 && (
+                  <span className="absolute bottom-1 left-5 top-11 w-px bg-teal-300/30" aria-hidden="true" />
+                )}
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-teal-400/30 bg-teal-500/20 text-teal-300">
+                  <Icon className="h-[18px] w-[18px]" aria-hidden="true" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-semibold leading-5 text-white">{step}</h3>
+                  <p className="mt-0.5 text-[0.8125rem] leading-relaxed text-ink-200/90">{line}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="relative z-10 flex items-start gap-2.5 border-t border-white/10 pt-4 text-xs leading-relaxed text-ink-200/90">
+            <Siren className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" aria-hidden="true" />
+            Flood and earthquake alerts, and an SOS button when you need help.
+          </p>
+        </>
       ) : (
         <p className="relative z-10 border-t border-white/10 pt-3 text-2xs text-teal-300/90">Neighborhood Issue Reporter</p>
       )}

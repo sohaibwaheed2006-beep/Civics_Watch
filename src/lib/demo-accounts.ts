@@ -10,7 +10,11 @@ import { Role, User as Account } from '@/types/auth';
 export const SHOW_DEMO_ACCOUNTS =
   import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true';
 
-export const DEMO_PASSWORD = 'Password123!';
+/**
+ * Public on purpose, but not a common one: browsers warn about those. The same
+ * as DEMO_PASSWORD in demo_access.py.
+ */
+export const DEMO_PASSWORD = 'Try-CivicWatch-2749';
 
 export const isDemoAccount = (user?: Pick<Account, 'email'> | null) =>
   Boolean(user?.email.toLowerCase().endsWith('@example.com'));

@@ -2,15 +2,23 @@
 
 from __future__ import annotations
 
+from importlib import import_module
+
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from sqlalchemy import select
 
 from app.api.v1.endpoints import reports as report_endpoints
-from app.core.config import get_settings
+from app.core.config import PROJECT_DIR, get_settings
 from app.core.enums import UserRole
 from app.core.exceptions import UnprocessableEntityError
+from app.core.security import verify_password
+from app.db.session import get_engine
 from app.models.emergency import Hospital
 from app.models.notification import Notification
+from app.models.user import User
+from app.services.accounts import demo_access
 from app.services.emergency import sos_service
 
 HERE = {"latitude": 31.5204, "longitude": 74.3587}
@@ -210,6 +218,39 @@ def test_nobody_can_lock_the_others_out_of_a_demo_account(online, api_prefix, pe
         assert (who, named.status_code) == (who, code)
         answer = online.post(f"{api_prefix}/auth/change-password", headers=headers, json=change)
         assert (who, answer.status_code) == (who, code)
+
+
+def test_only_demo_accounts_get_the_new_demo_password(make_user, db) -> None:
+    old, new = "Password123!", demo_access.DEMO_PASSWORD
+    before = {
+        "citizen@example.com": old,
+        "changed@example.com": "their-own-password",
+        "real@city.gov.pk": old,
+        "odd@notexample.com": old,
+    }
+    for email, password in before.items():
+        make_user(email=email, password=password)
+    change = import_module("app.migrations.versions.20270102_0011_0011_new_demo_password")
+
+    def run(step) -> dict[str, str]:
+        with get_engine().begin() as connection:
+            with Operations.context(MigrationContext.configure(connection)):
+                step()
+        db.expire_all()
+        known = (old, new, "their-own-password")
+        return {
+            user.email: next(p for p in known if verify_password(p, user.password_hash))
+            for user in db.scalars(select(User))
+        }
+
+    assert run(change.upgrade) == {**before, "citizen@example.com": new}
+    assert run(change.upgrade) == {**before, "citizen@example.com": new}
+    assert run(change.downgrade) == before
+
+
+def test_the_demo_buttons_of_the_website_use_the_same_password() -> None:
+    code = (PROJECT_DIR / "src/lib/demo-accounts.ts").read_text(encoding="utf-8")
+    assert f"DEMO_PASSWORD = '{demo_access.DEMO_PASSWORD}'" in code
 
 
 def test_on_a_computer_of_ones_own_the_demo_administrator_can_do_everything(

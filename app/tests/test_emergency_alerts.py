@@ -13,6 +13,7 @@ from app.core.enums import AlertSource, EmergencyKind, UserRole
 from app.db.base import utcnow
 from app.models.emergency import EmergencyAlert, Hospital
 from app.models.notification import Notification
+from app.services.accounts.demo_access import DEMO_PASSWORD
 from app.services.emergency import (
     emergency_ai,
     emergency_feeds,
@@ -702,14 +703,17 @@ def test_citizens_and_workers_cannot_touch_alerts(
     assert client.get(f"{api_prefix}/emergency/now").status_code == 401
 
 
-def test_online_the_public_password_opens_nothing(client, api_prefix, make_user, login) -> None:
+@pytest.mark.parametrize("example", ["Password123!", DEMO_PASSWORD])
+def test_online_a_public_password_opens_nothing(
+    client, api_prefix, make_user, login, example
+) -> None:
     live = get_settings().model_copy(update={"APP_ENV": "production"})
     client.app.dependency_overrides[get_settings] = lambda: live
     try:
-        make_user(email="a1@city.gov.pk", role=UserRole.ADMIN, password="Password123!")
+        make_user(email="a1@city.gov.pk", role=UserRole.ADMIN, password=example)
         make_user(email="a2@city.gov.pk", role=UserRole.ADMIN, password="my-own-password")
         body = {"kind": "flood", "area": "Lahore"}
-        public = login("a1@city.gov.pk", "Password123!")
+        public = login("a1@city.gov.pk", example)
         own = login("a2@city.gov.pk", "my-own-password")
 
         refused = client.post(f"{api_prefix}/emergency/alerts", headers=public, json=body)
